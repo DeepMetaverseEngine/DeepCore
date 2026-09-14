@@ -294,8 +294,11 @@ namespace DeepCore.Game3D.Slave.Layer
         }
         protected virtual void onStaticBlockChanged(IZoneShape zoneShape, bool enable)
         {
-            var mmap = Parent.Terrain3D;
-            mmap.FillMapBlockByShape(zoneShape, enable);
+            if (Parent?.Terrain3D != null)
+            {
+                var mmap = Parent.Terrain3D;
+                mmap.FillMapBlockByShape(zoneShape, enable);
+            }
         }
 
         //--------------------------------------------------------------------------------

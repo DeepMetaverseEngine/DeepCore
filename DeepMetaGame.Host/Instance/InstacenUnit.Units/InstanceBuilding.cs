@@ -162,8 +162,12 @@ namespace DeepCore.Game3D.Host.Instance
         }
         protected virtual void onStaticBlockChanged(IZoneShape zoneShape, bool enable)
         {
-            var mmap = Parent.TerrainWorld.PathFinder;
-            mmap.FillMapBlockByShape(zoneShape, enable);
+            if (IsDisposing) return;
+            if (Parent?.TerrainWorld?.PathFinder != null)
+            {
+                var mmap = Parent.TerrainWorld.PathFinder;
+                mmap.FillMapBlockByShape(zoneShape, enable);
+            }
         }
 
         public bool RebuildAt(Vector3 newPos)
