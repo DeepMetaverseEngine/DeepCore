@@ -162,7 +162,6 @@ namespace DeepCore.Game3D.Host.Instance
         }
         protected virtual void onStaticBlockChanged(IZoneShape zoneShape, bool enable)
         {
-            if (IsDisposing) return;
             if (Parent?.TerrainWorld?.PathFinder != null)
             {
                 var mmap = Parent.TerrainWorld.PathFinder;
