@@ -93,7 +93,7 @@ namespace DeepMetaGame.Unity.Preview
             if (effect != null)
             {
                 var ret = new GameObject("Effect_" + effect.Name).AddComponent<DisplayEffect>();
-                var res = RTG.LoadResource(effect.Name, ResourceType.Object_Effect, ret);
+                var res = RTG.LoadResource(effect.Res, ret);
                 if (res != null)
                 {
                     if (effect.BindBody)

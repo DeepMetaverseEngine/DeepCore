@@ -7,13 +7,6 @@ using System.Collections.Generic;
 
 namespace DeepMetaGame.Data.Misc
 {
-    [Desc("资源变形"), Expandable, MessageType(BattleConstants.ResourceTransform)]
-    public class ResourceTransform : ISerializable
-    {
-        [Desc("特效资源偏移", "0.资源")] public Vector3 localPosition;
-        [Desc("特效资源旋转", "0.资源")] public Vector3 localEuler;
-        [Desc("特效资源缩放", "0.资源")] public Vector3 localScale = Vector3.One;
-    }
     /// <summary>
     /// 触发特效，一般只用于显示
     /// </summary>
@@ -23,9 +16,19 @@ namespace DeepMetaGame.Data.Misc
     public class LaunchEffect : ISNData, IPropertiesOwner
     {
         //--------------------------------------------------------------------------------------------------------------------------------
-        [Desc("特效资源名", "0.资源")][ResourceID(ResourceType.Effect)] public string Name;
-        [Desc("特效资源变形", "0.资源")] public ResourceTransform ResTransform;
-
+        [Desc("特效资源", "0.资源")] public ResourceData Res;
+        [Desc("特效资源名", "0.资源")][ResourceID(ResourceType.Effect)] public string Name
+        {
+            get => Res?.ResID;
+            set { if (Res != null) Res.ResID = value; else Res = new ResourceData() { ResID = value }; }
+        }
+        [Desc("特效资源变形", "0.资源")]
+        public ResourceTransform ResTransform
+        {
+            get => Res?.Transform;
+            set { if (Res != null) Res.Transform = value; else Res = new ResourceData() { Transform = value }; }
+        }
+        //--------------------------------------------------------------------------------------------------------------------------------
         [Desc("音效", "0.资源")][ResourceID(ResourceType.Sound_Effect)] public string SoundName;
         [Desc("特效动画名", "0.资源")][ResourceID(ResourceType.Animation)] public string AnimName;
         [Desc("文字颜色", "0.资源"), ColorValue] public int TextColor = 0;

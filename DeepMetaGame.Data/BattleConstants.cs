@@ -245,6 +245,7 @@ namespace DeepMetaGame.Data
         ResourceDesc,
         ResourcePropertiesMap, ResourcePropertiesTuple,
         ResourceTransform,
+        ResourceData,
 
         SCENE_GRAPH = 0x4C00,
         SceneNextLink,

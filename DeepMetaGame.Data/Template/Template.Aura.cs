@@ -41,18 +41,12 @@ namespace DeepMetaGame.Data.Template
         public ArrayList<LaunchBuff> BindingBuffs = new ArrayList<LaunchBuff>();
 
         [Desc(Category = "3.资源", Desc = "模型名字或者Perfab名字")]
-        [ResourceID(ResourceType.Object)] public string ResourceFileName;
-
-        [Desc(Category = "3.资源", Desc = "模型名字或者Perfab名字")]
-        public int ResourceFileID
+        [ResourceID(ResourceType.Object)] public string ResourceFileName
         {
-            get
-            {
-                if (Parser.TryParseInt(ResourceFileName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "3.资源", Desc = "模型名字或者Perfab名字")] public ResourceData Resource;
 
         [Desc(Category = "3.资源", Desc = "是否循环播放动画")]
         public bool IsCycAnim = true;

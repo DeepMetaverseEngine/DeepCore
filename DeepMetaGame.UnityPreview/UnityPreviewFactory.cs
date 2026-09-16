@@ -12,12 +12,32 @@ using UnityEngine;
 
 namespace DeepMetaGame.Unity.Preview
 {
-    public  class UnityPreviewFactory
+    public class UnityPreviewFactory
     {
         public static UnityPreviewFactory Instance { get; private set; } = new UnityPreviewFactory();
         public UnityPreviewFactory()
         {
             Instance = this;
+        }
+        public virtual IViewResource LoadViewResource(object sender, ResourceData res)
+        {
+            if (string.IsNullOrEmpty(res?.ResID))
+            {
+                return null;
+            }
+            var wrap = UnityBattleFactory.AssetsLoader.GetAssetObject(res.ResID, res.ResType);
+            if (wrap != null)
+            {
+                if (wrap is IWrapAssetsGO go)
+                {
+                    return new DefaultViewRes(sender, res.ResID, go, res.ResType, res);
+                }
+                else
+                {
+                    wrap.Dispose();
+                }
+            }
+            return null;
         }
         public virtual IViewResource LoadViewResource(object sender, string resName, ResourceType resType, IResourceProperties resProp)
         {
@@ -30,7 +50,7 @@ namespace DeepMetaGame.Unity.Preview
             {
                 if (wrap is IWrapAssetsGO go)
                 {
-                    return new DefaultViewRes(sender, resName, go, resType);
+                    return new DefaultViewRes(sender, resName, go, resType, null);
                 }
                 else
                 {
@@ -46,6 +66,7 @@ namespace DeepMetaGame.Unity.Preview
         Transform transform { get; }
         bool IsVisible { get; set; }
         ResourceType resType { get; }
+        ResourceData resData { get; }
         string resName { get; }
         void PlayEffect(string action, bool loop, float speed, Transform binding);
         void PlayAction(UnitActionStatus status, UnitActionDefinitionMap.UnitActionKeyFrame action);
@@ -65,15 +86,17 @@ namespace DeepMetaGame.Unity.Preview
         public Transform transform => go.transform;
         public virtual ResourceType resType { get; }
         public virtual string resName { get; }
+        public ResourceData resData { get; }
         public bool IsVisible
         {
             get => go.activeSelf;
             set => go.SetActive(value);
         }
-        public DummyViewRes(object sender, string name, ResourceType resType)
+        public DummyViewRes(object sender, string name, ResourceType resType, ResourceData data)
         {
             this.resName = name;
             this.resType = resType;
+            this.resData = data;
             this.go = new GameObject(name);
             if (sender?.AsTransform() is Transform parent)
             {
@@ -132,7 +155,7 @@ namespace DeepMetaGame.Unity.Preview
     {
         protected readonly IWrapAssetsGO assets;
         protected readonly List<ParticleSystem> pss = new List<ParticleSystem>();
-        public DefaultViewRes(object sender, string name, IWrapAssetsGO wrap, ResourceType resType) : base(sender, name, resType)
+        public DefaultViewRes(object sender, string name, IWrapAssetsGO wrap, ResourceType resType, ResourceData data) : base(sender, name, resType, data)
         {
             this.assets = wrap;
             this.assets.gameObject.name = name;

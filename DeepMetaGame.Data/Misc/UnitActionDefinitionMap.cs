@@ -23,7 +23,12 @@ namespace DeepMetaGame.Data.Misc
             [Desc("动作", "动作")] public UnitActionStatus Action = UnitActionStatus.Idle;
             [Desc("子状态", "动作")] public string SubState;
             [Desc("动作序列", "动作"), NotNull] public ArrayList<UnitActionKeyFrame> ActionQueue = new ArrayList<UnitActionKeyFrame>();
-            [Desc("自定义的模型", "模型"), ResourceID(ResourceType.Object)] public string CustomResource;
+            [Desc("自定义的模型", "模型"), ResourceID(ResourceType.Object)] public string CustomResource
+            {
+                get => CustomRes?.ResID;
+                set { if (CustomRes != null) CustomRes.ResID = value; else CustomRes = new ResourceData() { ResID = value }; }
+            }
+            [Desc("自定义的模型", "模型")] public ResourceData CustomRes;
             [Desc("自定义的模型是否覆盖本体", "模型")] public bool CustomResourceOverride = false;
 
             [Desc("首帧动作", "动作")]

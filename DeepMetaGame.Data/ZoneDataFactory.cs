@@ -222,7 +222,8 @@ namespace DeepMetaGame.Data
         //         #endregion
         public virtual ITerrainWorld CreateVoxelWorld(object owner, EditorTemplates data_root, string voxelFileName, SceneData data, ZoneInfo zoneInfo)
         {
-            if (string.IsNullOrEmpty(voxelFileName)) {
+            if (string.IsNullOrEmpty(voxelFileName))
+            {
                 if (data != null)
                 {
                     return new SceneTerrainWorld(data, data_root.Templates);
@@ -466,22 +467,22 @@ namespace DeepMetaGame.Data
         //-------------------------------------------------------------------------------------------------------------------------------------------------------------------
         #region Events
 
-        public void EditorInit(DirectoryInfo editor_root)
+        static public void EditorInit(DirectoryInfo editor_root)
         {
             //IsEditorMode = true;
             TemplateManager.IsEditor = true;
             EnvironmentVar.ALWAYS_SYNC_ENVIRONMENT_VAR = true;
             event_OnEditorInit?.Invoke(editor_root);
         }
-        public void EditorSaving(EditorTemplatesData datas, DirectoryInfo data_root, bool check)
+        static public void EditorSaving(EditorTemplatesData datas, DirectoryInfo data_root, bool check)
         {
             event_OnEditorSaving?.Invoke(datas, data_root, check);
         }
-        public void EditorPluginSaved(EditorTemplatesData datas, DirectoryInfo data_root, bool check)
+        static public void EditorPluginSaved(EditorTemplatesData datas, DirectoryInfo data_root, bool check)
         {
             event_OnEditorPluginSaved?.Invoke(datas, data_root, check);
         }
-        public void EditorSavingSceneData(EditorTemplatesData datas, SceneData scene, DirectoryInfo data_root)
+        static public void EditorSavingSceneData(EditorTemplatesData datas, SceneData scene, DirectoryInfo data_root)
         {
             //             if (datas.CFG.SPACE_OVERRIDE_SPACE_DIV_SIZE > 1)
             //             {
@@ -489,32 +490,32 @@ namespace DeepMetaGame.Data
             //             }
             event_OnEditorSavingSceneData?.Invoke(datas, scene, data_root);
         }
-        public void EditorSavedSceneData(EditorTemplatesData datas, SceneData scene, DirectoryInfo data_root)
+        static public void EditorSavedSceneData(EditorTemplatesData datas, SceneData scene, DirectoryInfo data_root)
         {
             event_OnEditorSavedSceneData?.Invoke(datas, scene, data_root);
         }
-        public void EditorCheckExistDatas(EditorTemplatesData datas, DirectoryInfo data_root)
+        static public void EditorCheckExistDatas(EditorTemplatesData datas, DirectoryInfo data_root)
         {
             event_OnEditorCheckExistDatas?.Invoke(datas, data_root);
         }
 
-        private OnInitPluginsDataHandler event_OnBeginPluginsData;
-        private OnInitPluginsDataHandler event_OnInitPluginsData;
-        private OnEditorInitHandler event_OnEditorInit;
-        private OnEditorSavingHandler event_OnEditorSaving;
-        private OnEditorPluginSavedHandler event_OnEditorPluginSaved;
-        private OnEditorSavingSceneDataHandler event_OnEditorSavingSceneData;
-        private OnEditorSavedSceneDataHandler event_OnEditorSavedSceneData;
-        private OnEditorCheckExistDatasHandler event_OnEditorCheckExistDatas;
+        private static OnInitPluginsDataHandler event_OnBeginPluginsData;
+        private static OnInitPluginsDataHandler event_OnInitPluginsData;
+        private static OnEditorInitHandler event_OnEditorInit;
+        private static OnEditorSavingHandler event_OnEditorSaving;
+        private static OnEditorPluginSavedHandler event_OnEditorPluginSaved;
+        private static OnEditorSavingSceneDataHandler event_OnEditorSavingSceneData;
+        private static OnEditorSavedSceneDataHandler event_OnEditorSavedSceneData;
+        private static OnEditorCheckExistDatasHandler event_OnEditorCheckExistDatas;
 
-        public event OnInitPluginsDataHandler OnBeginPluginsData { add { event_OnBeginPluginsData += value; } remove { event_OnBeginPluginsData -= value; } }
-        public event OnInitPluginsDataHandler OnInitPluginsData { add { event_OnInitPluginsData += value; } remove { event_OnInitPluginsData -= value; } }
-        public event OnEditorInitHandler OnEditorInit { add { event_OnEditorInit += value; } remove { event_OnEditorInit -= value; } }
-        public event OnEditorSavingHandler OnEditorSaving { add { event_OnEditorSaving += value; } remove { event_OnEditorSaving -= value; } }
-        public event OnEditorPluginSavedHandler OnEditorPluginSaved { add { event_OnEditorPluginSaved += value; } remove { event_OnEditorPluginSaved -= value; } }
-        public event OnEditorSavingSceneDataHandler OnEditorSavingSceneData { add { event_OnEditorSavingSceneData += value; } remove { event_OnEditorSavingSceneData -= value; } }
-        public event OnEditorSavedSceneDataHandler OnEditorSavedSceneData { add { event_OnEditorSavedSceneData += value; } remove { event_OnEditorSavedSceneData -= value; } }
-        public event OnEditorCheckExistDatasHandler OnEditorCheckExistDatas { add { event_OnEditorCheckExistDatas += value; } remove { event_OnEditorCheckExistDatas -= value; } }
+        public static event OnInitPluginsDataHandler OnBeginPluginsData { add { event_OnBeginPluginsData += value; } remove { event_OnBeginPluginsData -= value; } }
+        public static event OnInitPluginsDataHandler OnInitPluginsData { add { event_OnInitPluginsData += value; } remove { event_OnInitPluginsData -= value; } }
+        public static event OnEditorInitHandler OnEditorInit { add { event_OnEditorInit += value; } remove { event_OnEditorInit -= value; } }
+        public static event OnEditorSavingHandler OnEditorSaving { add { event_OnEditorSaving += value; } remove { event_OnEditorSaving -= value; } }
+        public static event OnEditorPluginSavedHandler OnEditorPluginSaved { add { event_OnEditorPluginSaved += value; } remove { event_OnEditorPluginSaved -= value; } }
+        public static event OnEditorSavingSceneDataHandler OnEditorSavingSceneData { add { event_OnEditorSavingSceneData += value; } remove { event_OnEditorSavingSceneData -= value; } }
+        public static event OnEditorSavedSceneDataHandler OnEditorSavedSceneData { add { event_OnEditorSavedSceneData += value; } remove { event_OnEditorSavedSceneData -= value; } }
+        public static event OnEditorCheckExistDatasHandler OnEditorCheckExistDatas { add { event_OnEditorCheckExistDatas += value; } remove { event_OnEditorCheckExistDatas -= value; } }
 
 
         /// <summary>

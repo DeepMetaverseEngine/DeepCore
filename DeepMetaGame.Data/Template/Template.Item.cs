@@ -189,17 +189,12 @@ namespace DeepMetaGame.Data.Template
     {
 
         [Desc(Category = "2.资源", Desc = "资源模型名字")]
-        [ResourceID(ResourceType.Object)] public string FileName;
-        [Desc(Category = "2.资源Id", Desc = "资源模型名字")]
-        public int FileResId
+        [ResourceID(ResourceType.Object)] public string FileName
         {
-            get
-            {
-                if (Parser.TryParseInt(FileName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "2.资源", Desc = "资源模型名字")] public ResourceData Resource;
 
         [Desc("缩放比率", "2.资源")]
         public float BodyScale = 1;

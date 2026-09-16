@@ -119,7 +119,7 @@ namespace DeepMetaGame.Unity.Preview.SceneEditor
         public delegate void LoadSceneCallback(object sender, object go);
         protected internal virtual IViewResource LoadResource(UnityEditorWorld scene, LoadSceneCallback cb)
         {
-            var o = RTG.LoadResource(scene.Data.FileName, Data.ResourceType.Scene, scene);
+            var o = RTG.LoadResource(scene.Data.FileName, scene);
             if (o?.gameObject != null)
             {
                 o.transform.SetParent(nodeScene.transform);
@@ -133,27 +133,27 @@ namespace DeepMetaGame.Unity.Preview.SceneEditor
             {
                 if (unit.Info.Abilities.TryGetComponentAs<UnitResourceAbility>(out var res))
                 {
-                    return RTG.LoadResource(res.FileName, Data.ResourceType.Object, obj);
+                    return RTG.LoadResource(res.Resource, obj);
                 }
             }
             else if (obj is UnityEditorItem item)
             {
                 if (item.Info.Abilities.TryGetComponentAs<ItemResource>(out var res))
                 {
-                    return RTG.LoadResource(res.FileName, Data.ResourceType.Object, obj);
+                    return RTG.LoadResource(res.Resource, obj);
                 }
             }
             else if (obj is UnityEditorRegion region)
             {
-                return RTG.LoadResource(region.Data.ResourceName, Data.ResourceType.Object, obj);
+                return RTG.LoadResource(region.Data.Resource, obj);
             }
             else if (obj is UnityEditorWayPoint point)
             {
-                return RTG.LoadResource(point.Data.ResourceName, Data.ResourceType.Object, obj);
+                return RTG.LoadResource(point.Data.Resource, obj);
             }
             else if (obj is UnityEditorDecoration deco)
             {
-                return RTG.LoadResource(deco.Data.ResourceName, Data.ResourceType.Object, obj);
+                return RTG.LoadResource(deco.Data.Resource, obj);
             }
             else if (obj is UnityEditorArea area)
             {

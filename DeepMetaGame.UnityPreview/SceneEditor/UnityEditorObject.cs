@@ -497,9 +497,9 @@ namespace DeepMetaGame.Unity.Preview.SceneEditor
             }
             if (this.actionMap != null && this.actionMap.TryGetAction(Data.MainStatus, Data.SubStatus, out var action))
             {
-                if (action.CustomResource != null)
+                if (action.CustomRes != null)
                 {
-                    var wrap = RTG.LoadResource(action.CustomResource, DeepMetaGame.Data.ResourceType.Object_Effect, this);
+                    var wrap = RTG.LoadResource(action.CustomRes, this);
                     if (wrap != null)
                     {
                         this.actionCustomWrap = wrap;

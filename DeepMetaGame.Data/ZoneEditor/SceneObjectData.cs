@@ -361,17 +361,14 @@ namespace DeepMetaGame.Data.ZoneEditor
     {
         //-----------------------------------------------------------------------------------------------
         [Desc(Category = "2.显示", Desc = "对应的模型文件名")]
-        [ResourceID(ResourceType.Object)] public string ResourceName;
-        [Desc(Category = "2.显示", Desc = "对应的模型文件名ID")]
-        public int ResourceID
+        [ResourceID(ResourceType.Object)]
+        public string ResourceName
         {
-            get
-            {
-                if (Parser.TryParseInt(ResourceName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "2.显示", Desc = "对应的模型文件名")] public ResourceData Resource;
+
         [Desc(Category = "2.显示", Desc = "对应的模型文件(偏移)")]
         public Vector3 ResourceOffset;
         //-----------------------------------------------------------------------------------------------
@@ -509,46 +506,34 @@ namespace DeepMetaGame.Data.ZoneEditor
         public float GridSizeW;
         [Desc(Category = "3.显示", Desc = "空气墙内部平铺网格(高)")]
         public float GridSizeH;
+        //---------------------------------------------------------------------------------------------
         [Desc(Category = "3.显示", Desc = "对应的模型文件名")]
-        [ResourceID(ResourceType.Object)] public string ResourceName;
-        [Desc(Category = "2.显示", Desc = "对应的模型文件名ID")]
-        public int ResourceID
+        [ResourceID(ResourceType.Object)] public string ResourceName
         {
-            get
-            {
-                if (Parser.TryParseInt(ResourceName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
-
+        [Desc(Category = "3.显示", Desc = "对应的模型文件名")] public ResourceData Resource;
+        //---------------------------------------------------------------------------------------------
         [Desc(Category = "3.显示", Desc = "对应的模型文件(偏移)")]
         public Vector3 ResourceOffset;
+        //---------------------------------------------------------------------------------------------
         [Desc(Category = "3.显示", Desc = "出生特效")]
-        [ResourceID(ResourceType.Effect)] public string EffectName_Enabled;
-        [Desc(Category = "3.显示", Desc = "出生特效")]
-        public int EffectID_Enabled
+        [ResourceID(ResourceType.Effect)] public string EffectName_Enabled
         {
-            get
-            {
-                if (Parser.TryParseInt(EffectName_Enabled, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => ResEffectName_Enabled?.ResID;
+            set { if (ResEffectName_Enabled != null) ResEffectName_Enabled.ResID = value; else ResEffectName_Enabled = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "3.显示", Desc = "出生特效")] public ResourceData ResEffectName_Enabled;
+        //---------------------------------------------------------------------------------------------
         [Desc(Category = "3.显示", Desc = "消亡特效")]
-        [ResourceID(ResourceType.Effect)] public string EffectName_Disabled;
-        [Desc(Category = "3.显示", Desc = "消亡特效")]
-        public int EffectID_Disabled
+        [ResourceID(ResourceType.Effect)] public string EffectName_Disabled
         {
-            get
-            {
-                if (Parser.TryParseInt(EffectName_Disabled, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => ResEffectName_Disabled?.ResID;
+            set { if (ResEffectName_Disabled != null) ResEffectName_Disabled.ResID = value; else ResEffectName_Disabled = new ResourceData() { ResID = value }; }
         }
-
+        [Desc(Category = "3.显示", Desc = "消亡特效")] public ResourceData ResEffectName_Disabled;
+        //---------------------------------------------------------------------------------------------
         [Desc(Category = "3.显示", Desc = "当前动画名字")]
         public string AnimName;
         [Desc(Category = "3.显示", Desc = "环境音效")]
@@ -671,17 +656,12 @@ namespace DeepMetaGame.Data.ZoneEditor
     public class PointData : SceneVirtualObjectData
     {
         [Desc(Category = "2.显示", Desc = "对应的模型文件名")]
-        [ResourceID(ResourceType.Object)] public string ResourceName;
-        [Desc(Category = "2.显示", Desc = "对应的模型文件名")]
-        public int ResourceID
+        [ResourceID(ResourceType.Object)] public string ResourceName
         {
-            get
-            {
-                if (Parser.TryParseInt(ResourceName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "2.显示", Desc = "对应的模型文件名")] public ResourceData Resource;
 
         [Desc(Category = "2.显示", Desc = "尺寸")]
         public float Size = 1;

@@ -130,17 +130,12 @@ namespace DeepMetaGame.Data.Template
     {
         [Desc("对应的模型文件名", "2.资源")]
         [ResourceID(ResourceType.Object)] 
-        public string FileName;
-        [Desc("对应的模型资源ID", "2.资源")]
-        public int FileResId
+        public string FileName
         {
-            get
-            {
-                if (Parser.TryParseInt(FileName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc("对应的模型文件名", "2.资源")] public ResourceData Resource;
 
         [Desc("怪物产生时触发的特效", "2.资源")]
         public LaunchEffect SpawnEffect;

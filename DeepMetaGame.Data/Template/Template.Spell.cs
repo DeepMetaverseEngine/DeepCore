@@ -733,46 +733,32 @@ namespace DeepMetaGame.Data.Template
         //--------------------------------------------
         #region 资源
         [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字")]
-        [ResourceID(ResourceType.Object)] public string FileName;
-        [Desc("模型名字或者Perfab名字对应的资源Id", "资源")]
-        public int FileResId
+        [ResourceID(ResourceType.Object)] public string FileName
         {
-            get
-            {
-                if (Parser.TryParseInt(FileName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
-
+        [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字")] public ResourceData Resource;
+        //--------------------------------------------
         [Desc("声音播放资源名", "资源")]
         [ResourceID(ResourceType.Sound_Effect)] public string SoundName;
-
+        //--------------------------------------------
         [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字（起始）")]
-        [ResourceID(ResourceType.Effect)] public string FileNameSpawn;
-        [Desc("模型名字或者Perfab名字对应的资源Id（起始）", "资源")]
-        public int FileResIdSpawn
+        [ResourceID(ResourceType.Effect)] public string FileNameSpawn
         {
-            get
-            {
-                if (Parser.TryParseInt(FileNameSpawn, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => ResourceSpawn?.ResID;
+            set { if (ResourceSpawn != null) ResourceSpawn.ResID = value; else ResourceSpawn = new ResourceData() { ResID = value }; }
         }
+        [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字（起始）")] public ResourceData ResourceSpawn;
+        //--------------------------------------------
         [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字（结束）")]
-        [ResourceID(ResourceType.Effect)] public string FileNameDestory;
-        [Desc("模型名字或者Perfab名字对应的资源Id（结束）", "资源")]
-        public int FileResIdDestory
+        [ResourceID(ResourceType.Effect)] public string FileNameDestory
         {
-            get
-            {
-                if (Parser.TryParseInt(FileNameDestory, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => ResourceDestory?.ResID;
+            set { if (ResourceDestory != null) ResourceDestory.ResID = value; else ResourceDestory = new ResourceData() { ResID = value }; }
         }
-
+        [Desc(Category = "7.资源", Desc = "模型名字或者Perfab名字（结束）")] public ResourceData ResourceDestory;
+        //--------------------------------------------
         [Desc(Category = "7.资源", Desc = "骨骼挂载点（Chain头）")]
         public string BonesBegin;
         [Desc(Category = "7.资源", Desc = "骨骼挂载点（Chain尾）")]

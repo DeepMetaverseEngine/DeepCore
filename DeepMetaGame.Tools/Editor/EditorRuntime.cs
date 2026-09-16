@@ -267,7 +267,7 @@ namespace DeepEditor
                 //                 {
                 //                     File.WriteAllText(GameEditor.EditorRootDir + "/codec.txt", (codec as MessageFactoryGenerator).ListAll());
                 //                 }
-                ZoneDataFactory.Factory.EditorInit(editor.EditorRootDir);
+                ZoneDataFactory.EditorInit(editor.EditorRootDir);
             }
 
             if (File.Exists(editor.EditorRootDir + "\\alias.xml"))
@@ -369,7 +369,7 @@ namespace DeepEditor
                 var gen_md5_files = new ConcurrentQueue<FileInfo>();
 
                 p?.SetText("预处理编辑器插件:" + ZoneDataFactory.Factory.GetType().Name);
-                ZoneDataFactory.Factory.EditorSaving(all_nodes, editor.DataDir, check); // += 1
+                ZoneDataFactory.EditorSaving(all_nodes, editor.DataDir, check); // += 1
 
                 var checkDir = editor.EditorRootDir.FullName + "/.conflict";
                 // save all xml
@@ -524,7 +524,7 @@ namespace DeepEditor
                                     sd.Terrain.CleanTerrain();
                                 }
                                 p?.SetText($"保存场景 Saving: {zone}");
-                                ZoneDataFactory.Factory.EditorSavingSceneData(all_nodes, zone as SceneData, editor.DataDir);
+                                ZoneDataFactory.EditorSavingSceneData(all_nodes, zone as SceneData, editor.DataDir);
                             }
                             catch (Exception err)
                             {
@@ -547,7 +547,7 @@ namespace DeepEditor
                             try
                             {
                                 p?.SetText($"保存场景 Saved: {zone}");
-                                ZoneDataFactory.Factory.EditorSavedSceneData(all_nodes, zone as SceneData, editor.DataDir);
+                                ZoneDataFactory.EditorSavedSceneData(all_nodes, zone as SceneData, editor.DataDir);
                             }
                             catch (Exception err)
                             {
@@ -571,12 +571,12 @@ namespace DeepEditor
                 // save all game plugins
 
                 p?.SetText("解析插件数据:" + ZoneDataFactory.Factory.GetType().Name);
-                ZoneDataFactory.Factory.EditorPluginSaved(all_nodes, editor.DataDir, check); // += 1
+                ZoneDataFactory.EditorPluginSaved(all_nodes, editor.DataDir, check); // += 1
 
                 if (check)
                 {
                     p?.SetText("检查数据完整性:" + ZoneDataFactory.Factory.GetType().Name);
-                    ZoneDataFactory.Factory.EditorCheckExistDatas(all_nodes, editor.DataDir);
+                    ZoneDataFactory.EditorCheckExistDatas(all_nodes, editor.DataDir);
                 }
                 p?.SetText("生成资源版本号");
                 {

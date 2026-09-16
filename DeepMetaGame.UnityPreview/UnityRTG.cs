@@ -154,6 +154,10 @@ namespace DeepMetaGame.Unity.Preview
             UnityIPC.IPC.TryGetResourceProperties(resName, out var resProp);
             return UnityPreviewFactory.Instance.LoadViewResource(sender, resName, resType, resProp);
         }
+        public IViewResource LoadResource(ResourceData res, object sender)
+        {
+            return UnityPreviewFactory.Instance.LoadViewResource(sender, res);
+        }
     }
 
     public enum CameraMode

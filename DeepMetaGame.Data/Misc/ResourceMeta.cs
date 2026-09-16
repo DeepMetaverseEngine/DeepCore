@@ -1,6 +1,7 @@
 ﻿using DeepCore;
 using DeepCore.IO;
 using DeepCore.Reflection;
+using DeepCore.Geometry;
 using DeepMetaGame.Data.Template;
 using System;
 using System.Collections.Generic;
@@ -39,5 +40,31 @@ namespace DeepMetaGame.Data.Misc
     {
         public string ResID;
         public IResourceProperties Properties;
+    }
+
+    [Desc("资源变形"), Expandable, MessageType(BattleConstants.ResourceTransform)]
+    public class ResourceTransform : ISerializable
+    {
+        [Desc("特效资源偏移", "0.资源")] public Vector3 localPosition;
+        [Desc("特效资源旋转", "0.资源")] public Vector3 localEuler;
+        [Desc("特效资源缩放", "0.资源")] public Vector3 localScale = Vector3.One;
+    }
+
+    [Desc("资源变形"), Expandable, MessageType(BattleConstants.ResourceData)]
+    public class ResourceData : ISerializable
+    {
+        [Desc("资源ID", "0.资源"), ResourceID(ResourceType.Any)] public string ResID;
+        [Desc("资源类型", "0.资源")] public ResourceType ResType = ResourceType.Any;
+        [Desc("资源变形", "0.资源")] public ResourceTransform Transform;
+        [Desc("资源扩展", "0.资源")] public IResourceProperties Properties;
+        [Desc("世界1米对应多少图片像素", "0.图片")] public int ImagePixelPerfect = 100;
+        public ResourceData()
+        {
+            this.Properties = ZoneDataFactory.Factory.CreateResourceProperties();
+        }
+        public override string ToString()
+        {
+            return $"{ResID}";
+        }
     }
 }

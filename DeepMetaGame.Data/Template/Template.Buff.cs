@@ -233,9 +233,12 @@ namespace DeepMetaGame.Data.Template
         public bool ChangeBodyRes = false;
         [Desc("单位变身的模型文件名", "变身 - 造型")]
         [DependOnProperty(nameof(ChangeBodyRes))]
-        [ResourceID(ResourceType.Object)] public string UnitFileName;
-        [Desc("单位变身的模型文件资源Id", "变身 - 造型")]
-        public int UnitFileResId { get { if (Parser.TryParseInt(UnitFileName, out var resId)) return resId; return 0; } }
+        [ResourceID(ResourceType.Object)] public string UnitFileName
+        {
+            get => UnitFileRes?.ResID;
+            set { if (UnitFileRes != null) UnitFileRes.ResID = value; else UnitFileRes = new ResourceData() { ResID = value }; }
+        }
+        [Desc("单位变身的模型文件名", "变身 - 造型")][DependOnProperty(nameof(ChangeBodyRes))] public ResourceData UnitFileRes;
 
         //--------------------------------------------------------------
 

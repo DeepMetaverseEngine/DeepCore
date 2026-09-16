@@ -4,6 +4,7 @@ using DeepCore.FuncData;
 using DeepCore.IO;
 using DeepCore.Reflection;
 using DeepCore.Xml;
+using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.ZoneEditor;
 using System;
 using System.Collections;
@@ -27,8 +28,14 @@ namespace DeepMetaGame.Data
         [Desc("ID", "0.模板", Editable = false)] public int ID;
         [Desc("名字", "0.模板"), LocalizationText] public string Name;
         [Desc("图标", "0.模板"), ResourceID(ResourceType.Image)] public string IconName;
-        [Desc("图片", "0.模板"), ResourceID(ResourceType.Image)] public string Image;
-        [Desc("图片1单位像素", "0.模板")] public int ImagePixelPerfect = 100;
+        //--------------------------------------------------------------------------------------------     
+        [Desc("图片", "0.模板"), ResourceID(ResourceType.Image)] public string Image
+        {
+            get => ImageRes?.ResID;
+            set { if (ImageRes != null) ImageRes.ResID = value; else ImageRes = new ResourceData() { ResID = value }; }
+        }
+        [Desc("图片", "0.模板")] public ResourceData ImageRes;
+        //--------------------------------------------------------------------------------------------
         [Desc("注释", "0.模板")] public string Comment;
         [Desc(Category = "0.模板", Desc = "Color(ARGB)", Editable = true), ColorValue] public int ColorARGB = 0;//ColorValueAttribute.COLOR_GREEN;
         [Desc(Editable = false)] public FuncTableGroup FuncID;

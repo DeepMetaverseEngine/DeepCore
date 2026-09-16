@@ -29,20 +29,15 @@ namespace DeepMetaGame.Data.ZoneEditor
         [Desc("场景简介", "1.基础", true)]
         public string Desc;
 
+        //---------------------------------------------------------
 
         [Desc("场景资源", "2.资源", true)]
-        [ResourceID(ResourceType.Scene)] public string FileName;
-
-        [Desc("模型资源ID", "2.资源")]
-        public int FileResId
+        [ResourceID(ResourceType.Scene)] public string FileName
         {
-            get
-            {
-                if (Parser.TryParseInt(FileName, out var resId))
-                    return resId;
-                return 0;
-            }
+            get => Resource?.ResID;
+            set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
         }
+        [Desc("场景资源", "2.资源", true)] public ResourceData Resource;
 
         [Desc("体素资源", "2.资源", true)]
         [ResourceID(ResourceType.Binary)] public string VoxelFileName;
@@ -588,7 +583,6 @@ namespace DeepMetaGame.Data.ZoneEditor
             output.PutUTF(base.Name);
             output.PutUTF(base.IconName);
             output.PutUTF(base.Image);
-            output.PutS32(base.ImagePixelPerfect);
             output.PutUTF(base.Comment);
             output.WriteFuncID(base.FuncID);
             output.PutUTF(base.UserTag);
@@ -640,7 +634,6 @@ namespace DeepMetaGame.Data.ZoneEditor
             base.Name = input.GetUTF();
             base.IconName = input.GetUTF();
             base.Image = input.GetUTF();
-            base.ImagePixelPerfect = input.GetS32();
             base.Comment = input.GetUTF();
             base.FuncID = input.ReadFuncID();
             base.UserTag = input.GetUTF();
