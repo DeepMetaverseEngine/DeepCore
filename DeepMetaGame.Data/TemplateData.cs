@@ -35,6 +35,7 @@ namespace DeepMetaGame.Data
             set { if (ImageRes != null) ImageRes.ResID = value; else ImageRes = new ResourceData() { ResID = value }; }
         }
         [Desc("图片", "0.模板")] public ResourceData ImageRes;
+        [Desc("世界1米对应多少图片像素", "0.图片")] public int ImagePixelPerfect = 100;
         //--------------------------------------------------------------------------------------------
         [Desc("注释", "0.模板")] public string Comment;
         [Desc(Category = "0.模板", Desc = "Color(ARGB)", Editable = true), ColorValue] public int ColorARGB = 0;//ColorValueAttribute.COLOR_GREEN;

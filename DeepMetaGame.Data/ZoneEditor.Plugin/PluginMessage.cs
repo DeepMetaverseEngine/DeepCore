@@ -104,6 +104,7 @@ namespace DeepMetaGame.Data.ZoneEditor
             public string ProjectName;
             public ResourceData FileName;
             public ResourceData ImageName;
+            public int ImagePixelPerfect;
             public string EditorRootDir;
             public string ResourceProperty;
             public string VoxelFileName;

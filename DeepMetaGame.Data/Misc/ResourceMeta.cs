@@ -57,7 +57,6 @@ namespace DeepMetaGame.Data.Misc
         [Desc("资源类型", "0.资源")] public ResourceType ResType = ResourceType.Any;
         [Desc("资源变形", "0.资源")] public ResourceTransform Transform;
         [Desc("资源扩展", "0.资源")] public IResourceProperties Properties;
-        [Desc("世界1米对应多少图片像素", "0.图片")] public int ImagePixelPerfect = 100;
         public ResourceData()
         {
             this.Properties = ZoneDataFactory.Factory.CreateResourceProperties();
