@@ -32,7 +32,8 @@ namespace DeepMetaGame.Data.ZoneEditor
         //---------------------------------------------------------
 
         [Desc("场景资源", "2.资源", true)]
-        [ResourceID(ResourceType.Scene)] public string FileName
+        [ResourceID(ResourceType.Scene)]
+        public string FileName
         {
             get => Resource?.ResID;
             set { if (Resource != null) Resource.ResID = value; else Resource = new ResourceData() { ResID = value }; }
@@ -54,8 +55,16 @@ namespace DeepMetaGame.Data.ZoneEditor
         [Expandable]
         [Desc("体素信息", "3.体素信息")]
         public VoxelInfo Voxel = new VoxelInfo();
+        //---------------------------------------------------------
         [Desc("", "", false)]
         public TerrainData Terrain = new TerrainData();
+        [Desc("地形X格数", "3.Terrain")] public int Terrain_XCount => Terrain.XCount;
+        [Desc("地形Y格数", "3.Terrain")] public int Terrain_YCount => Terrain.YCount;
+        [Desc("地形X每格宽", "3.Terrain")] public float Terrain_GridCellW => Terrain.GridCellW;
+        [Desc("地形Y每格高", "3.Terrain")] public float Terrain_GridCellH => Terrain.GridCellH;
+        [Desc("地形总宽", "3.Terrain")] public float Terrain_TotalWidth => Terrain.TotalWidth;
+        [Desc("地形总高", "3.Terrain")] public float Terrain_TotalHeight => Terrain.TotalHeight;
+        //---------------------------------------------------------
         [Desc("", "", Editable = false)]
         public TerrainDefinitionMap OverrideTerrainDefinition;
 

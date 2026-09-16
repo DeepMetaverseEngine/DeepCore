@@ -48,6 +48,10 @@ namespace DeepMetaGame.Data.Misc
         [Desc("特效资源偏移", "0.资源")] public Vector3 localPosition;
         [Desc("特效资源旋转", "0.资源")] public Vector3 localEuler;
         [Desc("特效资源缩放", "0.资源")] public Vector3 localScale = Vector3.One;
+        public override string ToString()
+        {
+            return $"[{localPosition}] Rotate[{localEuler}] Scale[{localEuler}]";
+        }
     }
 
     [Desc("资源变形"), Expandable, MessageType(BattleConstants.ResourceData)]
