@@ -199,16 +199,16 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             }); return null;
         }
     }
-
-    [Desc("场景绑定事件", "[游戏]/场景/场景触发器")]
+    //---------------------------------------------------------------------------------------------------
+    [Desc("场景绑定单位事件", "[游戏]/场景/场景触发器")]
     public class ZoneBindEventAction : ZoneAbstractAction
     {
-        [Desc("事件触发器名字")]
+        [Desc("单位事件触发器名字")]
         [TemplateID(typeof(UnitEventTemplate))]
         public int EventID;
         protected override void GetText(EventStringBuilder sw)
         {
-            sw.AppendFormat("场景绑定事件({0});", EventID);
+            sw.AppendFormat("场景绑定单位事件({0});", EventID);
         }
         override protected object Run(IEventTriggerAdapter api, EventArguments args)
         {
@@ -216,19 +216,35 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             return null;
         }
     }
-    [Desc("场景绑定事件一次（如果没有则绑定）", "[游戏]/场景/场景触发器")]
+    [Desc("场景绑定单位事件一次（如果没有则绑定）", "[游戏]/场景/场景触发器")]
     public class ZoneBindEventOnceAction : ZoneAbstractAction
     {
-        [Desc("事件触发器名字")]
+        [Desc("单位事件触发器名字")]
         [TemplateID(typeof(UnitEventTemplate))]
         public int EventID;
         protected override void GetText(EventStringBuilder sw)
         {
-            sw.AppendFormat("场景绑定事件一次({0});", EventID);
+            sw.AppendFormat("场景绑定单位事件一次({0});", EventID);
         }
         override protected object Run(IEventTriggerAdapter api, EventArguments args)
         {
             api.ZoneAPI.BindUnitEventOnce(EventID);
+            return null;
+        }
+    }
+    [Desc("移除场景单位事件", "[游戏]/场景/场景触发器")]
+    public class ZoneUnBindEventAction : ZoneAbstractAction
+    {
+        [Desc("单位事件触发器名字")]
+        [TemplateID(typeof(UnitEventTemplate))]
+        public int EventID;
+        protected override void GetText(EventStringBuilder sw)
+        {
+            sw.AppendFormat("移除场景单位事件({0});", EventID);
+        }
+        override protected object Run(IEventTriggerAdapter api, EventArguments args)
+        {
+            api.ZoneAPI.UnbindUnitEvent(EventID);
             return null;
         }
     }
