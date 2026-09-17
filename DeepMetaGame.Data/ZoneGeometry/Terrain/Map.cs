@@ -474,9 +474,10 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         public bool TryGetNextNode(int ox, int oy, out TerrainLayer next)
         {
+            var dx = X + ox;
+            var dy = Y + oy;
+            if (dx >= 0 && dx < this.Terrain.XCount && dy >= 0 && dy < this.Terrain.YCount)
             {
-                var dx = X + ox;
-                var dy = Y + oy;
                 next = Terrain.Matrix[dx, dy];
                 if (next != null)
                 {
