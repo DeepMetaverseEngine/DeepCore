@@ -98,6 +98,14 @@ namespace DeepCore.Geometry.Dummy
                     this.matrix[ix, iy] = new DummyLayer(world, ix, iy);
                 });
             }
+            public void ForEachMapLayers<ST>(ST st, Action<ST, ITerrainLayer> action)
+            {
+                CUtils.ForEach2D((st, action), world.totalW, world.totalH, (st, ix, iy) =>
+                {
+                    st.action(st.st, this.matrix[ix, iy]);
+                    return false;
+                });
+            }
             protected override void Disposing()
             {
             }

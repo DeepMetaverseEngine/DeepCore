@@ -64,6 +64,14 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                 }
             });
         }
+        public void ForEachMapLayers<ST>(ST st, Action<ST, ITerrainLayer> action)
+        {
+            CUtils.ForEach2D((st, action), XCount, YCount, (st, ix, iy) =>
+            {
+                st.action(st.st, this.matrix[ix, iy]);
+                return false;
+            });
+        }
         public void WorldPosToVoxel(float x, float y, out int bx, out int by)
         {
             bx = (int)(x / GridCellSize);

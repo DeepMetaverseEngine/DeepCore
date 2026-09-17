@@ -749,6 +749,14 @@ namespace DeepCore.Voxel.Data
         //--------------------------------------------------------------------------------------------------
         #region ForEachCells
         public delegate bool VoxelLayerBreakPredicate<ST>(VoxelLayer layer, ST st);
+        public void ForEachMapLayers<ST>(ST st, Action<ST, ITerrainLayer> action)
+        {
+            ForEachLayers((st, action), static (layer, st) =>
+            {
+                st.action(st.st, layer);
+                return false;
+            });
+        }
         public VoxelLayer ForEachLayers<ST>(ST st, VoxelLayerBreakPredicate<ST> action)
         {
             for (int x = this.XCount - 1; x >= 0; --x)

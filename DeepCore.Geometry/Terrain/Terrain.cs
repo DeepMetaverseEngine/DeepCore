@@ -38,6 +38,7 @@ namespace DeepCore.Geometry.Terrain
 
     public interface ITerrain : IDisposable, ITerrainSurface
     {
+        void ForEachMapLayers<ST>(ST st, Action<ST, ITerrainLayer> action);
         bool ITerrainSurface.TryGetVoxelLayerByPos(in Vector3 pos, out float upward, out float top)
         {
             var mCurrentLayer = GetVoxelLayerByPos(in pos);
