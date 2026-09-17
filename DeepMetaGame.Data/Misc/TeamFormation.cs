@@ -16,30 +16,24 @@ namespace DeepMetaGame.Data.Misc
     {
         public enum Formation : byte
         {
-            [Desc("随机")]
-            Random = 0,
+            [Desc("随机")] Random = 0,
 
-            [Desc("方阵")]
-            Square = 1,
+            [Desc("方阵")] Square = 1,
 
-            [Desc("以中心点放射出去的圆阵")]
-            Round = 2,
+            [Desc("以中心点放射出去的圆阵")] Round = 2,
 
-            [Desc("圆环")]
-            Cycle = 3,
+            [Desc("圆环")] Cycle = 3,
 
-            [Desc("蜂窝阵")]
-            Beehive = 4,
+            [Desc("蜂窝阵")] Beehive = 4,
 
-            [Desc("圆环随机")]
-            RandomCycle = 5,
+            [Desc("圆环随机")] RandomCycle = 5,
 
 
-            [Desc("横队")]
-            Horizontal = 6,
+            [Desc("横队")] Horizontal = 6,
 
-            [Desc("纵队")]
-            Vertical = 7,
+            [Desc("纵队")] Vertical = 7,
+
+            [Desc("只在中心点")] Center = 9,
         }
 
         [Desc("阵型")]

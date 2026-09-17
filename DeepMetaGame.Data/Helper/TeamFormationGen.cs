@@ -50,6 +50,9 @@ namespace DeepMetaGame.Data.Helper
                 case TeamFormation.Formation.Vertical:
                     DistributeSpacingSizeVertical(center, mObjects, spaceSize);
                     break;
+                case TeamFormation.Formation.Center:
+                    DistributeCenter(center, mObjects, spaceSize);
+                    break;
                 default:
                     DistributeSpacingSizeRandom(center, mObjects, spaceSize);
                     break;
@@ -307,7 +310,16 @@ namespace DeepMetaGame.Data.Helper
                 i++;
             }
         }
-
+        public void DistributeCenter(Vector2 center, ICollection<IVector2> vectors, float spacing_size)
+        {
+            float cx = center.X;
+            float cy = center.Y;
+            foreach (var o in vectors)
+            {
+                o.X = center.X;
+                o.Y = center.Y;
+            }
+        }
         //----------------------------------------------------------------------------------------------------------------------------------------------
     }
 }
