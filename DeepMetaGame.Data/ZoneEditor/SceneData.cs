@@ -602,11 +602,12 @@ namespace DeepMetaGame.Data.ZoneEditor
             output.PutUTF(base.EditorPath);
 
             output.PutS32(this.ID);
-            output.PutUTF(this.FileName);
+            output.PutObj(this.Resource);
             output.PutUTF(this.VoxelFileName);
             output.PutUTF(this.BGM);
             output.PutS32(this.TotalTimeLimitSEC);
             output.PutUTF(this.ResourceProperty);
+
             output.PutUTF(this.Name);
             output.PutUTF(this.Desc);
             output.PutArray<string>(this.Attributes, static (output, v) => output.PutUTF(v));
@@ -655,11 +656,12 @@ namespace DeepMetaGame.Data.ZoneEditor
             base.EditorPath = input.GetUTF();
 
             this.ID = input.GetS32();
-            this.FileName = input.GetUTF();
+            this.Resource = input.GetObj<ResourceData>();
             this.VoxelFileName = input.GetUTF();
             this.BGM = input.GetUTF();
             this.TotalTimeLimitSEC = input.GetS32();
             this.ResourceProperty = input.GetUTF();
+
             this.Name = input.GetUTF();
             this.Desc = input.GetUTF();
             this.Attributes = input.GetUTFArray();
