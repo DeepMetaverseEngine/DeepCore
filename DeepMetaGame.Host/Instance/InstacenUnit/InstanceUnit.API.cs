@@ -136,6 +136,7 @@ namespace DeepCore.Game3D.Host.Instance
         public long CurrentMoney
         {
             get { return mMoney; }
+            set { AddMoney(value - mMoney); }
         }
         [Desc("当前等级")]
         public int Level
