@@ -16,6 +16,8 @@ namespace DeepCore.Game3D.Host.ZoneEditor
 
 
         private List<ZoneEventTriggerCollection> mZoneEvents = new List<ZoneEventTriggerCollection>();
+        private HashMap<int, List<ZoneUnitEventTriggerCollection>> mZoneBindUnitEvents = new HashMap<int, List<ZoneUnitEventTriggerCollection>>();
+
         private HashMap<int, List<ZoneRegion>> mStartRegions = new HashMap<int, List<ZoneRegion>>();
         public EditorScene(InstanceZoneListener listener, ZoneHostFactory hostFactory, EditorTemplates dataroot, SceneData data, int randomSeed = 1)
             : base(listener, hostFactory, dataroot, dataroot.Templates.SyncSceneLevel(data), randomSeed)
@@ -58,12 +60,25 @@ namespace DeepCore.Game3D.Host.ZoneEditor
         }
         protected override void Disposing()
         {
-            foreach (var evt in mZoneEvents)
             {
-                evt.Dispose();
+                foreach (var evt in mZoneEvents)
+                {
+                    evt.Dispose();
+                }
+                mZoneEvents.Clear();
             }
-            mZoneEvents.Clear();
+            {
+                foreach (var evts in mZoneBindUnitEvents)
+                {
+                    foreach (var evt in evts.Value)
+                    {
+                        evt.Dispose();
+                    }
+                }
+                mZoneBindUnitEvents.Clear();
+            }
             mZoneEvents = null;
+            mZoneBindUnitEvents = null;
             mStartRegions.Clear();
             mStartRegions = null;
             base.Disposing();
@@ -594,36 +609,55 @@ namespace DeepCore.Game3D.Host.ZoneEditor
         #endregion
         //---------------------------------------------------------------------------------------------------------
         #region Events-----------------------------------------------------------------------------------------------------------------------
-
-        public ZoneEventTriggerCollection BindEvent(int UnitEventTemplateID)
+        public ZoneUnitEventTriggerCollection BindUnitEventOnce(int UnitEventTemplateID)
+        {
+            if (mZoneBindUnitEvents.TryGetValue(UnitEventTemplateID, out var lt))
+            {
+                return null;
+            }
+            return BindUnitEvent(UnitEventTemplateID);
+        }
+        public ZoneUnitEventTriggerCollection BindUnitEvent(int UnitEventTemplateID)
         {
             var uet = Templates.GetUnitEvent(UnitEventTemplateID);
-            return BindEvent(uet);
+            return BindUnitEvent(uet);
         }
-        public ZoneEventTriggerCollection BindEvent(UnitEventTemplate uet)
+        public ZoneUnitEventTriggerCollection BindUnitEvent(UnitEventTemplate uet)
         {
             if (uet != null)
             {
                 uet = CloneData(uet);
-                var evt = HostFactory.CreateZoneEventCollection(this);
-                mZoneEvents.Add(evt);
-                var host = Data.Host;
-                if (host != null)
-                {
-                    using (var var_api = ObjectPool.Alloc<BindValuesExecutor>().Init(this, evt))
-                    {
-                        foreach (ZoneVar v in host.EnvironmentVars)
-                        {
-                            BindZoneVar(v, var_api);
-                        }
-                    }
-                }
+                var evt = HostFactory.CreateZoneEventCollection(this, uet);
+                mZoneBindUnitEvents.GetOrNew(uet.ID).Add(evt);
                 evt.Start();
                 return evt;
             }
             return null;
         }
-
+        public bool UnbindUnitEvent(ZoneUnitEventTriggerCollection evt)
+        {
+            if (evt == null) return false;
+            if (mZoneBindUnitEvents.TryGetValue(evt.TemplateID, out var lt))
+            {
+                evt.Dispose();
+                return lt.Remove(evt);
+            }
+            return false;
+        }
+        public int UnbindUnitEvent(int UnitEventTemplateID)
+        {
+            var count = 0;
+            if (mZoneBindUnitEvents.TryGetValue(UnitEventTemplateID, out var lt))
+            {
+                count = lt.Count;
+                foreach (var evt in lt)
+                {
+                    evt.Dispose();
+                }
+                lt.Clear();
+            }
+            return count;
+        }
         #endregion
 
     }

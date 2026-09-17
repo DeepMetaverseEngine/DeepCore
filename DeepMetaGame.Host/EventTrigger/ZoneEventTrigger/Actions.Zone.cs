@@ -212,11 +212,26 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
         }
         override protected object Run(IEventTriggerAdapter api, EventArguments args)
         {
-            api.ZoneAPI.BindEvent(EventID);
+            api.ZoneAPI.BindUnitEvent(EventID);
             return null;
         }
     }
-
+    [Desc("场景绑定事件一次（如果没有则绑定）", "[游戏]/场景/场景触发器")]
+    public class ZoneBindEventOnceAction : ZoneAbstractAction
+    {
+        [Desc("事件触发器名字")]
+        [TemplateID(typeof(UnitEventTemplate))]
+        public int EventID;
+        protected override void GetText(EventStringBuilder sw)
+        {
+            sw.AppendFormat("场景绑定事件一次({0});", EventID);
+        }
+        override protected object Run(IEventTriggerAdapter api, EventArguments args)
+        {
+            api.ZoneAPI.BindUnitEventOnce(EventID);
+            return null;
+        }
+    }
     //---------------------------------------------------------------------------------------------------
 
 

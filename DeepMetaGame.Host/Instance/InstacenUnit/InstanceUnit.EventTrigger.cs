@@ -123,7 +123,9 @@ namespace DeepCore.Game3D.Host.Instance
             if (evt == null) return false;
             if (mBindEvents.TryGetValue(evt.TemplateID, out var lt))
             {
+                var unit_event_id = evt.Data.ID;
                 evt.Dispose();
+                callback_onUnBindEvent(unit_event_id);
                 return lt.Remove(evt);
             }
             return false;

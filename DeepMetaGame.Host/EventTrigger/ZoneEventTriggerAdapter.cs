@@ -107,17 +107,17 @@ namespace DeepCore.Game3D.Host.ZoneEditor.EventTrigger
         }
         public virtual void RefreshData(T data)
         {
-//                    this.Data = data;
-//                    if (started)
-//                    {
-//                        foreach (IEventDataNode e in DataNodes)
-//                        {
-//                            if (e != null && mEvents.TryGetValue(e.EventName, out var trigger))
-//                            {
-//                                trigger.RefreshData(e);
-//                            }
-//                        }
-//                    }
+            //                    this.Data = data;
+            //                    if (started)
+            //                    {
+            //                        foreach (IEventDataNode e in DataNodes)
+            //                        {
+            //                            if (e != null && mEvents.TryGetValue(e.EventName, out var trigger))
+            //                            {
+            //                                trigger.RefreshData(e);
+            //                            }
+            //                        }
+            //                    }
             if (started)
             {
                 if (this.Data != data)
@@ -227,6 +227,54 @@ namespace DeepCore.Game3D.Host.ZoneEditor.EventTrigger
             private EditorScene mScene;
             private ZoneEventTriggerAdapterAPI api;
             public ZoneEventTrigger Init(EditorScene scene, IEventDataNode evt, ZoneEventTriggerCollection group)
+            {
+                this.api = scene.ObjectPool.Alloc<ZoneEventTriggerAdapterAPI>().Init(scene);
+                this.mScene = scene;
+                base.Init(api, evt, group, scene);
+                return this;
+            }
+            protected override void Disposing()
+            {
+                base.Disposing();
+                api?.Dispose();
+                api = null;
+                mScene = null;
+            }
+        }
+    }
+    //---------------------------------------------------------------------------------
+    /// <summary>
+    /// 场景绑定单位事件
+    /// </summary>
+    public class ZoneUnitEventTriggerCollection : HostEventExecutorCollection<UnitEventTemplate>
+    {
+        private EditorScene mScene;
+        private readonly List<IEventDataNode> mDataNodes = new List<IEventDataNode>();
+        public ZoneUnitEventTriggerCollection Init(EditorScene scene, UnitEventTemplate uet)
+        {
+            this.mScene = scene;
+            base.Init(uet);
+            this.mDataNodes.AddRange(uet.Events);
+            return this;
+        }
+        protected override void Disposing()
+        {
+            base.Disposing();
+            this.mScene = null;
+            this.mDataNodes.Clear();
+        }
+        public override EditorScene Zone => mScene;
+        public override string Name { get => $"Zone/{mScene.Data}/{base.Data}"; }
+        public override IEnumerable<IEventDataNode> DataNodes => mDataNodes;
+        protected override IEventTriggerAdapter CreateAdapter(IEventDataNode e)
+        {
+            return mScene.ObjectPool.Alloc<ZoneEventTrigger>().Init(mScene, e, this);
+        }
+        public class ZoneEventTrigger : HostEventTriggerAdapter
+        {
+            private EditorScene mScene;
+            private ZoneEventTriggerAdapterAPI api;
+            public ZoneEventTrigger Init(EditorScene scene, IEventDataNode evt, ZoneUnitEventTriggerCollection group)
             {
                 this.api = scene.ObjectPool.Alloc<ZoneEventTriggerAdapterAPI>().Init(scene);
                 this.mScene = scene;

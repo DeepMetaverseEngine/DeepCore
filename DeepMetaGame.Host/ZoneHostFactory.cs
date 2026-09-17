@@ -407,6 +407,10 @@ namespace DeepCore.Game3D.Host
         {
             return mScene.ObjectPool.Alloc<ZoneEventTriggerCollection>().Init(mScene);
         }
+        public virtual ZoneUnitEventTriggerCollection CreateZoneEventCollection(EditorScene mScene, UnitEventTemplate ue)
+        {
+            return mScene.ObjectPool.Alloc<ZoneUnitEventTriggerCollection>().Init(mScene, ue);
+        }
         public virtual GUIEventTriggerCollection CreateGUIEventCollection(InstanceZone.HostGUIForm form)
         {
             return form.Zone.ObjectPool.Alloc<GUIEventTriggerCollection>().Init(form);
