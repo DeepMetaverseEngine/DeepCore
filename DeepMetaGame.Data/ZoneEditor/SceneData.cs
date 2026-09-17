@@ -155,6 +155,10 @@ namespace DeepMetaGame.Data.ZoneEditor
         [Desc(Category = "6.事件", Desc = "绑定公共触发事件ID")]
         [TemplatesID(typeof(UnitEventTemplate)), Expandable]
         public ArrayList<int> Events = new ArrayList<int>();
+        //---------------------------------------------------------
+        [Desc(Category = "6.GUI", Desc = "绑定GUI")]
+        [TemplatesID(typeof(BattleUITemplate)), Expandable]
+        public ArrayList<int> BindingGUI = new ArrayList<int>();
         //------------------------------------------------------------------------------------------
 
         [Desc("扩展属性", "7.扩展")]
@@ -712,6 +716,7 @@ namespace DeepMetaGame.Data.ZoneEditor
             output.PutList<ZoneEvent>(this.Host?.Events, static (output, v) => output.PutExt(v));
             output.PutList<IZoneEnvironmentVar>(this.Host?.EnvironmentVars, static (output, v) => output.PutObj(v));
             output.PutList(this.Events, static (o, v) => o.PutS32(v));
+            output.PutList(this.BindingGUI, static (o, v) => o.PutS32(v));
         }
         public void ReadExternal(IInputStream input)
         {
@@ -722,6 +727,7 @@ namespace DeepMetaGame.Data.ZoneEditor
             this.Host.Events = input.GetList(static input => input.GetExt<ZoneEvent>(), this.Host.Events);
             this.Host.EnvironmentVars = input.GetList(static input => input.GetObj<IZoneEnvironmentVar>(), this.Host.EnvironmentVars);
             this.Events = input.GetList(static input => input.GetS32(), this.Events);
+            this.BindingGUI = input.GetList(static input => input.GetS32(), this.BindingGUI);
         }
 
 

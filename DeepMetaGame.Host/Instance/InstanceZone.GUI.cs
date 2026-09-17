@@ -33,7 +33,16 @@ namespace DeepCore.Game3D.Host.Instance
 
         protected virtual void InitGUI()
         {
-
+            this.QueueTask((z) => 
+            {
+               if (Data.BindingGUI != null)
+                {
+                    foreach(var guid in Data.BindingGUI)
+                    {
+                        ShowForm(guid);
+                    }
+                }
+            });
         }
         protected virtual void ProcessGUIMessage(BattleAction act)
         {
