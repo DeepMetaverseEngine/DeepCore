@@ -63,7 +63,10 @@ namespace DeepMetaGame.Data.Misc
             Brushes.Add(new MapBlockBrush(ColorValueAttribute.COLOR_GREEN, MapBlockBrushFlag.Block, "Block"));
             Brushes.Add(new MapBlockBrush(ColorValueAttribute.COLOR_DARK_GRAY, MapBlockBrushFlag.Safe, "Safe"));
         }
-
+        public override string ToString()
+        {
+            return $"地块定义:[{Brushes.Count}]";
+        }
         /// <summary>
         /// 去从
         /// </summary>

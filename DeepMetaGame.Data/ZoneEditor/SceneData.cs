@@ -65,7 +65,7 @@ namespace DeepMetaGame.Data.ZoneEditor
         [Desc("地形总宽", "3.Terrain")] public float Terrain_TotalWidth => Terrain.TotalWidth;
         [Desc("地形总高", "3.Terrain")] public float Terrain_TotalHeight => Terrain.TotalHeight;
         //---------------------------------------------------------
-        [Desc("", "", Editable = false)]
+        [Desc("覆盖地块定义", "3.Terrain")]
         public TerrainDefinitionMap OverrideTerrainDefinition;
 
         //---------------------------------------------------------
