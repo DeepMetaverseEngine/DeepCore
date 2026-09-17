@@ -1308,7 +1308,7 @@ namespace DeepCore.Game3D.Host.Instance
                     else
                     {
                         // if (CMath.includeRoundPoint(unit.X, unit.Y, unit.BodyBlockSize, Target.X, Target.Y))
-                        if (Collider.Intersects(unit.Position, Target.Position, unit.BodyBlockSize))
+                        if (Collider.Intersects(unit.Position, Target.Position, Target.BodySize))
                         {
                             Hold(rp.Point);
                             return true;
