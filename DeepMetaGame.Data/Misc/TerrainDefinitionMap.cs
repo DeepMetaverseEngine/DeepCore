@@ -28,7 +28,6 @@ namespace DeepMetaGame.Data.Misc
             public string Desc = "";
             [Desc("Tag")]
             public string Tag = "";
-
             public MapBlockBrush() { }
             public MapBlockBrush(int value, MapBlockBrushFlag flag, string name)
             {
@@ -47,6 +46,7 @@ namespace DeepMetaGame.Data.Misc
                     else Flag &= ~MapBlockBrushFlag.Block;
                 }
             }
+            public int ARGB => Value;
             public override string ToString()
             {
                 return string.Format("[{1}] {2} : {0}", Value.ToString("X8"), Flag, Name);
