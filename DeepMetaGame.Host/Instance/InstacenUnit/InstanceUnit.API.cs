@@ -146,8 +146,13 @@ namespace DeepCore.Game3D.Host.Instance
             {
                 if (mLevel != value)
                 {
+                    bool isUp = value > mLevel;
                     mLevel = value;
                     syncFields(UnitFieldMask.MASK_LEVEL, value);
+                    if (isUp)
+                    {
+                        doLevelUp();
+                    }
                 }
             }
         }
@@ -324,7 +329,6 @@ namespace DeepCore.Game3D.Host.Instance
                 {
                     if (Zone.Formula.TryLevelUP(this, oldExp, this.Exp))
                     {
-                        doLevelUp();
                     }
                 }
                 syncFields(UnitFieldMask.MASK_EXP, mExp);
