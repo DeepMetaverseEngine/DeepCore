@@ -529,7 +529,7 @@ namespace DeepCore.Game3D.Host.Instance
         //-----------------------------------------------------------------------------------------------------------------
         internal void doLevelUp()
         {
-            if (AResource.LevelUpEffect) { PostEvent(ObjectPool.Alloc<UnitEffectEvent>().Init(this.ID, AResource.LevelUpEffect)); }
+            if (AResource && AResource.LevelUpEffect) { PostEvent(ObjectPool.Alloc<UnitEffectEvent>().Init(this.ID, AResource.LevelUpEffect)); }
             this.cb_OnUnitLevelUp();
             Parent.cb_OnUnitLevelUp(this);
         }
