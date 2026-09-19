@@ -19,6 +19,7 @@ namespace DeepCore.Game3D.Slave.Layer
         private float _ExpireTimeMS;
         private float _TotalTimeMS;
         private object _EventSender;
+        public override bool IsActive => base.IsEnable;
         public static LayerItem Alloc(ItemTemplate info, SyncItemInfo syn, LayerZone parent, AddItemEvent add)
         {
             return parent.ObjectPool.AllocAutoRelease<LayerItem>().Init(info, syn, parent, add);

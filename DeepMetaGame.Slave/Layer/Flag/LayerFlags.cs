@@ -18,7 +18,7 @@ namespace DeepCore.Game3D.Slave.Layer
         public override float BodyHeight => data.Height;
         public virtual IZoneShape ZoneShape { get { return null; } }
         public override float BodyDirection => this.Direction;
-
+        public override bool IsActive => Enable;
         public LayerFlag(SceneObjectData data, LayerZone parent)
         {
             base.Init(parent);

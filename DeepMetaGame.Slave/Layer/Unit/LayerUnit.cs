@@ -124,7 +124,7 @@ namespace DeepCore.Game3D.Slave.Layer
         public float LayerUpward { get; protected set; }
         public override bool TouchObj { get { return (mTouchObj) && (CurrentState != UnitActionStatus.Dead) && (mHP > 0); } }
         public override bool TouchMap { get { return mTouchMap; } }
-        virtual public bool IsActive { get { return (HP > 0); } }
+        public override bool IsActive { get { return IsEnable && (HP > 0); } }
         public override bool IsStaticBlock { get { return TouchObj && mStaticBlockable && IsActive && IsEnable; } }
         public override IZoneShape ZoneShape { get { return mZoneShape; } }
         public Geometry.VoxelCylinder VoxelHitBody { get => new Geometry.VoxelCylinder(this.Position, BodyHitSize, BodyHeight); }
@@ -332,7 +332,7 @@ namespace DeepCore.Game3D.Slave.Layer
                 var trunFaceSpeed = mTurnFaceSpeedSEC * FastMoveRate;
                 var trunBodySpeed = mTurnBodySpeedSEC * FastMoveRate;
                 mDirection.Update(intervalMS, trunFaceSpeed, trunBodySpeed);
-                this.LayerUpward = hostUnit.LayerUpward; 
+                this.LayerUpward = hostUnit.LayerUpward;
                 this.ForceSyncCurrentState(hostUnit.CurrentActionStatus, hostUnit.CurrentActionSubstate, null);
             }
             else
@@ -453,11 +453,11 @@ namespace DeepCore.Game3D.Slave.Layer
         }
         protected virtual void SyncState(UnitSyncPos pos)
         {
-//             if (HostObject is IZoneUnit hostUnit)
-//             {
-//                 this.ForceSyncCurrentState(hostUnit.CurrentActionStatus, hostUnit.CurrentActionSubstate, null);
-//             }
-//             else
+            //             if (HostObject is IZoneUnit hostUnit)
+            //             {
+            //                 this.ForceSyncCurrentState(hostUnit.CurrentActionStatus, hostUnit.CurrentActionSubstate, null);
+            //             }
+            //             else
             {
                 this.mRemoteState.Sync(pos);
                 if (Parent.ActorSyncMode == SyncMode.ForceByServer)
@@ -475,7 +475,7 @@ namespace DeepCore.Game3D.Slave.Layer
                     }
                     this.SyncCurrentState(pos);
                 }
-            }      
+            }
         }
         //         /// <summary>
         //         /// 修正本地坐标//

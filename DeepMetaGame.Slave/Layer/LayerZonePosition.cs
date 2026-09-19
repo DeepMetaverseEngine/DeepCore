@@ -43,6 +43,8 @@ namespace DeepCore.Game3D.Slave.Layer
         public virtual Geometry.Vector3 WaistPosition { get { var pos = this.Position; pos.Z += BodyHeight / 2; return pos; } }
 
         public Geometry.Vector3 RemotePos { get => this.mRemotePos.ToGeometry3(); }
+
+        public abstract bool IsActive { get; }
         //--------------------------------------------------------------------------------------------------------------------------------
         protected LayerObject()
         {

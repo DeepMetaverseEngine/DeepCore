@@ -13,7 +13,7 @@ namespace DeepCore.Game3D.Slave.Layer
     public class LayerSpell : LayerZoneObject, IZoneSpell
     {
         //----------------------------------------------------------------------------------------------------------------------------
-
+        public override bool IsActive => base.IsEnable;
         internal SpellTemplate _Info;
         internal LayerZoneObject _Sender;
         internal LayerUnit _Launcher;
