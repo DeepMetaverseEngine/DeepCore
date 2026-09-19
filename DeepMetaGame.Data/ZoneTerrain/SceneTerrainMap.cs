@@ -9,7 +9,7 @@ using static DeepCore.Geometry.Dummy.DummyTerrainWorld;
 
 namespace DeepMetaGame.Data.ZoneGeometry.Terrain
 {
-    public class TerrainMap : ITerrain
+    public class SceneTerrainMap : ITerrain
     {
         public static TerrainPalette BuildPalette(SceneData data)
         {
@@ -27,19 +27,19 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         //----------------------------------------------------------------------------------
         public readonly SceneData data;
         public readonly ZoneInfo zone;
-        private TerrainLayer[,] matrix;
-        public TerrainLayer[,] Matrix { get => matrix; }
+        private SceneTerrainLayer[,] matrix;
+        public SceneTerrainLayer[,] Matrix { get => matrix; }
         public TerrainPalette Palette { get; }
         public int XCount => zone.XCount;
         public int YCount => zone.YCount;
         public BoundingBox AABB { get; }
         //----------------------------------------------------------------------------------
-        public TerrainMap(SceneData data, TemplateManager templates)
+        public SceneTerrainMap(SceneData data, TemplateManager templates)
         {
             this.data = data;
             this.zone = data.ZoneData;
             this.Palette = BuildPalette(data);
-            this.matrix = new TerrainLayer[zone.XCount, zone.YCount];
+            this.matrix = new SceneTerrainLayer[zone.XCount, zone.YCount];
             this.AABB = new BoundingBox(
                     new Vector3(0, 0, -1),
                     new Vector3(TotalSizeX, TotalSizeY, Math.Min(TotalSizeX, TotalSizeY)));
@@ -55,12 +55,12 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                     var brush = tdefine.GetMapBlockBrush(flag);
                     if (brush == null || !brush.IsBlock)
                     {
-                        this.matrix[x, y] = new TerrainLayer(x, y, flag, this);
+                        this.matrix[x, y] = new SceneTerrainLayer(x, y, flag, this);
                     }
                 }
                 else
                 {
-                    this.matrix[x, y] = new TerrainLayer(x, y, flag, this);
+                    this.matrix[x, y] = new SceneTerrainLayer(x, y, flag, this);
                 }
             });
         }
@@ -90,11 +90,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             if (y >= zone.YCount) { y = zone.YCount - 1; ret = true; }
             return ret;
         }
-        public TerrainLayer GetVoxelCell(int x, int y)
+        public SceneTerrainLayer GetVoxelCell(int x, int y)
         {
             return matrix[x, y];
         }
-        public bool TryGetVoxelCell(int x, int y, out TerrainLayer cell)
+        public bool TryGetVoxelCell(int x, int y, out SceneTerrainLayer cell)
         {
             if (x >= 0 && x < zone.XCount && y >= 0 && y < zone.YCount)
             {
@@ -106,8 +106,8 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         private struct BlinkState
         {
-            public TerrainMap terrain;
-            public TerrainLayer currentLayer;
+            public SceneTerrainMap terrain;
+            public SceneTerrainLayer currentLayer;
             public Vector3 currentPos;
             public float height;
             public float step;
@@ -117,9 +117,9 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         /// </summary>
         /// <returns>阻挡</returns>
         public bool TryBlinkToTarget2D(
-            TerrainLayer src, in Vector3 srcP,
-            TerrainLayer dst, in Vector3 dstP,
-            out TerrainLayer currentLayer,
+            SceneTerrainLayer src, in Vector3 srcP,
+            SceneTerrainLayer dst, in Vector3 dstP,
+            out SceneTerrainLayer currentLayer,
             out Vector3 currentPos,
             float height = 0)
         {
@@ -155,7 +155,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                     if (tuple.terrain.TryGetVoxelLayerByObject(ref tuple.currentPos, out var layer))
                     {
                         tuple.currentPos.Z = layer.Upward;
-                        tuple.currentLayer = layer as TerrainLayer;
+                        tuple.currentLayer = layer as SceneTerrainLayer;
                     }
                 });
             currentLayer = tuple.currentLayer;
@@ -169,7 +169,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                 return false;
             }
         }
-        public bool ForEachByShape<ST>(IShape shape, ST st, ForEachPredicate<ST, TerrainLayer> action)
+        public bool ForEachByShape<ST>(IShape shape, ST st, ForEachPredicate<ST, SceneTerrainLayer> action)
         {
             var mmap = new GridTerrain()
             {
@@ -309,7 +309,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         public bool TryMoveSpellOnFloor(ref Vector3 pos, ref ITerrainLayer _layer, in Vector2 target)
         {
             WorldPosToVoxel(target.X, target.Y, out var tx, out var ty);
-            var layer = _layer as TerrainLayer;
+            var layer = _layer as SceneTerrainLayer;
             //没跨格//
             if (layer.X == tx && layer.Y == ty)
             {
@@ -431,7 +431,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         #endregion
     }
     //------------------------------------------------------------------------------------------------------------------------------------
-    public class TerrainLayer : ITerrainLayer
+    public class SceneTerrainLayer : ITerrainLayer
     {
         //-----------------------------------------------------------------------
         public float Top => float.MaxValue;
@@ -443,11 +443,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         public Vector3 UpwardCenterPos { get; }
         public byte ColorIndex { get; }
         public TerrainColor Color { get; }
-        readonly public TerrainMap Terrain;
+        readonly public SceneTerrainMap Terrain;
         readonly public short X;
         readonly public short Y;
         //-----------------------------------------------------------------------
-        public TerrainLayer(int x, int y, int color, TerrainMap terrain)
+        public SceneTerrainLayer(int x, int y, int color, SceneTerrainMap terrain)
         {
             this.ColorIndex = terrain.Palette.IndexOfColor(color, out var tcolor);
             this.Color = tcolor;
@@ -459,7 +459,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                 Y * terrain.GridCellSize + terrain.GridCellSize / 2f,
                 0);
         }
-        public TerrainLayer GetLayerAndStandOn(ref Vector3 vector)
+        public SceneTerrainLayer GetLayerAndStandOn(ref Vector3 vector)
         {
             if (vector.Z < this.Upward)
             {
@@ -467,12 +467,12 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             }
             return this;
         }
-        public TerrainLayer GetNextNode(int ox, int oy)
+        public SceneTerrainLayer GetNextNode(int ox, int oy)
         {
             TryGetNextNode(ox, oy, out var next);
             return next;
         }
-        public bool TryGetNextNode(int ox, int oy, out TerrainLayer next)
+        public bool TryGetNextNode(int ox, int oy, out SceneTerrainLayer next)
         {
             var dx = X + ox;
             var dy = Y + oy;
@@ -557,7 +557,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         /// 上下左右斜方向
         /// </summary>
         /// <param name="action"></param>
-        public void ForEachNextNodes<ST>(ST st, Action<TerrainLayer, ST> action)
+        public void ForEachNextNodes<ST>(ST st, Action<SceneTerrainLayer, ST> action)
         {
             foreach (var index in NEXT_INDEX_TABLE)
             {

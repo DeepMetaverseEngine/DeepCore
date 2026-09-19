@@ -17,15 +17,15 @@ using System.Threading.Tasks;
 namespace DeepMetaGame.Data.ZoneGeometry.Terrain
 {
     //-----------------------------------------------------------------------------------------
-    public class TerrainAstar : Astar<TerrainMapNode, TerrainWayPoint>
+    public class SceneTerrainAstar : Astar<SceneTerrainMapNode, SceneTerrainWayPoint>
     {
-        public readonly TerrainMap terrain3D;
+        public readonly SceneTerrainMap terrain3D;
         public readonly TerrainSceneGraph graph;
         private List<int> close_area_count;
         private ITempMapNode[,] nodes;
-        new public IAstarGraph<TerrainMapNode> SceneGraph { get => graph; }
+        new public IAstarGraph<SceneTerrainMapNode> SceneGraph { get => graph; }
         //-------------------------------------------------------------------------------
-        public TerrainAstar(TerrainMap meta)
+        public SceneTerrainAstar(SceneTerrainMap meta)
         {
             this.terrain3D = meta;
             this.graph = new TerrainSceneGraph(this, meta);
@@ -51,26 +51,26 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         {
             return close_area_count[closeAreaIndex];
         }
-        public TerrainMapNode GetMapNode(TerrainLayer src)
+        public SceneTerrainMapNode GetMapNode(SceneTerrainLayer src)
         {
             return graph.GetMapNode(src.X, src.Y);
         }
-        public override TerrainWayPoint GenWayPoint(TerrainMapNode node)
+        public override SceneTerrainWayPoint GenWayPoint(SceneTerrainMapNode node)
         {
-            return new TerrainWayPoint(node);
+            return new SceneTerrainWayPoint(node);
         }
         //-------------------------------------------------------------------------------
         public ITerrainWayPoint FindPathByPos(Vector3 src, Vector3 dst, FindPathParams args = null)
         {
             var srcL = terrain3D.GetVoxelLayerByPos(src);
             var dstL = terrain3D.GetVoxelLayerByPos(dst);
-            if (srcL is TerrainLayer srcLL && dstL is TerrainLayer dstLL)
+            if (srcL is SceneTerrainLayer srcLL && dstL is SceneTerrainLayer dstLL)
             {
                 return FindPathByLayer(srcLL, dstLL, args);
             }
             return null;
         }
-        public ITerrainWayPoint FindPathByLayer(TerrainLayer src, TerrainLayer dst, FindPathParams args = null)
+        public ITerrainWayPoint FindPathByLayer(SceneTerrainLayer src, SceneTerrainLayer dst, FindPathParams args = null)
         {
             if (src == null) return null;
             if (dst == null) return null;
@@ -80,18 +80,18 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             if (dstN == null) return null;
             return base.FindPath(srcN, dstN, args);
         }
-        public ITerrainWayPoint FindPathByLayerPos(TerrainLayer src, Vector3 srcP, Vector3 dstP, FindPathParams args = null)
+        public ITerrainWayPoint FindPathByLayerPos(SceneTerrainLayer src, Vector3 srcP, Vector3 dstP, FindPathParams args = null)
         {
             return FindPathByPos(srcP, dstP, args);
         }
-        public ITerrainWayPoint FindPathByLayerPos(TerrainLayer src, Vector3 srcP, TerrainLayer dst, Vector3 dstP, FindPathParams args = null)
+        public ITerrainWayPoint FindPathByLayerPos(SceneTerrainLayer src, Vector3 srcP, SceneTerrainLayer dst, Vector3 dstP, FindPathParams args = null)
         {
             return FindPathByLayer(src, dst, args);
         }
-        protected override TerrainWayPoint FindPathInternal(ITempMapNode src_node, ITempMapNode dst_node, FindPathParams args)
+        protected override SceneTerrainWayPoint FindPathInternal(ITempMapNode src_node, ITempMapNode dst_node, FindPathParams args)
         {
-            var srcN = src_node.MapNode as TerrainMapNode;
-            var dstN = dst_node.MapNode as TerrainMapNode;
+            var srcN = src_node.MapNode as SceneTerrainMapNode;
+            var dstN = dst_node.MapNode as SceneTerrainMapNode;
             if (srcN.Layer.TryGetNextNode(dstN.Layer.X, dstN.Layer.Y, out var next))
             {
                 var head = GenWayPoint(srcN);
@@ -116,34 +116,34 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         protected override void SetTempNode(IMapNode node, ITempMapNode temp)
         {
-            var layer = (node as TerrainMapNode).Layer;
+            var layer = (node as SceneTerrainMapNode).Layer;
             nodes[layer.X, layer.Y] = temp;
         }
         protected override ITempMapNode GetTempNode(IMapNode node)
         {
-            var layer = (node as TerrainMapNode).Layer;
+            var layer = (node as SceneTerrainMapNode).Layer;
             return nodes[layer.X, layer.Y];
         }
         #endregion
         //-----------------------------------------------------------------------------------------
         //-----------------------------------------------------------------------------------------
-        public class TerrainSceneGraph : IAstarGraph<TerrainMapNode>
+        public class TerrainSceneGraph : IAstarGraph<SceneTerrainMapNode>
         {
-            private readonly TerrainAstar astar;
-            private readonly TerrainMap terrain;
-            private TerrainMapNode[,] nodes;
-            public TerrainMap Terrain3D { get => terrain; }
+            private readonly SceneTerrainAstar astar;
+            private readonly SceneTerrainMap terrain;
+            private SceneTerrainMapNode[,] nodes;
+            public SceneTerrainMap Terrain3D { get => terrain; }
             public int TotalNodeCount { get; private set; }
-            public TerrainSceneGraph(TerrainAstar astar, TerrainMap terrain)
+            public TerrainSceneGraph(SceneTerrainAstar astar, SceneTerrainMap terrain)
             {
                 this.astar = astar;
                 this.terrain = terrain;
                 this.Init(LoadNode);
             }
-            internal void Init(Func<TerrainLayer, TerrainMapNode> genNode)
+            internal void Init(Func<SceneTerrainLayer, SceneTerrainMapNode> genNode)
             {
                 this.TotalNodeCount = 0;
-                this.nodes = new TerrainMapNode[terrain.XCount, terrain.YCount];
+                this.nodes = new SceneTerrainMapNode[terrain.XCount, terrain.YCount];
                 for (int x = terrain.XCount - 1; x >= 0; --x)
                 {
                     for (int y = terrain.YCount - 1; y >= 0; --y)
@@ -157,7 +157,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                     }
                 }
                 {
-                    var list = new List<TerrainMapNode>(8);
+                    var list = new List<SceneTerrainMapNode>(8);
                     this.ForEachNodes((this, list, Terrain3D), static (e, st) =>
                     {
                         st.list.Clear();
@@ -173,7 +173,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                     });
                 }
             }
-            internal TerrainMapNode LoadNode(TerrainLayer layer)
+            internal SceneTerrainMapNode LoadNode(SceneTerrainLayer layer)
             {
                 if (layer.Color != 0)
                 {
@@ -182,7 +182,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                     {
                         st.nc += next.GetNextNodeCount() - 1;
                     });
-                    return new TerrainMapNode(terrain, layer, TotalNodeCount, nc);
+                    return new SceneTerrainMapNode(terrain, layer, TotalNodeCount, nc);
                 }
                 return null;
             }
@@ -190,11 +190,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             {
                 ForEachNodes(this, static (e, st) => e.Dispose());
             }
-            public TerrainMapNode GetMapNode(int x, int y)
+            public SceneTerrainMapNode GetMapNode(int x, int y)
             {
                 return nodes[x, y];
             }
-            public void ForEachNodes<ST>(ST st, Action<TerrainMapNode, ST> action)
+            public void ForEachNodes<ST>(ST st, Action<SceneTerrainMapNode, ST> action)
             {
                 for (int x = terrain.XCount - 1; x >= 0; --x)
                 {
@@ -213,11 +213,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         //-----------------------------------------------------------------------------------------
         public class TerrainTerrainAstar : ITerrainAstar
         {
-            public readonly TerrainAstar astar;
+            public readonly SceneTerrainAstar astar;
             private FindPathParams args;
-            private HashSet<TerrainMapNode> blocks = new HashSet<TerrainMapNode>();
+            private HashSet<SceneTerrainMapNode> blocks = new HashSet<SceneTerrainMapNode>();
             public int FindPathStepLimit { get; set; }
-            public TerrainTerrainAstar(TerrainAstar astar)
+            public TerrainTerrainAstar(SceneTerrainAstar astar)
             {
                 this.astar = astar;
                 this.args = new FindPathParams();
@@ -231,31 +231,31 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             {
                 astar.graph.ForEachNodes((st, action), static (e, st) => st.action(e, st.st));
             }
-            public ITerrainMapNode GetMapNode(TerrainLayer src)
+            public ITerrainMapNode GetMapNode(SceneTerrainLayer src)
             {
                 return astar.GetMapNode(src);
             }
             public ITerrainWayPoint GenWayPoint(ITerrainMapNode node)
             {
-                return astar.GenWayPoint(node as TerrainMapNode);
+                return astar.GenWayPoint(node as SceneTerrainMapNode);
             }
             public ITerrainWayPoint FindPathByLayer(ITerrainLayer src, ITerrainLayer dst)
             {
-                return astar.FindPathByLayer(src as TerrainLayer, dst as TerrainLayer, args);
+                return astar.FindPathByLayer(src as SceneTerrainLayer, dst as SceneTerrainLayer, args);
             }
             public ITerrainWayPoint FindPathByLayerPos(ITerrainLayer src, Vector3 srcP, Vector3 dstP)
             {
-                return astar.FindPathByLayerPos(src as TerrainLayer, srcP, dstP, args);
+                return astar.FindPathByLayerPos(src as SceneTerrainLayer, srcP, dstP, args);
             }
             public ITerrainWayPoint FindPathByLayerPos(ITerrainLayer src, Vector3 srcP, ITerrainLayer dst, Vector3 dstP)
             {
-                return astar.FindPathByLayerPos(src as TerrainLayer, srcP, dst as TerrainLayer, dstP, args);
+                return astar.FindPathByLayerPos(src as SceneTerrainLayer, srcP, dst as SceneTerrainLayer, dstP, args);
             }
-            public ITerrainWayPoint FindPathByLayer(TerrainLayer src, TerrainLayer dst)
+            public ITerrainWayPoint FindPathByLayer(SceneTerrainLayer src, SceneTerrainLayer dst)
             {
                 return astar.FindPathByLayer(src, dst, args);
             }
-            public ITerrainWayPoint FindPathByLayerPos(TerrainLayer src, Vector3 srcP, TerrainLayer dst, Vector3 dstP)
+            public ITerrainWayPoint FindPathByLayerPos(SceneTerrainLayer src, Vector3 srcP, SceneTerrainLayer dst, Vector3 dstP)
             {
                 return astar.FindPathByLayerPos(src, srcP, dst, dstP, args);
             }
@@ -294,10 +294,10 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             public bool GetMapBlockByPos(Vector3 srcP, out ITerrainMapNode mapnode)
             {
                 var srcL = astar.terrain3D.GetVoxelLayerByPos(srcP);
-                if (srcL is TerrainLayer srcLL)
+                if (srcL is SceneTerrainLayer srcLL)
                 {
                     mapnode = astar.GetMapNode(srcLL);
-                    if (mapnode is TerrainMapNode vnode)
+                    if (mapnode is SceneTerrainMapNode vnode)
                     {
                         return true;
                     }
@@ -307,7 +307,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             }
             public bool IsMapNodeBlock(ITerrainMapNode mapnode)
             {
-                if (mapnode is TerrainMapNode vnode)
+                if (mapnode is SceneTerrainMapNode vnode)
                 {
                     return blocks.Contains(vnode);
                 }
@@ -315,11 +315,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             }
             public bool TestCross(IMapNode src, IMapNode dst)
             {
-                if (src is TerrainMapNode snode)
+                if (src is SceneTerrainMapNode snode)
                 {
                     if (blocks.Contains(snode)) { return false; }
                 }
-                if (dst is TerrainMapNode dnode)
+                if (dst is SceneTerrainMapNode dnode)
                 {
                     if (blocks.Contains(dnode)) { return false; }
                 }
@@ -333,12 +333,12 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
     }
 
     //-----------------------------------------------------------------------------------------
-    public class TerrainMapNode : IMapNode, ITerrainMapNode
+    public class SceneTerrainMapNode : IMapNode, ITerrainMapNode
     {
-        public readonly TerrainLayer Layer;
+        public readonly SceneTerrainLayer Layer;
         internal readonly int nodeIndex;
         internal int areaLinkValue;
-        internal TerrainMapNode[] nexts;
+        internal SceneTerrainMapNode[] nexts;
         internal float weight = 1;
         public float Height { get => Layer.Height; }
         public Vector3 Position { get => Layer.UpwardCenterPos; }
@@ -357,13 +357,13 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         public bool HasWeight { get => weight > 1; }
         //public Rectangle Range => new Rectangle(Layer.X, Layer.Y, 1, 1);
 
-        public TerrainMapNode(TerrainMap terrain, TerrainLayer layer, int index, float weight)
+        public SceneTerrainMapNode(SceneTerrainMap terrain, SceneTerrainLayer layer, int index, float weight)
         {
             this.nodeIndex = index;
             this.Layer = layer;
             this.weight = weight;
         }
-        public TerrainMapNode(TerrainMap terrain, TerrainMapNode input)
+        public SceneTerrainMapNode(SceneTerrainMap terrain, SceneTerrainMapNode input)
         {
             this.nodeIndex = input.nodeIndex;
             this.Layer = input.Layer;
@@ -377,13 +377,13 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         public override float GetFatherG(IMapNode target)
         {
-            var tt = target as TerrainMapNode;
+            var tt = target as SceneTerrainMapNode;
             var d = Vector3.Distance(Position, tt.Position);
             return d / weight;
         }
         public override float GetTargetH(IMapNode father)
         {
-            var ft = father as TerrainMapNode;
+            var ft = father as SceneTerrainMapNode;
             var d = Vector3.Distance(Position, ft.Position);
             return d / weight;
         }
@@ -395,7 +395,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             }
             return false;
         }
-        public void ForEachNextLinks<ST>(ST st, Action<ITerrainMapNode, TerrainLayer, TerrainLayer, ST> action)
+        public void ForEachNextLinks<ST>(ST st, Action<ITerrainMapNode, SceneTerrainLayer, SceneTerrainLayer, ST> action)
         {
             foreach (var next in nexts)
             {
@@ -406,17 +406,17 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
     }
 
     //-----------------------------------------------------------------------------------------
-    public class TerrainWayPoint : IWayPoint<TerrainMapNode, TerrainWayPoint>, ITerrainWayPoint
+    public class SceneTerrainWayPoint : IWayPoint<SceneTerrainMapNode, SceneTerrainWayPoint>, ITerrainWayPoint
     {
         public Vector3 Position { get; set; }
-        public TerrainLayer Layer { get => Node.Layer; }
+        public SceneTerrainLayer Layer { get => Node.Layer; }
         //public Rectangle Range { get => Node.Range; }
         public float TotalDistance => this.GetTotalDistance();
-        internal TerrainWayPoint(TerrainMapNode map_node) : base(map_node)
+        internal SceneTerrainWayPoint(SceneTerrainMapNode map_node) : base(map_node)
         {
             this.Position = base.Node.Position;
         }
-        public override bool PosEquals(TerrainWayPoint w)
+        public override bool PosEquals(SceneTerrainWayPoint w)
         {
             return this.Position == w.Position;
         }
@@ -438,11 +438,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         ITerrainWayPoint ITerrainWayPoint.Next => this.Next;
         bool ITerrainWayPoint.PosEquals(ITerrainWayPoint o)
         {
-            return this.PosEquals(o as TerrainWayPoint);
+            return this.PosEquals(o as SceneTerrainWayPoint);
         }
         void ITerrainWayPoint.LinkNext(ITerrainWayPoint n)
         {
-            this.LinkNext(n as TerrainWayPoint);
+            this.LinkNext(n as SceneTerrainWayPoint);
         }
         IEnumerator<ITerrainWayPoint> IEnumerable<ITerrainWayPoint>.GetEnumerator()
         {

@@ -9,27 +9,27 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
 
     public class SceneTerrainWorld : Disposable, ITerrainWorld
     {
-        public readonly TerrainMap map;
-        public readonly TerrainAstar astar;
+        public readonly SceneTerrainMap map;
+        public readonly SceneTerrainAstar astar;
         public SceneTerrainWorld(SceneData data, TemplateManager templates)
         {
-            this.map = new TerrainMap(data, templates);
-            this.astar = new TerrainAstar(map);
+            this.map = new SceneTerrainMap(data, templates);
+            this.astar = new SceneTerrainAstar(map);
             this.PathFinder = astar.CreatePathFinder();
         }
         public ITerrain Terrain => map;
         public ITerrainAstar PathFinder { get; }
         public ITerrainAgent CreateAgent()
         {
-            return new TerrainAgent();
+            return new SceneTerrainAgent();
         }
         public ITerrainAgent CreateAgent(Vector3 pos)
         {
-            return new TerrainAgent(pos);
+            return new SceneTerrainAgent(pos);
         }
         public ITerrainAgent CreateAgent(ITerrainLayer pos)
         {
-            return new TerrainAgent(pos as TerrainLayer);
+            return new SceneTerrainAgent(pos as SceneTerrainLayer);
         }
         protected override void Disposing()
         {

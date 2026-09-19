@@ -5,18 +5,18 @@ using System;
 
 namespace DeepMetaGame.Data.ZoneGeometry.Terrain
 {
-    public class TerrainAgent : ITerrainAgent
+    public class SceneTerrainAgent : ITerrainAgent
     {
         private SceneTerrainWorld world;
-        private TerrainLayer currentLayer;
+        private SceneTerrainLayer currentLayer;
         private Vector3 currentPos;
         private float zspeed = 0;
         private float height = 1.8f;
         private float gravity = 10f;
 
         public SceneTerrainWorld World { get => world; }
-        public TerrainMap Terrain { get => world.map; }
-        public TerrainLayer CurrentLayer { get => currentLayer; }
+        public SceneTerrainMap Terrain { get => world.map; }
+        public SceneTerrainLayer CurrentLayer { get => currentLayer; }
         public Vector3 Position { get => currentPos; }
         public float X { get => currentPos.X; }
         public float Y { get => currentPos.Y; }
@@ -49,14 +49,14 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         public bool MoveKeepInColor { get; set; } = false;
         public bool IgnoreTop { get; set; } = true;
 
-        public TerrainAgent()
+        public SceneTerrainAgent()
         {
         }
-        public TerrainAgent(Vector3 pos)
+        public SceneTerrainAgent(Vector3 pos)
         {
             this.currentPos = pos;
         }
-        public TerrainAgent(TerrainLayer pos)
+        public SceneTerrainAgent(SceneTerrainLayer pos)
         {
             this.currentLayer = pos;
             this.currentPos = pos.UpwardCenterPos;
@@ -65,9 +65,9 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         {
             ProcessGravity(intervalMS);
         }
-        public TerrainAgent Clone()
+        public SceneTerrainAgent Clone()
         {
-            return new TerrainAgent()
+            return new SceneTerrainAgent()
             {
                 world = this.world,
                 currentLayer = this.currentLayer,
@@ -81,7 +81,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         {
             var oldLayer = currentLayer;
             this.world = world;
-            this.currentLayer = Terrain.GetVoxelLayerByObject(ref currentPos) as TerrainLayer;
+            this.currentLayer = Terrain.GetVoxelLayerByObject(ref currentPos) as SceneTerrainLayer;
             if (oldLayer != currentLayer) { this.event_OnLayerChanged?.Invoke(this, oldLayer, currentLayer); }
         }
         public void LeaveWorld()
@@ -91,7 +91,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             this.currentLayer = null;
             if (oldLayer != currentLayer) { this.event_OnLayerChanged?.Invoke(this, oldLayer, currentLayer); }
         }
-        public void Transport(TerrainLayer layer)
+        public void Transport(SceneTerrainLayer layer)
         {
             var oldLayer = currentLayer;
             this.currentPos = layer.UpwardCenterPos;
@@ -108,7 +108,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                 this.currentPos = pos;
                 if (svx != dvx || svy != dvy || currentLayer == null)
                 {
-                    this.currentLayer = Terrain.GetVoxelLayerByObject(ref currentPos) as TerrainLayer;
+                    this.currentLayer = Terrain.GetVoxelLayerByObject(ref currentPos) as SceneTerrainLayer;
                     if (oldLayer != currentLayer) { this.event_OnLayerChanged?.Invoke(this, oldLayer, currentLayer); }
                 }
             }
@@ -117,7 +117,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
                 this.currentPos = pos;
             }
         }
-        public void Transport(Vector3 pos, TerrainLayer layer)
+        public void Transport(Vector3 pos, SceneTerrainLayer layer)
         {
             var oldLayer = currentLayer;
             this.currentPos = pos;
@@ -149,7 +149,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         /// <param name="step"></param>
         /// <param name="land"></param>
         /// <returns></returns>
-        public AgentMoveResult TryMoveToPath(ref TerrainWayPoint path, float step, bool land)
+        public AgentMoveResult TryMoveToPath(ref SceneTerrainWayPoint path, float step, bool land)
         {
             if (path == null) return AgentMoveResult.Blocked;
             var p = path.Position;
@@ -360,7 +360,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         /// <param name="dst"></param>
         /// <param name="touched"></param>
         /// <returns></returns>
-        public AgentMoveResult MoveLinearTo2D(Vector3 dst, out TerrainLayer touched)
+        public AgentMoveResult MoveLinearTo2D(Vector3 dst, out SceneTerrainLayer touched)
         {
             var oldLayer = currentLayer;
             //             var step = world.Terrain.BuildConfig.StepIntercept;
@@ -385,7 +385,7 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             //                 return true;
             //             });
             Terrain.TryGetVoxelLayerByPos(dst, out var dstLayer);
-            Terrain.TryBlinkToTarget2D(currentLayer, currentPos, dstLayer as TerrainLayer, dst, out currentLayer, out currentPos);
+            Terrain.TryBlinkToTarget2D(currentLayer, currentPos, dstLayer as SceneTerrainLayer, dst, out currentLayer, out currentPos);
             if (dstLayer == null || currentLayer == oldLayer)
             {
                 touched = currentLayer;// touchCell.GetLayerByAltitude(currentPos.Z);
@@ -460,15 +460,15 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         void ITerrainAgent.Transport(ITerrainLayer layer)
         {
-            this.Transport(layer as TerrainLayer);
+            this.Transport(layer as SceneTerrainLayer);
         }
         void ITerrainAgent.Transport(in Vector3 pos, ITerrainLayer layer)
         {
-            this.Transport(pos, layer as TerrainLayer);
+            this.Transport(pos, layer as SceneTerrainLayer);
         }
         AgentMoveResult ITerrainAgent.TryMoveToPath(ref ITerrainWayPoint path, float step, bool land)
         {
-            var _path = path as TerrainWayPoint;
+            var _path = path as SceneTerrainWayPoint;
             var ret = this.TryMoveToPath(ref _path, step, land);
             path = _path;
             return ret;

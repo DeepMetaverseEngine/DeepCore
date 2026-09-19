@@ -279,14 +279,14 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             }
         }
 
-        [Desc("场景 - 随机阵营单位", "[游戏]/场景")]
+        [Desc("场景 - 随机某个阵营的单位", "[游戏]/场景")]
         public class RandomForceUnit : UnitValue
         {
             [Desc("阵营")]
             public AbstractValue<double> Force = new ZoneIntegerValue.VALUE(0);
             protected override void GetText(EventStringBuilder sw)
             {
-                sw.AppendFormat("阵营{0}随机单位", Force);
+                sw.AppendFormat("阵营的{0}随机单位", Force);
             }
             protected override InstanceUnit GetValue(IEventTriggerAdapter api, EventArguments args)
             {
@@ -315,14 +315,14 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             }
         }
 
-        [Desc("场景 - 随机阵营玩家", "[游戏]/场景")]
+        [Desc("场景 - 随机某个阵营的玩家", "[游戏]/场景")]
         public class RandomForcePlayer : UnitValue
         {
             [Desc("阵营")]
             public AbstractValue<double> Force = new ZoneIntegerValue.VALUE(0);
             protected override void GetText(EventStringBuilder sw)
             {
-                sw.AppendFormat("阵营{0}随机玩家", Force);
+                sw.AppendFormat("阵营{0}的随机玩家", Force);
             }
             protected override InstanceUnit GetValue(IEventTriggerAdapter api, EventArguments args)
             {
