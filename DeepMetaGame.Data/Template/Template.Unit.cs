@@ -165,9 +165,17 @@ namespace DeepMetaGame.Data.Template
         public UnitActionDefinitionMap OverrideActionMap = null;
 
         [Desc("皮肤名称", "3.AVATAR")]
-        public string SkinName;
+        public string SkinName
+        {
+            get => Resource?.SkinName;
+            set { if (Resource != null) Resource.SkinName = value; else Resource = new ResourceData() { SkinName = value }; }
+        }
         [Desc("皮肤附件（AVATAR）", "3.AVATAR")]
-        public string[] SkinAvatar;
+        public string[] SkinAvatar
+        {
+            get => Resource?.SkinAvatar;
+            set { if (Resource != null) Resource.SkinAvatar = value; else Resource = new ResourceData() { SkinAvatar = value }; }
+        }
     }
     //------------------------------------------------------------------------------------------
     [MessageType(BattleConstants.UnitGuardAbility)]

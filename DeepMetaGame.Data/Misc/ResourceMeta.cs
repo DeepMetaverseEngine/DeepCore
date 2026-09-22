@@ -61,6 +61,8 @@ namespace DeepMetaGame.Data.Misc
         [Desc("资源类型", "0.资源")] public ResourceType ResType = ResourceType.Any;
         [Desc("资源变形", "0.资源")] public ResourceTransform Transform;
         [Desc("资源扩展", "0.资源")] public IResourceProperties Properties;
+        [Desc("皮肤名称", "3.AVATAR")] public string SkinName;
+        [Desc("皮肤附件（AVATAR）", "3.AVATAR")] public string[] SkinAvatar;
         public ResourceData()
         {
             this.Properties = ZoneDataFactory.Factory.CreateResourceProperties();
