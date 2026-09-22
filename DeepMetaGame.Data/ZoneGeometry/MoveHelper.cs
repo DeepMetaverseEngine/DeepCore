@@ -391,20 +391,73 @@ namespace DeepMetaGame.Data.ZoneGeometry
                 return result;
             }
         }
+        public class ProjectileAgent<T> : ProjectileAgent
+        {
+            public static ProjectileAgent<T> Alloc(AbstractCollectionPool pool,
+                in SpellTemplate.CannonThrow expectThrow,
+                in DeepCore.Geometry.Vector3 mStartPos,
+                in DeepCore.Geometry.Vector3 mTargetPos,
+                in float moveSpeed,
+                in float gravity,
+                T tag, Action<T, ProjectileAgent> onFin)
+            {
+                var obj = pool.AllocAutoRelease<ProjectileAgent<T>>();
+                obj.Init(expectThrow, mStartPos, mTargetPos, moveSpeed, gravity, tag, onFin);
+                return obj;
+            }
+            private T tag;
+            private Action<T, ProjectileAgent> onFin;
+            public virtual ProjectileAgent<T> Init(
+            in SpellTemplate.CannonThrow expectThrow,
+            in DeepCore.Geometry.Vector3 startPos,
+            in DeepCore.Geometry.Vector3 targetPos,
+            in float moveSpeed,
+            in float gravity,
+            T tag, Action<T, ProjectileAgent> onFin)
+            {
+                this.tag = tag;
+                this.onFin = onFin;
+                base.Init(expectThrow, startPos, targetPos, moveSpeed, gravity);
+                return this;
+            }
+            protected override void Disposing()
+            {
+                this.onFin?.Invoke(tag, this);
+                this.onFin = null;
+                this.tag = default;
+                base.Disposing();
+            }
+            protected override void OnFinish()
+            {
+                base.OnFinish();
+                this.onFin?.Invoke(tag, this);
+                this.onFin = null;
+            }
+        }
 
         public class ProjectileAgent : BattleAutoRecycle
         {
+            public static ProjectileAgent Alloc(AbstractCollectionPool pool,
+                in SpellTemplate.CannonThrow expectThrow,
+                in DeepCore.Geometry.Vector3 mStartPos,
+                in DeepCore.Geometry.Vector3 mTargetPos,
+                in float moveSpeed,
+                in float gravity)
+            {
+                var obj = pool.AllocAutoRelease<ProjectileAgent>();
+                obj.Init(expectThrow, mStartPos, mTargetPos, moveSpeed, gravity);
+                return obj;
+            }
+            //--------------------------------------------------------------
             private float gravity;
             private Vector3 mStartPos;
             private Vector3 mTargetPos;
             private float mMuzzleAngle;
             private float mLaunchDirection;
             private float mSpeedX;
-            private float mSpeedZ;
-            private Vector3 pos;
-            public Vector3 Position => pos;
-            public float MuzzleAngle => mMuzzleAngle;
-
+            private float mSpeedZ;            
+            private bool isEnd = false;
+            private Vector3 pos;           
             public virtual ProjectileAgent Init(
                 in SpellTemplate.CannonThrow expectThrow,
                 in DeepCore.Geometry.Vector3 startPos,
@@ -416,6 +469,7 @@ namespace DeepMetaGame.Data.ZoneGeometry
                 this.mStartPos = startPos;
                 this.mTargetPos = targetPos;
                 this.pos = startPos;
+                this.isEnd = false;
                 MoveHelper.CalculateSpellLaunchAngle(
                      expectThrow,
                      mStartPos,
@@ -438,56 +492,63 @@ namespace DeepMetaGame.Data.ZoneGeometry
                 this.mSpeedX = default;
                 this.mSpeedZ = default;
                 this.pos = default;
+                this.isEnd = true;
             }
+            //--------------------------------------------------------------
+            public Vector3 Position => pos;
+            public float MuzzleAngle => mMuzzleAngle;
+            public bool IsEnd => isEnd;
+            public Vector3 StartPos => mStartPos;
+            public Vector3 TargetPos => mTargetPos;
+            protected virtual void OnFinish() { }
+            //--------------------------------------------------------------
             public bool Update(float intervalMS)
             {
-                var target = mTargetPos;
-                var start = mStartPos;
-                var pos = this.Position;
-                var mSpeed = mSpeedX;
-                if (mSpeedZ < 0 && pos.Z <= target.Z) return true;
-                var distance = MotionHelper.GetDistance(intervalMS, mSpeed);
+                if (this.isEnd == false)
                 {
-                    var totalDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, target.X, target.Y);
-                    var targetDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, pos.X, pos.Y);
-                    if (targetDistanceQ >= totalDistanceQ)
+                    var target = mTargetPos;
+                    var start = mStartPos;
+                    var pos = this.Position;
+                    var mSpeed = mSpeedX;
+                    if (mSpeedZ < 0 && pos.Z <= target.Z)
                     {
-                        distance = 0;
+                        this.isEnd = true;
+                        this.OnFinish();
+                        return true;
+                    }
+                    var distance = MotionHelper.GetDistance(intervalMS, mSpeed);
+                    {
+                        var totalDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, target.X, target.Y);
+                        var targetDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, pos.X, pos.Y);
+                        if (targetDistanceQ >= totalDistanceQ)
+                        {
+                            distance = 0;
+                        }
+                    }
+                    var offsetZ = MotionHelper.GetDistance(intervalMS, mSpeedZ);
+                    mSpeedZ -= MotionHelper.GetDistance(intervalMS, gravity);
+                    if (distance != 0)
+                    {
+                        VectorHelper.MovePolar(ref pos, mLaunchDirection, distance);
+                    }
+                    pos.Z += offsetZ;
+                    if (mSpeedZ < 0 && pos.Z < target.Z)
+                    {
+                        pos.Z = target.Z;
+                        this.pos = pos;
+                        this.isEnd = true;
+                        this.OnFinish();
+                        return true;
+                    }
+                    else
+                    {
+                        this.pos = pos;
+                        return false;
                     }
                 }
-                var offsetZ = MotionHelper.GetDistance(intervalMS, mSpeedZ);
-                mSpeedZ -= MotionHelper.GetDistance(intervalMS, gravity);
-                if (distance != 0)
-                {
-                    VectorHelper.MovePolar(ref pos, mLaunchDirection, distance);
-                }
-                pos.Z += offsetZ;
-                if (mSpeedZ < 0 && pos.Z < target.Z)
-                {
-                    pos.Z = target.Z;
-                    //Spell.SetPosition(pos);
-                    this.pos = pos;
-                    return true;
-                }
-                else
-                {
-                    //Spell.SetPosition(pos);
-                    this.pos = pos;
-                    return false;
-                }
+                return true;
             }
 
-            public static ProjectileAgent Alloc(AbstractCollectionPool pool,
-                in SpellTemplate.CannonThrow expectThrow,
-                in DeepCore.Geometry.Vector3 mStartPos,
-                in DeepCore.Geometry.Vector3 mTargetPos,
-                in float moveSpeed,
-                in float gravity)
-            {
-                var obj = pool.AllocAutoRelease<ProjectileAgent>();
-                obj.Init(expectThrow, mStartPos, mTargetPos, moveSpeed, gravity);
-                return obj;
-            }
         }
 
         public static bool CalculateSpellLaunchAngle(
