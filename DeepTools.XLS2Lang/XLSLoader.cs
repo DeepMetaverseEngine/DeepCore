@@ -29,11 +29,11 @@ namespace DeepTools.LanguageXLS
         //         private int row_head_index = 1;
         //         private string commet_lang = "lang";
         //         private string commet_okey = "_key_";
+        //private char separator_char = '/';
         private XmlDocument lang_format = XmlUtil.FromString(DEFAULT_LANG_FORMAT);
-        private char separator_char = '/';
 
         private bool output_lang;
-        private int hash_start;
+        //private int hash_start;
         private Encoding encoding = CUtils.UTF8;
         public XConfig Config => cfg;
 
@@ -97,124 +97,123 @@ namespace DeepTools.LanguageXLS
         }
 
         //-----------------------------------------------------------------------------------------------------------------------------------------------------
-        public static string Usage => UsageConfig.Usage;
-        public class UsageConfig
+        public static string Usage
         {
-            public static string Usage
+            get
             {
-                get
-                {
-                    var sb = new StringBuilder();
-                    sb.AppendLine("[lang 语言抽取工具参数]");
-                    sb.AppendLine("  -id           输入文件夹");
-                    sb.AppendLine("  -of           输出文件");
-                    sb.AppendLine("  -templ        代码模板文件（可选参数）");
-                    sb.AppendLine("  -append       附加到输出文件（可选参数）");
-                    sb.AppendLine("[lua Lua转换工具参数]");
-                    sb.AppendLine("  -id           输入文件夹");
-                    sb.AppendLine("  -od           输出文件夹");
-                    sb.AppendLine("  -templ        代码模板文件（可选参数）");
-                    sb.AppendLine("  -olang        输出Lua文件，自动将多语言转换为Key（可选参数）");
-                    sb.AppendLine("[local 本地化导出]");
-                    sb.AppendLine("  -if           输入文件");
-                    sb.AppendLine("  -od           输出文件夹");
-                    sb.AppendLine("[md5 生成Lua版本文件]");
-                    sb.AppendLine("  -id           输入文件夹");
-                    sb.AppendLine("  -of           输出文件");
-                    sb.AppendLine("[其他可选参数]");
-                    sb.AppendLine("  -file_ext     文件名后缀，默认(.xls$|.xlsx$|.xlsm$)");
-                    sb.AppendLine("  -filter_text  文件检索过滤器，字符串");
-                    sb.AppendLine("  -filter_file  文件检索过滤器，文件名");
-                    sb.AppendLine("  -head_index   行字段名标记");
-                    sb.AppendLine("  -lang_format  导出语言索引格式: " + XLSLoader.DEFAULT_LANG_FORMAT);
-                    sb.AppendLine("  -encoding     导出字符编码");
-                    sb.AppendLine("  -oext         导出文件名后缀");
-                    sb.AppendLine("  -hash_start   导出哈希开始数字");
-                    sb.AppendLine("[格式可选参数]");
-                    sb.AppendLine("  -x.prefix_sp    导出语言Key格式，目录间隔符号");
-                    sb.AppendLine("  -x.array_start  读取数组时，起始下标索引");
-                    sb.AppendLine("  -x.commet_lang  行字段名注释标记，注释标记为多语言");
-                    sb.AppendLine("  -x.commet_key   行字段名注释标记，注释标记输出Lua文件为索引表");
-                    sb.AppendLine("  -x.array_L      导出数组左括号，默认 {");
-                    sb.AppendLine("  -x.array_R      导出数组右括号，默认 }");
-                    sb.AppendLine("  -x.array_SP     导出数组分隔符，默认 ,");
-                    sb.AppendLine("  -x.combine_L    导出结构体左括号，默认 {");
-                    sb.AppendLine("  -x.combine_R    导出结构体右括号，默认 }");
-                    sb.AppendLine("  -x.combine_EQ   导出结构体赋值符，默认 =");
-                    sb.AppendLine("  -x.combine_SP   导出结构体分隔符，默认 ,");
-                    return sb.ToString();
-                }
-            }
-            public string input_file;
-            public string input_dir;
-            public string input_file_ext;
-
-            public string output_file;
-            public string output_dir;
-            public bool out_append;
-            public string out_ext;
-            public int hash_start;
-
-            public XConfig cfg = new XConfig();
-            public string template_file;
-            public XmlDocument lang_format = XmlUtil.FromString(DEFAULT_LANG_FORMAT);
-            public char separator_char = '/';
-            public bool output_lang;
-            public Encoding encoding = CUtils.UTF8;
-
-            public void Parse(DeepCore.Properties prop)
-            {
-                this.input_file = prop.Get("-if");
-                this.input_dir = prop.Get("-id");
-                if (!prop.TryGetValue("-file_ext", out input_file_ext))
-                {
-                    this.input_file_ext = ".xls$|.xlsx$|.xlsm$";
-                }
-                this.output_file = prop.Get("-of");
-                this.output_dir = prop.Get("-od");
-                this.out_append = prop.GetAsBool("-append");
-                if (!prop.TryGetValue("-oext", out var out_ext))
-                {
-                    this.out_ext = ".lua";
-                }
-                cfg.ParseFrom(prop);
-
-                var _templ = prop.Get("-templ");
-                var _format = prop.Get("-lang_format");
-                var _separator = prop.Get("-prefix_sp");
-                var _enc = prop.Get("-encoding");
-                var _olang = prop.Get("-olang");
-
-
-                if (_templ != null) this.template_file = _templ;
-                if (_format != null) this.lang_format = XmlUtil.FromString(_format); //new XmlDocument(_format);
-                if (_separator != null && _separator.Length > 0) this.separator_char = _separator[0];
-                if (_olang != null) this.output_lang = true;
-                if (_enc != null) this.encoding = Encoding.GetEncoding(_enc);
+                var sb = new StringBuilder();
+                sb.AppendLine("[lang 语言抽取工具参数]");
+                sb.AppendLine("  -id:           输入文件夹");
+                sb.AppendLine("  -of:           输出文件");
+                sb.AppendLine("  -templ:        代码模板文件（可选参数）");
+                sb.AppendLine("  -append:       附加到输出文件（可选参数）");
+                sb.AppendLine("[lua Lua转换工具参数]");
+                sb.AppendLine("  -id:           输入文件夹");
+                sb.AppendLine("  -od:           输出文件夹");
+                sb.AppendLine("  -templ:        代码模板文件（可选参数）");
+                sb.AppendLine("  -olang:        输出Lua文件，自动将多语言转换为Key（可选参数）");
+                sb.AppendLine("[local 本地化导出]");
+                sb.AppendLine("  -if:           输入文件");
+                sb.AppendLine("  -od:           输出文件夹");
+                sb.AppendLine("[md5 生成Lua版本文件]");
+                sb.AppendLine("  -id:           输入文件夹");
+                sb.AppendLine("  -of:           输出文件");
+                sb.AppendLine("[其他可选参数]");
+                sb.AppendLine("  -file_ext:     文件名后缀，默认(.xls$|.xlsx$|.xlsm$)");
+                sb.AppendLine("  -filter_text:  文件检索过滤器，字符串");
+                sb.AppendLine("  -filter_file:  文件检索过滤器，文件名");
+                sb.AppendLine("  -head_index:   行字段名标记");
+                sb.AppendLine("  -lang_format:  导出语言索引格式: " + XLSLoader.DEFAULT_LANG_FORMAT);
+                sb.AppendLine("  -encoding:     导出字符编码");
+                sb.AppendLine("  -oext:         导出文件名后缀");
+                //sb.AppendLine("  -hash_start   导出哈希开始数字");
+                sb.AppendLine();
+                sb.AppendLine(XConfig.Usage);
+                //                    sb.AppendLine("[格式可选参数]");
+                //                     sb.AppendLine("  -x.prefix_sp    导出语言Key格式，目录间隔符号");
+                //                     sb.AppendLine("  -x.array_start  读取数组时，起始下标索引");
+                //                     sb.AppendLine("  -x.commet_lang  行字段名注释标记，注释标记为多语言");
+                //                     sb.AppendLine("  -x.commet_key   行字段名注释标记，注释标记输出Lua文件为索引表");
+                //                     sb.AppendLine("  -x.array_L      导出数组左括号，默认 {");
+                //                     sb.AppendLine("  -x.array_R      导出数组右括号，默认 }");
+                //                     sb.AppendLine("  -x.array_SP     导出数组分隔符，默认 ,");
+                //                     sb.AppendLine("  -x.combine_L    导出结构体左括号，默认 {");
+                //                     sb.AppendLine("  -x.combine_R    导出结构体右括号，默认 }");
+                //                     sb.AppendLine("  -x.combine_EQ   导出结构体赋值符，默认 =");
+                //                     sb.AppendLine("  -x.combine_SP   导出结构体分隔符，默认 ,");
+                return sb.ToString();
             }
         }
-
         public void SetProperties(DeepCore.Properties prop)
         {
-            cfg.ParseFrom(prop);
-
             var _templ = prop.Get("-templ");
             var _format = prop.Get("-lang_format");
-            var _separator = prop.Get("-prefix_sp");
+            //var _separator = prop.Get("-prefix_sp");
             var _enc = prop.Get("-encoding");
             var _olang = prop.Get("-olang");
 
-            if (prop.TryGetAsInt("hash_start", out var _hash_start))
-            {
-                this.hash_start = _hash_start;
-            }
+            //             if (prop.TryGetAsInt("hash_start", out var _hash_start))
+            //             {
+            //                 this.hash_start = _hash_start;
+            //             }
 
             if (_templ != null) this.template_file = _templ;
             if (_format != null) this.lang_format = XmlUtil.FromString(_format); //new XmlDocument(_format);
-            if (_separator != null && _separator.Length > 0) this.separator_char = _separator[0];
+            //if (_separator != null && _separator.Length > 0) this.separator_char = _separator[0];
             if (_olang != null) this.output_lang = true;
             if (_enc != null) this.encoding = Encoding.GetEncoding(_enc);
         }
+        //         public class UsageConfig
+        //         {
+        //             public string input_file;
+        //             public string input_dir;
+        //             public string input_file_ext;
+        // 
+        //             public string output_file;
+        //             public string output_dir;
+        //             public bool out_append;
+        //             public string out_ext;
+        //             //public int hash_start;
+        // 
+        //             public XConfig cfg = new XConfig();
+        //             public string template_file;
+        //             public XmlDocument lang_format = XmlUtil.FromString(DEFAULT_LANG_FORMAT);
+        //             //public char separator_char = '/';
+        //             public bool output_lang;
+        //             public Encoding encoding = CUtils.UTF8;
+        // 
+        //             public void Parse(DeepCore.Properties prop)
+        //             {
+        //                 this.input_file = prop.Get("-if");
+        //                 this.input_dir = prop.Get("-id");
+        //                 if (!prop.TryGetValue("-file_ext", out input_file_ext))
+        //                 {
+        //                     this.input_file_ext = ".xls$|.xlsx$|.xlsm$";
+        //                 }
+        //                 this.output_file = prop.Get("-of");
+        //                 this.output_dir = prop.Get("-od");
+        //                 this.out_append = prop.GetAsBool("-append");
+        //                 if (!prop.TryGetValue("-oext", out var out_ext))
+        //                 {
+        //                     this.out_ext = ".lua";
+        //                 }
+        //                 cfg.ParseFrom(prop);
+        // 
+        //                 var _templ = prop.Get("-templ");
+        //                 var _format = prop.Get("-lang_format");
+        //                 //var _separator = prop.Get("-prefix_sp");
+        //                 var _enc = prop.Get("-encoding");
+        //                 var _olang = prop.Get("-olang");
+        // 
+        // 
+        //                 if (_templ != null) this.template_file = _templ;
+        //                 if (_format != null) this.lang_format = XmlUtil.FromString(_format); //new XmlDocument(_format);
+        //                 //if (_separator != null && _separator.Length > 0) this.separator_char = _separator[0];
+        //                 if (_olang != null) this.output_lang = true;
+        //                 if (_enc != null) this.encoding = Encoding.GetEncoding(_enc);
+        //             }
+        //         }
+
         public void SetTemplate(string templ)
         {
             if (templ != null) this.template_file = templ;
@@ -233,16 +232,16 @@ namespace DeepTools.LanguageXLS
         }
         public void SetLangCommentOutMapFlag(string okey)
         {
-            if (okey != null) this.cfg.primary_key_comment = okey;
+            if (okey != null) this.cfg.key_comment = okey;
         }
         public void SetLangKeyFlag(string format)
         {
             if (format != null) this.lang_format = XmlUtil.FromString(format); //new Regex(format);
         }
-        public void SetPrefixSeparator(string sp)
-        {
-            if (sp != null && sp.Length > 0) this.separator_char = sp[0];
-        }
+//         public void SetPrefixSeparator(string sp)
+//         {
+//             if (sp != null && sp.Length > 0) this.separator_char = sp[0];
+//         }
         public void SetOutputLuaLangKey(string olang)
         {
             if (olang != null) this.output_lang = true;
@@ -338,6 +337,8 @@ namespace DeepTools.LanguageXLS
                 this.cfg = XmlUtil.XmlToObject<XConfig>(t_cfg);
                 t_code.RemoveChild(t_cfg);
             }
+            //外部参数可替换内嵌参数
+            cfg.ParseFrom(prop);
             var table = new XLSTable(this, xls_file, Workbook, cfg);
             if (output_lang)
             {
@@ -381,11 +382,11 @@ namespace DeepTools.LanguageXLS
                         var tt_key = e["HEAD_KEY"];
                         if (tt_key["KEY"] != null)
                         {
-                            tt_key["KEY"].InnerText = cfg.primary_key_comment;
+                            tt_key["KEY"].InnerText = cfg.key_comment;
                         }
                         if (tt_key["COMMENT_KEY"] != null)
                         {
-                            tt_key["COMMENT_KEY"].InnerText = cfg.primary_key_comment;
+                            tt_key["COMMENT_KEY"].InnerText = cfg.key_comment;
                         }
                         if (tt_key["COMMENT_LANG"] != null)
                         {
@@ -406,7 +407,7 @@ namespace DeepTools.LanguageXLS
                 else if (e.Name == "DATA_ROW")
                 {
                     // 扫描所有数据 //
-                    var t_row_index = sheet.Table.Config.row_output_start_index;
+                    var t_row_index = sheet.Table.Config.array_out_start_index;
                     var t_row = e["ROW"];
                     e.RemoveChild(t_row);
                     for (var i = 0; i < sheet.DataRows.Length; i++)

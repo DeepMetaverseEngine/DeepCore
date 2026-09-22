@@ -15,13 +15,18 @@ namespace DeepTools.LanguageXLS.XLS
     public class XConfig
     {
         public int row_head_index = 1;
-        public int row_output_start_index = 1;
-        public string primary_key_comment = "_key_";
+        public int row_type_index = 2;
+        public int row_data_index = 3;
+
+        public string key_comment = "_key_";
         public string lang_comment = "lang";
+
         public int array_start_index = 1;
         public string array_L = "{";
         public string array_R = "}";
         public string array_SP = ",";
+        public int array_out_start_index = 0;
+
         public string combine_L = "{";
         public string combine_R = "}";
         public string combine_TL = "[\"";
@@ -31,20 +36,56 @@ namespace DeepTools.LanguageXLS.XLS
 
         public void ParseFrom(DeepCore.Properties prop)
         {
-            if (prop.TryGetValue($"-x.head_index", out var _head_index)) this.row_head_index = Parser.ParseInt(_head_index);
-            if (prop.TryGetValue($"-x.row_output_start_index", out var _row_output_start_index)) this.row_output_start_index = Parser.ParseInt(_row_output_start_index);
-            if (prop.TryGetValue($"-x.commet_lang", out var _flag)) this.lang_comment = _flag;
-            if (prop.TryGetValue($"-x.commet_key", out var _okey)) this.primary_key_comment = _okey;
-            if (prop.TryGetValue($"-x.array_start", out var _astart)) this.array_start_index = Parser.ParseInt(_astart);
-            if (prop.TryGetValue($"-x.array_L", out var _prop_v)) this.array_L = _prop_v;
-            if (prop.TryGetValue($"-x.array_R", out _prop_v)) this.array_R = _prop_v;
-            if (prop.TryGetValue($"-x.array_SP", out _prop_v)) this.array_SP = _prop_v;
-            if (prop.TryGetValue($"-x.combine_L", out _prop_v)) this.combine_L = _prop_v;
-            if (prop.TryGetValue($"-x.combine_R", out _prop_v)) this.combine_R = _prop_v;
-            if (prop.TryGetValue($"-x.combine_TL", out _prop_v)) this.combine_TL = _prop_v;
-            if (prop.TryGetValue($"-x.combine_TR", out _prop_v)) this.combine_TR = _prop_v;
-            if (prop.TryGetValue($"-x.combine_EQ", out _prop_v)) this.combine_EQ = _prop_v;
-            if (prop.TryGetValue($"-x.combine_SP", out _prop_v)) this.combine_SP = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(row_head_index)}", out var _head_index)) this.row_head_index = Parser.ParseInt(_head_index);
+            if (prop.TryGetValue($"-x.{nameof(row_type_index)}", out var _type_index)) this.row_type_index = Parser.ParseInt(_type_index);
+            if (prop.TryGetValue($"-x.{nameof(row_data_index)}", out var _row_data_index)) this.row_data_index = Parser.ParseInt(_row_data_index);
+           
+            if (prop.TryGetValue($"-x.{nameof(key_comment)}", out var _okey)) this.key_comment = _okey;
+            if (prop.TryGetValue($"-x.{nameof(lang_comment)}", out var _flag)) this.lang_comment = _flag;
+
+            if (prop.TryGetValue($"-x.{nameof(array_start_index)}", out var _astart)) this.array_start_index = Parser.ParseInt(_astart);
+            if (prop.TryGetValue($"-x.{nameof(array_L)}", out var _prop_v)) this.array_L = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(array_R)}", out _prop_v)) this.array_R = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(array_SP)}", out _prop_v)) this.array_SP = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(array_out_start_index)}", out var _row_output_start_index)) this.array_out_start_index = Parser.ParseInt(_row_output_start_index);
+
+            if (prop.TryGetValue($"-x.{nameof(combine_L)}", out _prop_v)) this.combine_L = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(combine_R)}", out _prop_v)) this.combine_R = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(combine_TL)}", out _prop_v)) this.combine_TL = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(combine_TR)}", out _prop_v)) this.combine_TR = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(combine_EQ)}", out _prop_v)) this.combine_EQ = _prop_v;
+            if (prop.TryGetValue($"-x.{nameof(combine_SP)}", out _prop_v)) this.combine_SP = _prop_v;
+
+        }
+        public static string Usage
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine($"[格式可选参数]");
+                //sb.AppendLine($"  -x.prefix_sp    导出语言Key格式，目录间隔符号");
+                sb.AppendLine($"  -x.{nameof(row_head_index)}:        字段名在第几行");
+                sb.AppendLine($"  -x.{nameof(row_type_index)}:        类型在第几行");
+                sb.AppendLine($"  -x.{nameof(row_data_index)}:        数据在第几行");
+
+                sb.AppendLine($"  -x.{nameof(key_comment)}:           行字段名注释标记，注释标记输出Lua文件为索引表");
+                sb.AppendLine($"  -x.{nameof(lang_comment)}:          行字段名注释标记，注释标记为多语言");
+
+                sb.AppendLine($"  -x.{nameof(array_start_index)}:     读取数组时，起始下标索引");
+                sb.AppendLine($"  -x.{nameof(array_L)}:               导出数组左括号，默认 {{");
+                sb.AppendLine($"  -x.{nameof(array_SP)}:              导出数组分隔符，默认 ,");
+                sb.AppendLine($"  -x.{nameof(array_R)}:               导出数组右括号，默认 }}");
+                sb.AppendLine($"  -x.{nameof(array_out_start_index)}: 导出数组输出，从几开始");
+
+                sb.AppendLine($"  -x.{nameof(combine_L)}:             导出结构体左括号，默认 {{");
+                sb.AppendLine($"  -x.{nameof(combine_R)}:             导出结构体右括号，默认 }}`");
+                sb.AppendLine($"  -x.{nameof(combine_TL)}:            导出数组左括号，默认 [");
+                sb.AppendLine($"  -x.{nameof(combine_TR)}:            导出数组右括号，默认 ]");                
+                sb.AppendLine($"  -x.{nameof(combine_EQ)}:            导出结构体赋值符，默认 =");
+                sb.AppendLine($"  -x.{nameof(combine_SP)}:            导出结构体分隔符，默认 ,");
+
+                return sb.ToString();
+            }
         }
     }
     public abstract class XObject
@@ -95,14 +136,14 @@ namespace DeepTools.LanguageXLS.XLS
                 if (sheet != null)
                 {
                     IRow head_row = sheet.GetRow(cfg.row_head_index);
-                    IRow type_row = sheet.GetRow(cfg.row_head_index + 1);
+                    IRow type_row = sheet.GetRow(cfg.row_type_index);
                     if (head_row != null && type_row != null)
                     {
                         ICell primary_cell = head_row.Cells.Find((c) =>
                         {
                             if (c.CellComment?.String?.String != null)
                             {
-                                return c.CellComment.String.String.ToUpper().Contains(cfg.primary_key_comment.ToUpper());
+                                return c.CellComment.String.String.ToUpper().Contains(cfg.key_comment.ToUpper());
                             }
                             return false;
                         });
@@ -193,7 +234,7 @@ namespace DeepTools.LanguageXLS.XLS
                     }
                 }
             }
-            for (int ri = type_row.RowNum + 1; ri <= sheet.LastRowNum; ri++)
+            for (int ri = Config.row_data_index; ri <= sheet.LastRowNum; ri++)
             {
                 IRow data_row = sheet.GetRow(ri);
                 if (!XLSUtils.IsRowEmpty(data_row))
