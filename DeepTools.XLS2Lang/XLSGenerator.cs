@@ -1,8 +1,10 @@
 ﻿using DeepCore;
 using DeepCore.Concurrent;
 using DeepCore.IO;
+using DeepCore.Log;
 using DeepCore.Xml;
 using DeepTools.CodeGen;
+using NPOI.SS.Formula.Functions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,6 +17,7 @@ namespace DeepTools.LanguageXLS
 {
     public class XLSGenerator
     {
+        static Logger log = new LazyLogger(typeof(XLSGenerator));
         public DeepCore.Properties prop { get; }
         public event Action<Exception> onerror;
         public XLSGenerator(DeepCore.Properties prop)
@@ -47,9 +50,20 @@ namespace DeepTools.LanguageXLS
                 {
                     using (var xls = new XLSLoader(root_dir, file))
                     {
-                        xls.SetTemplate("xls-lua-code.xml");
-                        xls.SetProperties(prop);
-                        xls.LuaProcessXLS(prop, output_dir);
+                        try
+                        {
+                            xls.SetTemplate("xls-lua-code.xml");
+                            xls.SetProperties(prop);
+                            xls.LuaProcessXLS(prop, output_dir);
+                        }
+                        catch (Exception err)
+                        {
+                            log.Error("Load XLS Error : " + file + " : " + err.Message);
+                            if (xls.BreakOnError)
+                            {
+                                throw;
+                            }
+                        }
                         //                         var cftt = XmlUtil.ObjectToXmlString(xls.Config);
                         //                         CFiles.WriteAllText($"{output_dir}/cfg.xml",cftt);
                     }

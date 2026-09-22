@@ -1,5 +1,6 @@
 ﻿using DeepCore;
 using DeepCore.Log;
+using DeepCore.XCSV;
 using DeepCore.Xml;
 using DeepTools.CodeGen;
 using NPOI.SS.UserModel;
@@ -39,7 +40,7 @@ namespace DeepTools.LanguageXLS.XLS
             if (prop.TryGetValue($"-x.{nameof(row_head_index)}", out var _head_index)) this.row_head_index = Parser.ParseInt(_head_index);
             if (prop.TryGetValue($"-x.{nameof(row_type_index)}", out var _type_index)) this.row_type_index = Parser.ParseInt(_type_index);
             if (prop.TryGetValue($"-x.{nameof(row_data_index)}", out var _row_data_index)) this.row_data_index = Parser.ParseInt(_row_data_index);
-           
+
             if (prop.TryGetValue($"-x.{nameof(key_comment)}", out var _okey)) this.key_comment = _okey;
             if (prop.TryGetValue($"-x.{nameof(lang_comment)}", out var _flag)) this.lang_comment = _flag;
 
@@ -80,7 +81,7 @@ namespace DeepTools.LanguageXLS.XLS
                 sb.AppendLine($"  -x.{nameof(combine_L)}:             导出结构体左括号，默认 {{");
                 sb.AppendLine($"  -x.{nameof(combine_R)}:             导出结构体右括号，默认 }}`");
                 sb.AppendLine($"  -x.{nameof(combine_TL)}:            导出数组左括号，默认 [");
-                sb.AppendLine($"  -x.{nameof(combine_TR)}:            导出数组右括号，默认 ]");                
+                sb.AppendLine($"  -x.{nameof(combine_TR)}:            导出数组右括号，默认 ]");
                 sb.AppendLine($"  -x.{nameof(combine_EQ)}:            导出结构体赋值符，默认 =");
                 sb.AppendLine($"  -x.{nameof(combine_SP)}:            导出结构体分隔符，默认 ,");
 
@@ -133,25 +134,34 @@ namespace DeepTools.LanguageXLS.XLS
             for (int si = 0; si < workbook.NumberOfSheets; si++)
             {
                 var sheet = workbook.GetSheetAt(si);
-                if (sheet != null)
+                try
                 {
-                    IRow head_row = sheet.GetRow(cfg.row_head_index);
-                    IRow type_row = sheet.GetRow(cfg.row_type_index);
-                    if (head_row != null && type_row != null)
+                    if (sheet != null)
                     {
-                        ICell primary_cell = head_row.Cells.Find((c) =>
+                        IRow head_row = sheet.GetRow(cfg.row_head_index);
+                        IRow type_row = sheet.GetRow(cfg.row_type_index);
+                        if (head_row != null && type_row != null)
                         {
-                            if (c.CellComment?.String?.String != null)
+                            ICell primary_cell = head_row.Cells.Find((c) =>
                             {
-                                return c.CellComment.String.String.ToUpper().Contains(cfg.key_comment.ToUpper());
-                            }
-                            return false;
-                        });
-                        //if (primary_cell != null)
-                        {
+                                if (c.CellComment?.String?.String != null)
+                                {
+                                    return c.CellComment.String.String.ToUpper().Contains(cfg.key_comment.ToUpper());
+                                }
+                                return false;
+                            });
+                            //if (primary_cell != null)
                             var xsheet = new XLSSheet(this, sheet, head_row, type_row, primary_cell);
                             sheets.Add(xsheet);
                         }
+                    }
+                }
+                catch (Exception err)
+                {
+                    log.Error($"Load XLS Sheet Error : {xls_file} : Sheet=>>>{sheet.SheetName}<<< : {err.Message}");
+                    if (loader.BreakOnError)
+                    {
+                        throw;
                     }
                 }
             }

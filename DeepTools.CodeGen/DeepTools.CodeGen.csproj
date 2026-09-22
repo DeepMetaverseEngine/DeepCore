@@ -7,6 +7,7 @@
     <Version>1.2.18</Version>
     <Deterministic>true</Deterministic>
     <Configurations>Debug;Release;Source</Configurations>
+	  <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <PropertyGroup>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>

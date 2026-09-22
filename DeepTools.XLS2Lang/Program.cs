@@ -1,14 +1,6 @@
-﻿using DeepCore;
-using DeepCore.IO;
-using DeepCore.Xml;
-using DeepTools.CodeGen;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
-using System.Xml;
-using static DeepCore.Colors;
 
 namespace DeepTools.LanguageXLS
 {

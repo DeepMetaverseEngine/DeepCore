@@ -31,11 +31,12 @@ namespace DeepTools.LanguageXLS
         //         private string commet_okey = "_key_";
         //private char separator_char = '/';
         private XmlDocument lang_format = XmlUtil.FromString(DEFAULT_LANG_FORMAT);
-
+        private bool break_on_error = false;
         private bool output_lang;
         //private int hash_start;
         private Encoding encoding = CUtils.UTF8;
         public XConfig Config => cfg;
+        public bool BreakOnError => break_on_error;
 
         public XLSLoader(DirectoryInfo root_dir, FileInfo xls_file)
         {
@@ -102,30 +103,31 @@ namespace DeepTools.LanguageXLS
             get
             {
                 var sb = new StringBuilder();
-                sb.AppendLine("[lang 语言抽取工具参数]");
-                sb.AppendLine("  -id:           输入文件夹");
-                sb.AppendLine("  -of:           输出文件");
-                sb.AppendLine("  -templ:        代码模板文件（可选参数）");
-                sb.AppendLine("  -append:       附加到输出文件（可选参数）");
-                sb.AppendLine("[lua Lua转换工具参数]");
-                sb.AppendLine("  -id:           输入文件夹");
-                sb.AppendLine("  -od:           输出文件夹");
-                sb.AppendLine("  -templ:        代码模板文件（可选参数）");
-                sb.AppendLine("  -olang:        输出Lua文件，自动将多语言转换为Key（可选参数）");
-                sb.AppendLine("[local 本地化导出]");
-                sb.AppendLine("  -if:           输入文件");
-                sb.AppendLine("  -od:           输出文件夹");
-                sb.AppendLine("[md5 生成Lua版本文件]");
-                sb.AppendLine("  -id:           输入文件夹");
-                sb.AppendLine("  -of:           输出文件");
-                sb.AppendLine("[其他可选参数]");
-                sb.AppendLine("  -file_ext:     文件名后缀，默认(.xls$|.xlsx$|.xlsm$)");
-                sb.AppendLine("  -filter_text:  文件检索过滤器，字符串");
-                sb.AppendLine("  -filter_file:  文件检索过滤器，文件名");
-                sb.AppendLine("  -head_index:   行字段名标记");
-                sb.AppendLine("  -lang_format:  导出语言索引格式: " + XLSLoader.DEFAULT_LANG_FORMAT);
-                sb.AppendLine("  -encoding:     导出字符编码");
-                sb.AppendLine("  -oext:         导出文件名后缀");
+                sb.AppendLine($"[lang 语言抽取工具参数]");
+                sb.AppendLine($"  -id:           输入文件夹");
+                sb.AppendLine($"  -of:           输出文件");
+                sb.AppendLine($"  -templ:        代码模板文件（可选参数）");
+                sb.AppendLine($"  -append:       附加到输出文件（可选参数）");
+                sb.AppendLine($"[lua Lua转换工具参数]");
+                sb.AppendLine($"  -id:           输入文件夹");
+                sb.AppendLine($"  -od:           输出文件夹");
+                sb.AppendLine($"  -templ:        代码模板文件（可选参数）");
+                sb.AppendLine($"  -olang:        输出Lua文件，自动将多语言转换为Key（可选参数）");
+                sb.AppendLine($"[local 本地化导出]");
+                sb.AppendLine($"  -if:           输入文件");
+                sb.AppendLine($"  -od:           输出文件夹");
+                sb.AppendLine($"[md5 生成Lua版本文件]");
+                sb.AppendLine($"  -id:           输入文件夹");
+                sb.AppendLine($"  -of:           输出文件");
+                sb.AppendLine($"[其他可选参数]");
+                sb.AppendLine($"  -file_ext:     文件名后缀，默认(.xls$|.xlsx$|.xlsm$)");
+                sb.AppendLine($"  -filter_text:  文件检索过滤器，字符串");
+                sb.AppendLine($"  -filter_file:  文件检索过滤器，文件名");
+                sb.AppendLine($"  -head_index:   行字段名标记");
+                sb.AppendLine($"  -lang_format:  导出语言索引格式: " + XLSLoader.DEFAULT_LANG_FORMAT);
+                sb.AppendLine($"  -encoding:     导出字符编码");
+                sb.AppendLine($"  -oext:         导出文件名后缀");
+                sb.AppendLine($"  -{nameof(break_on_error)}:         发生错误立即停止");
                 //sb.AppendLine("  -hash_start   导出哈希开始数字");
                 sb.AppendLine();
                 sb.AppendLine(XConfig.Usage);
