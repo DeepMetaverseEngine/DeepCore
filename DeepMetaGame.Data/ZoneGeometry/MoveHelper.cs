@@ -1,6 +1,7 @@
 ﻿using DeepCore;
 using DeepCore.Geometry;
 using DeepCore.IO;
+using DeepMetaGame.Data.Helper;
 using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.Template;
 using System;
@@ -341,6 +342,152 @@ namespace DeepMetaGame.Data.ZoneGeometry
                     return attackerDir + CMath.PI_F;
             }
             return damageDir + CMath.PI_F;
+        }
+        public static bool CalculateSpellLaunchAngle(
+          in SpellTemplate.CannonThrow expectThrow,
+          in DeepCore.Geometry.Vector3 mStartPos,
+          in DeepCore.Geometry.Vector3 mTargetPos,
+          in float moveSpeed,
+          in float gravity,
+          out float muzzleAngle,
+          out float mLaunchDirection,
+          out float mSpeedX,
+          out float mSpeedZ)
+        {
+            var distance = DeepCore.Geometry.Vector2.Distance(mStartPos.XY, mTargetPos.XY);
+            mLaunchDirection = VectorHelper.GetDegree(mStartPos, mTargetPos);
+            if (expectThrow == SpellTemplate.CannonThrow.Expect45)
+            {
+                var angle = muzzleAngle = CMath.RADIANS_45;
+                var speed = MotionHelper.ProjectileLaunchSpeed(
+                    distance,
+                    mTargetPos.Z - mStartPos.Z,
+                    gravity,
+                    angle);
+                var outrange = speed > moveSpeed;
+                if (outrange)
+                {
+                    speed = moveSpeed;
+                }
+                mSpeedZ = (float)(Math.Sin(angle) * speed);
+                mSpeedX = (float)(Math.Cos(angle) * speed);
+                return !outrange;
+            }
+            else
+            {
+                var result = MotionHelper.ProjectileLaunchAngle(
+                   moveSpeed,
+                   distance,
+                   mTargetPos.Z - mStartPos.Z,
+                   gravity,
+                   out var angle0,
+                   out var angle1);
+                var angle = (expectThrow == SpellTemplate.CannonThrow.UpThrow) ?
+                    Math.Max(angle0, angle1) :
+                    Math.Min(angle0, angle1);
+                muzzleAngle = (float)angle;
+                mSpeedZ = (float)(Math.Sin(angle) * moveSpeed);
+                mSpeedX = (float)(Math.Cos(angle) * moveSpeed);
+                return result;
+            }
+        }
+
+        public class ProjectileAgent : BattleAutoRecycle
+        {
+            private float gravity;
+            private Vector3 mStartPos;
+            private Vector3 mTargetPos;
+            private float mMuzzleAngle;
+            private float mLaunchDirection;
+            private float mSpeedX;
+            private float mSpeedZ;
+            private Vector3 pos;
+            public Vector3 Position => pos;
+            public float MuzzleAngle => mMuzzleAngle;
+
+            public virtual ProjectileAgent Init(
+                in SpellTemplate.CannonThrow expectThrow,
+                in DeepCore.Geometry.Vector3 startPos,
+                in DeepCore.Geometry.Vector3 targetPos,
+                in float moveSpeed,
+                in float gravity)
+            {
+                this.gravity = gravity;
+                this.mStartPos = startPos;
+                this.mTargetPos = targetPos;
+                this.pos = startPos;
+                MoveHelper.CalculateSpellLaunchAngle(
+                     expectThrow,
+                     mStartPos,
+                     mTargetPos,
+                     moveSpeed,
+                     gravity,
+                     out this.mMuzzleAngle,
+                     out this.mLaunchDirection,
+                     out this.mSpeedX,
+                     out this.mSpeedZ);
+                return this;
+            }
+            protected override void Disposing()
+            {
+                this.gravity = default;
+                this.mStartPos = default;
+                this.mTargetPos = default;
+                this.mMuzzleAngle = default;
+                this.mLaunchDirection = default;
+                this.mSpeedX = default;
+                this.mSpeedZ = default;
+                this.pos = default;
+            }
+            public bool Update(float intervalMS)
+            {
+                var target = mTargetPos;
+                var start = mStartPos;
+                var pos = this.Position;
+                var mSpeed = mSpeedX;
+                if (mSpeedZ < 0 && pos.Z <= target.Z) return true;
+                var distance = MotionHelper.GetDistance(intervalMS, mSpeed);
+                {
+                    var totalDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, target.X, target.Y);
+                    var targetDistanceQ = VectorHelper.GetDistanceSquare(start.X, start.Y, pos.X, pos.Y);
+                    if (targetDistanceQ >= totalDistanceQ)
+                    {
+                        distance = 0;
+                    }
+                }
+                var offsetZ = MotionHelper.GetDistance(intervalMS, mSpeedZ);
+                mSpeedZ -= MotionHelper.GetDistance(intervalMS, gravity);
+                if (distance != 0)
+                {
+                    VectorHelper.MovePolar(ref pos, mLaunchDirection, distance);
+                }
+                pos.Z += offsetZ;
+                if (mSpeedZ < 0 && pos.Z < target.Z)
+                {
+                    pos.Z = target.Z;
+                    //Spell.SetPosition(pos);
+                    this.pos = pos;
+                    return true;
+                }
+                else
+                {
+                    //Spell.SetPosition(pos);
+                    this.pos = pos;
+                    return false;
+                }
+            }
+
+            public static ProjectileAgent Alloc(AbstractCollectionPool pool,
+                in SpellTemplate.CannonThrow expectThrow,
+                in DeepCore.Geometry.Vector3 mStartPos,
+                in DeepCore.Geometry.Vector3 mTargetPos,
+                in float moveSpeed,
+                in float gravity)
+            {
+                var obj = pool.AllocAutoRelease<ProjectileAgent>();
+                obj.Init(expectThrow, mStartPos, mTargetPos, moveSpeed, gravity);
+                return obj;
+            }
         }
 
         public static bool CalculateSpellLaunchAngle(
