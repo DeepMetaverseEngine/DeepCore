@@ -26,7 +26,7 @@ namespace DeepMetaGame.Unity.BattleView
             if (!string.IsNullOrEmpty(layerSpell?.Info?.FileNameSpawn))
             {
                 parent.PlayEffect(
-                layerSpell.Info.FileNameSpawn,
+                layerSpell.Info.ResourceSpawn,
                 this.layerObject.Position,
                 this.layerObject.Direction,
                 layerSpell.Info.FileBodyScale, 0);
@@ -49,7 +49,7 @@ namespace DeepMetaGame.Unity.BattleView
             if (!string.IsNullOrEmpty(layerSpell?.Info?.FileNameDestory))
             {
                 parent.PlayEffect(
-                layerSpell.Info.FileNameDestory,
+                layerSpell.Info.ResourceDestory,
                 this.layerObject.Position,
                 this.layerObject.Direction,
                 layerSpell.Info.FileBodyScale, 0);

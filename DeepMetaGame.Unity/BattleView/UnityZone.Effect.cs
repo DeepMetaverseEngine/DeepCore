@@ -52,7 +52,7 @@ namespace DeepGame3D.Unity.BattleView
         public virtual UnityEffectPlay LoadEffect(LaunchEffect effect)
         {
             if (IsDisposing) return null;
-            var file = effect.Name;
+            var file = effect.Res;
             if (effect.SubEffects != null)
             {
                 foreach (var subeffect in effect.SubEffects)
@@ -60,16 +60,16 @@ namespace DeepGame3D.Unity.BattleView
                     LoadEffect(subeffect);
                 }
             }
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 return UnityEffectPlay.Alloc(this, file, childEffectsNode.transform, null, effect);
             }
             return null;
         }
-        public virtual UnityEffectPlay LoadEffect(string file)
+        public virtual UnityEffectPlay LoadEffect(ResourceData file)
         {
             if (IsDisposing) return null;
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 return UnityEffectPlay.Alloc(this, file, childEffectsNode.transform);
             }
@@ -99,7 +99,7 @@ namespace DeepGame3D.Unity.BattleView
             //特效
             if (!string.IsNullOrEmpty(eff.Name))
             {
-                var res = UnityEffectPlay.Alloc(this, eff.Name, childEffectsNode.transform, null, effect);
+                var res = UnityEffectPlay.Alloc(this, eff.Res, childEffectsNode.transform, null, effect);
                 {
                     res.transform.position = this.BattleToUnityWorldPosition(_pos);
                     res.transform.rotation = this.BattleToUnityRotation(_direction);
@@ -110,10 +110,10 @@ namespace DeepGame3D.Unity.BattleView
             return null;
         }
 
-        public virtual UnityEffectPlay PlayEffect(string file, in DeepCore.Geometry.Vector3 position, in float dir, float scale = 1f, int durationMS = 0)
+        public virtual UnityEffectPlay PlayEffect(ResourceData file, in DeepCore.Geometry.Vector3 position, in float dir, float scale = 1f, int durationMS = 0)
         {
             if (IsDisposing) return null;
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 var res = UnityEffectPlay.Alloc(this, file, childEffectsNode.transform);
                 {
@@ -131,7 +131,7 @@ namespace DeepGame3D.Unity.BattleView
         public virtual UnityEffectPlay PlayObjectEffect(UnityLayerObject owner, LaunchEffect effect)
         {
             if (IsDisposing) return null;
-            var file = effect.Name;
+            var file = effect.Res;
             if (effect.SubEffects != null)
             {
                 foreach (var subeffect in effect.SubEffects)
@@ -139,7 +139,7 @@ namespace DeepGame3D.Unity.BattleView
                     PlayObjectEffect(owner, subeffect);
                 }
             }
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 var res = UnityEffectPlay.Alloc(this, file, effect.BindBody ? owner.transform : childEffectsNode.transform, owner, effect);
                 {
@@ -149,10 +149,10 @@ namespace DeepGame3D.Unity.BattleView
             }
             return null;
         }
-        public virtual UnityEffectPlay PlayObjectEffect(UnityLayerObject owner, string file, string bindPart, float scale = 1f, int durationMS = 0)
+        public virtual UnityEffectPlay PlayObjectEffect(UnityLayerObject owner, ResourceData file, string bindPart, float scale = 1f, int durationMS = 0)
         {
             if (IsDisposing) return null;
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 var part = owner.transform.FindDeep(bindPart);
                 if (!part)
@@ -174,7 +174,7 @@ namespace DeepGame3D.Unity.BattleView
         public virtual UnityEffectPlay BindObjectEffect(UnityLayerObject owner, LaunchEffect effect)
         {
             if (IsDisposing) return null;
-            var file = effect.Name;
+            var file = effect.Res;
             if (effect.SubEffects != null)
             {
                 foreach (var subeffect in effect.SubEffects)
@@ -182,7 +182,7 @@ namespace DeepGame3D.Unity.BattleView
                     BindObjectEffect(owner, subeffect);
                 }
             }
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 var res = UnityEffectPlay.Alloc(this, file, owner.transform, owner, effect, true);
                 {
@@ -193,10 +193,10 @@ namespace DeepGame3D.Unity.BattleView
             return null;
         }
 
-        public virtual UnityEffectPlay BindObjectEffect(UnityLayerObject owner, string file, string bindPart, float scale = 1f)
+        public virtual UnityEffectPlay BindObjectEffect(UnityLayerObject owner, ResourceData file, string bindPart, float scale = 1f)
         {
             if (IsDisposing) return null;
-            if (!string.IsNullOrEmpty(file))
+            if (!string.IsNullOrEmpty(file?.ResID))
             {
                 var part = owner.transform.FindDeep(bindPart);
                 if (!part)
@@ -283,7 +283,7 @@ namespace DeepGame3D.Unity.BattleView
     public class UnityEffectPlay : UnityPoolingObject, IAutoUpdateRecyclable
     {
         new public UnityZone zone { get => parent; }
-        public string File { get; private set; }
+        public ResourceData File { get; private set; }
         public IEffectResourceObject res { get; private set; }
         public bool IsDone { get => is_done; }
         public float BindDurationMS { get; set; }
@@ -300,10 +300,10 @@ namespace DeepGame3D.Unity.BattleView
         //-------------------------------------------------------------
         public event Action<UnityEffectPlay, IEffectResourceObject> OnResourceLoaded;
 
-        public static UnityEffectPlay Alloc(UnityZone zone, string file, Transform parent, UnityLayerObject owner = null, LaunchEffect effect = null, bool forceBind = false)
+        public static UnityEffectPlay Alloc(UnityZone zone, ResourceData file, Transform parent, UnityLayerObject owner = null, LaunchEffect effect = null, bool forceBind = false)
         {
             var ret = zone.objectPool.AllocOrCreateAutoRelease((zone), static (z, t) => new UnityEffectPlay(z), zone);
-            ret.gameObject.name = file;
+            ret.gameObject.name = file.ToString();
             ret.File = file;
             ret.BindEffect = effect;
             ret.ForceBind = forceBind;

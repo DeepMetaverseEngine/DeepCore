@@ -2,6 +2,7 @@ using DeepCore;
 using DeepCore.Game3D.Slave.Layer;
 using DeepMetaGame.Data;
 using DeepMetaGame.Data.Message;
+using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.Template;
 using DeepMetaGame.Unity;
 using DeepMetaGame.Unity.BattleView;
@@ -112,7 +113,7 @@ namespace DeepGame3D.Unity.BattleView
             this.AResBody = layerUnit.Info.Abilities.GetComponentAs<UnitResourceBodyAbility>();
             this.Retain();
             this.layerUnit.Retain();
-            this.assetLoading = UnityBattleFactory.Resource.LoadUnitResource(this, layerUnit.AResource?.FileName, static (unit, res, err) =>
+            this.assetLoading = UnityBattleFactory.Resource.LoadUnitResource(this, layerUnit.AResource?.Resource, static (unit, res, err) =>
             {
                 try
                 {
@@ -209,12 +210,12 @@ namespace DeepGame3D.Unity.BattleView
         public class AppendModelWrap : Recyclable
         {
             public UnityZoneUnit owner { get; private set; }
-            public string name { get; private set; }
+            public ResourceData name { get; private set; }
             public bool overrideBody { get; private set; }
             public IUnitResourceObject wrap { get; private set; }
 
             private IAssetLoadingTask assetLoading;
-            public AppendModelWrap Init(UnityZoneUnit unit, string name, bool overrideBody = false)
+            public AppendModelWrap Init(UnityZoneUnit unit, ResourceData name, bool overrideBody = false)
             {
                 //UnityEngine.Debug.LogWarning($"Init AppendModelWrap : {name}");
                 this.owner = unit;
@@ -276,7 +277,7 @@ namespace DeepGame3D.Unity.BattleView
         /// <param name="name"></param>
         /// <param name="overrideBody">是否覆盖掉之前的模型</param>
         /// <returns></returns>
-        public AppendModelWrap AppendModel(string name, bool overrideBody = false)
+        public AppendModelWrap AppendModel(ResourceData name, bool overrideBody = false)
         {
             var res = objectPool.Alloc<AppendModelWrap>().Init(this, name, overrideBody);
             return res;

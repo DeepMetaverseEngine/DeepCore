@@ -1,5 +1,6 @@
 ﻿using DeepCore.Game3D.Slave.Layer;
 using DeepGame3D.Unity.BattleView;
+using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.ZoneEditor;
 using System;
 using UnityEngine;
@@ -47,10 +48,10 @@ namespace DeepMetaGame.Unity.BattleView
 
         #region Resource
         public IResourceObject ModelWrap { get; private set; }
-        public string ResourceName { get; private set; }
+        public ResourceData ResourceName { get; private set; }
         public Vector3 ResourceOffset { get; private set; }
         private IAssetLoadingTask assetLoading;
-        protected virtual void InitResource(string resourceID, DeepCore.Geometry.Vector3 offset)
+        protected virtual void InitResource(ResourceData resourceID, DeepCore.Geometry.Vector3 offset)
         {
             this.ResourceName = resourceID;
             //this.ResourceOffset = offset.ToUnity().VoxelToUnity();
@@ -138,7 +139,7 @@ namespace DeepMetaGame.Unity.BattleView
         protected override void OnInit()
         {
             base.OnInit();
-            base.InitResource(decorationObject.Data.ResourceName, decorationObject.Data.ResourceOffset);
+            base.InitResource(decorationObject.Data.Resource, decorationObject.Data.ResourceOffset);
             if (!string.IsNullOrEmpty(decorationObject.Data.SoundAmbient))
             {
                 this.SoundAmbient = AudioComponent.Instance.PlayAmbient(
@@ -185,7 +186,7 @@ namespace DeepMetaGame.Unity.BattleView
         protected override void OnInit()
         {
             base.OnInit();
-            base.InitResource(regionObject.Data.ResourceName, regionObject.Data.ResourceOffset);
+            base.InitResource(regionObject.Data.Resource, regionObject.Data.ResourceOffset);
             //             if (Application.isEditor)
             //             {
             //                 if (Data.RegionType == RegionData.Shape.RECTANGLE)
@@ -211,7 +212,7 @@ namespace DeepMetaGame.Unity.BattleView
         protected override void OnInit()
         {
             base.OnInit();
-            base.InitResource(pointObject.Data.ResourceName, pointObject.Data.ResourceOffset);
+            base.InitResource(pointObject.Data.Resource, pointObject.Data.ResourceOffset);
             //             if (Application.isEditor)
             //             {
             //                 var gizmosCylinder = gameObject.AddComponent<GizmosCylinder>();

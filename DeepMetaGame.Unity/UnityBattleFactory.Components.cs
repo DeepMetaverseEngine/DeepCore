@@ -1,24 +1,21 @@
 ﻿using DeepCore;
 using DeepCore.Components;
 using DeepCore.Game3D.Slave;
-using DeepCore.Game3D.Slave.Layer;
 using DeepCore.Geometry.Terrain;
-using DeepCore.GUI.Display.SceneGraph.GUI;
 using DeepCore.GUI.Input;
-using DeepCore.Reflection;
 using DeepCore.Unity;
 using DeepCore.Unity3D;
 using DeepCore.Voxel.Data;
 using DeepGame3D.Unity.BattleView;
 using DeepMetaGame.Data;
+using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.Template;
 using DeepMetaGame.Unity.BattleView;
 using System;
 using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.UIElements;
 using static DeepMetaGame.Unity.UnityBattleFactory;
 using BKeyCode = DeepCore.GUI.Input.KeyCode;
 
@@ -280,6 +277,10 @@ namespace DeepMetaGame.Unity
             }
         }
         //-----------------------------------------------------------------------------------------------------------------
+        public IWrapAssets GetAssetObject(in ResourceData file, ResourceType resType)
+        {
+            return GetAssetObject(file.ResID, resType);
+        }
         public IWrapAssets GetAssetObject(in string file, ResourceType resType)
         {
             if (string.IsNullOrEmpty(file)) return null;
@@ -295,6 +296,10 @@ namespace DeepMetaGame.Unity
                 pool.Load(true);
                 return pool.PopWrap();
             }
+        }
+        public IAssetLoadingTask GetAssetObject<ST>(in ResourceData file, ResourceType resType, ST st, LoadWrapAssetHandler<ST> cb)
+        {
+            return GetAssetObject<ST>(file.ResID, resType, st, cb);
         }
         public IAssetLoadingTask GetAssetObject<ST>(in string file, ResourceType resType, ST st, LoadWrapAssetHandler<ST> cb)
         {
@@ -668,14 +673,14 @@ namespace DeepMetaGame.Unity
         //         public abstract void GetResourceObject(UnityZoneFlag flag, BattleResourceLoaderHandler<UnityZoneFlag, IFlagResourceObject> cb);
         //         public abstract void GetResourceObject(UnityEffectPlay effect, BattleResourceLoaderHandler<UnityEffectPlay, IEffectResourceObject> cb);
         //-----------------------------------------------------------------------------------------------------
-        protected abstract IZoneResource CreateZoneRes(UnityZone zone, IWrapAssetsGO wrap);
-        protected abstract IUnitResourceObject CreateUnitRes(UnityZoneUnit unit, IWrapAssetsGO wrap);
-        protected abstract IItemResourceObject CreateItemRes(UnityZoneItem item, IWrapAssetsGO wrap);
-        protected abstract ISpellResourceObject CreateSpellRes(UnityZoneSpell spell, IWrapAssetsGO wrap);
-        protected abstract IEffectResourceObject CreateEffectRes(UnityEffectPlay effect, IWrapAssetsGO wrap);
-        protected abstract IFlagResourceObject CreateFlagRes(UnityZoneFlag flag, IWrapAssetsGO wrap);
+        protected abstract IZoneResource CreateZoneRes(UnityZone zone, ResourceData res, IWrapAssetsGO wrap);
+        protected abstract IUnitResourceObject CreateUnitRes(UnityZoneUnit unit, ResourceData res, IWrapAssetsGO wrap);
+        protected abstract IItemResourceObject CreateItemRes(UnityZoneItem item, ResourceData res, IWrapAssetsGO wrap);
+        protected abstract ISpellResourceObject CreateSpellRes(UnityZoneSpell spell, ResourceData res, IWrapAssetsGO wrap);
+        protected abstract IEffectResourceObject CreateEffectRes(UnityEffectPlay effect, ResourceData res, IWrapAssetsGO wrap);
+        protected abstract IFlagResourceObject CreateFlagRes(UnityZoneFlag flag, ResourceData res, IWrapAssetsGO wrap);
         //-----------------------------------------------------------------------------------------------------
-        protected virtual void CreateResourceObject<TO, TR>(TO obj, IWrapAssets wrap, System.Func<TO, IWrapAssetsGO, TR> createRes, BattleResourceLoaderHandler<TO, TR> cb)
+        protected virtual void CreateResourceObject<TO, TR>(TO obj, ResourceData name, IWrapAssets wrap, System.Func<TO, ResourceData, IWrapAssetsGO, TR> createRes, BattleResourceLoaderHandler<TO, TR> cb)
             where TO : IUnityBattleObject
             where TR : IResourceObject
         {
@@ -683,7 +688,7 @@ namespace DeepMetaGame.Unity
             {
                 try
                 {
-                    var res = createRes(obj, wrap as IWrapAssetsGO);
+                    var res = createRes(obj, name, wrap as IWrapAssetsGO);
                     cb(obj, res);
                     if (res != null)
                     {
@@ -704,14 +709,18 @@ namespace DeepMetaGame.Unity
         //-----------------------------------------------------------------------------------------------------
         public virtual IAssetLoadingTask LoadSceneResource(UnityZone zone, BattleResourceLoaderHandler<UnityZone, IZoneResource> cb)
         {
-            return AssetsLoader.GetAssetObject(zone.layer.Data.FileName, Data.ResourceType.Scene, (zone), (zone, wrap) =>
+            var rs = zone.layer.Data.Resource;
+            return AssetsLoader.GetAssetObject(zone.layer.Data.Resource.ResID, Data.ResourceType.Scene, (this, zone, rs, cb), static (st, wrap) =>
             {
+                var zone = st.zone;
+                var res = st.rs;
+                var cb = st.cb;
                 if (wrap != null && wrap.TemplateObject != null)
                 {
                     try
                     {
-                        var res = CreateZoneRes(zone, wrap as IWrapAssetsGO);
-                        cb(zone, res);
+                        var zres = st.Item1.CreateZoneRes(zone, res, wrap as IWrapAssetsGO);
+                        cb(zone, zres);
                     }
                     catch (System.Exception err)
                     {
@@ -726,43 +735,47 @@ namespace DeepMetaGame.Unity
             });
         }
         //-----------------------------------------------------------------------------------------------------
-        public virtual IAssetLoadingTask LoadUnitResource(UnityZoneUnit unit, string name, BattleResourceLoaderHandler<UnityZoneUnit, IUnitResourceObject> cb)
+        public virtual IAssetLoadingTask LoadUnitResource(UnityZoneUnit unit, ResourceData name, BattleResourceLoaderHandler<UnityZoneUnit, IUnitResourceObject> cb)
         {
-            return AssetsLoader.GetAssetObject(name, Data.ResourceType.Object, (this, unit, cb), static (st, wrap) =>
+            return AssetsLoader.GetAssetObject(name, Data.ResourceType.Object, (this, unit, cb, name), static (st, wrap) =>
             {
-                st.Item1.CreateResourceObject(st.unit, wrap, st.Item1.CreateUnitRes, st.cb);
+                st.Item1.CreateResourceObject(st.unit, st.name, wrap, st.Item1.CreateUnitRes, st.cb);
             });
         }
         //-----------------------------------------------------------------------------------------------------
         public virtual IAssetLoadingTask LoadSpellResource(UnityZoneSpell spell, BattleResourceLoaderHandler<UnityZoneSpell, ISpellResourceObject> cb)
         {
-            return AssetsLoader.GetAssetObject(spell.layerSpell.Info.FileName, Data.ResourceType.Object, (this, spell, cb), static (st, wrap) =>
+            var res = spell.layerSpell.Info.Resource;
+            return AssetsLoader.GetAssetObject(res, Data.ResourceType.Object, (this, spell, cb, res), static (st, wrap) =>
             {
-                st.Item1.CreateResourceObject(st.spell, wrap, st.Item1.CreateSpellRes, st.cb);
+                st.Item1.CreateResourceObject(st.spell, st.res, wrap, st.Item1.CreateSpellRes, st.cb);
             });
         }
         //-----------------------------------------------------------------------------------------------------
         public virtual IAssetLoadingTask LoadItemResource(UnityZoneItem item, BattleResourceLoaderHandler<UnityZoneItem, IItemResourceObject> cb)
         {
-            return AssetsLoader.GetAssetObject(item.layerItem.AResource?.FileName, Data.ResourceType.Object, (this, item, cb), static (st, wrap) =>
+            var res = item.layerItem.AResource?.Resource;
+            return AssetsLoader.GetAssetObject(res, Data.ResourceType.Object, (this, item, cb, res), static (st, wrap) =>
             {
-                st.Item1.CreateResourceObject(st.item, wrap, st.Item1.CreateItemRes, st.cb);
+                st.Item1.CreateResourceObject(st.item, st.res, wrap, st.Item1.CreateItemRes, st.cb);
             });
         }
         //-----------------------------------------------------------------------------------------------------
         public virtual IAssetLoadingTask LoadFlagResource(UnityZoneFlag flag, BattleResourceLoaderHandler<UnityZoneFlag, IFlagResourceObject> cb)
         {
-            return AssetsLoader.GetAssetObject(flag.ResourceName, Data.ResourceType.Object, (this, flag, cb), static (st, wrap) =>
+            var res = flag.ResourceName;
+            return AssetsLoader.GetAssetObject(res, Data.ResourceType.Object, (this, flag, cb, res), static (st, wrap) =>
             {
-                st.Item1.CreateResourceObject(st.flag, wrap, st.Item1.CreateFlagRes, st.cb);
+                st.Item1.CreateResourceObject(st.flag, st.res, wrap, st.Item1.CreateFlagRes, st.cb);
             });
         }
         //-----------------------------------------------------------------------------------------------------
         public virtual IAssetLoadingTask LoadEffectResource(UnityEffectPlay effect, BattleResourceLoaderHandler<UnityEffectPlay, IEffectResourceObject> cb)
         {
-            return AssetsLoader.GetAssetObject(effect.File, Data.ResourceType.Effect, (this, effect, cb), static (st, wrap) =>
+            var res = effect.File;
+            return AssetsLoader.GetAssetObject(res, Data.ResourceType.Effect, (this, effect, cb, res), static (st, wrap) =>
             {
-                st.Item1.CreateResourceObject(st.effect, wrap, st.Item1.CreateEffectRes, st.cb);
+                st.Item1.CreateResourceObject(st.effect, st.res, wrap, st.Item1.CreateEffectRes, st.cb);
             });
         }
 
@@ -1276,9 +1289,9 @@ namespace DeepMetaGame.Unity
             ray = default;
             return false;
         }
-        public virtual bool IsMouseDown(out MouseButton mouse) { return InputHelper.IsMouseDown(out mouse); }
-        public virtual bool IsMouseUp(out MouseButton mouse) { return InputHelper.IsMouseUp(out mouse); }
-        public virtual bool IsMouseHold(out MouseButton mouse) { return InputHelper.IsMouseHold(out mouse); }
+        public virtual bool IsMouseDown(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseDown(out mouse); }
+        public virtual bool IsMouseUp(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseUp(out mouse); }
+        public virtual bool IsMouseHold(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseHold(out mouse); }
         public virtual bool IsMouseMove()
         {
             if (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer)

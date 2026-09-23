@@ -49,7 +49,7 @@ namespace DeepMetaGame.Unity
         IEnumerable<string> Skins { get; }
         //----------------------------------------------------------------
     }
-
+#if false
     public abstract class SpineResourceComponent : ResourceComponent
     {
         public static SpineResourceComponent SpineInstance { get; private set; }
@@ -523,6 +523,7 @@ namespace DeepMetaGame.Unity
         //-----------------------------------------------------------------------------------------------------
 
     }
+#endif
 }
 
 

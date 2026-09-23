@@ -22,6 +22,7 @@
   <ItemGroup>
     <Compile Remove="Simple\SimpleBattleRoot.cs" />
     <Compile Remove="Simple\SimpleGateRoot.cs" />
+    <Compile Remove="UnityBattleFactory.SimpleCPJ.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="BattleView\Mono.cs" />

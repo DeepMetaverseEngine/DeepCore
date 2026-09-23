@@ -463,9 +463,9 @@ namespace DeepGame3D.Unity.BattleView
             protected override void OnStart(object args)
             {
                 //base.OnStart(args);
-                if (!string.IsNullOrEmpty(mData.CustomResource))
+                if (!string.IsNullOrEmpty(mData.CustomRes?.ResID))
                 {
-                    this.mCustomModel = this.Owner.AppendModel(mData.CustomResource, mData.CustomResourceOverride);
+                    this.mCustomModel = this.Owner.AppendModel(mData.CustomRes, mData.CustomResourceOverride);
                 }
                 mActionQueue.Clear();
                 foreach (var act in mData.ActionQueue)

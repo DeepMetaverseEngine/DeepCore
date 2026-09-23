@@ -175,13 +175,15 @@ namespace DeepMetaGame.Unity
             public UnityZone zone { get; private set; }
             public Transform transform { get; protected set; }
             public GameObject gameObject { get; protected set; }
+            public ResourceData res { get; private set; }
             public virtual bool Active
             {
                 get => wrap.gameObject.activeSelf;
                 set => wrap.gameObject.SetActive(value);
             }
-            public virtual SimpleZoneRes Init(UnityZone zone, IWrapAssetsGO wrap)
+            public virtual SimpleZoneRes Init(UnityZone zone, ResourceData name, IWrapAssetsGO wrap)
             {
+                this.res = name;
                 this.wrap = wrap;
                 this.zone = zone;
                 var layer = zone.layer;
@@ -225,6 +227,7 @@ namespace DeepMetaGame.Unity
         {
             private GameObject go;
             private Transform tx;
+            public ResourceData res { get; private set; }
             protected readonly List<ParticleSystem> pss = new List<ParticleSystem>();
             public Vector3 beginLocalPosition { get; set; } = Vector3.zero;
             public Vector3 beginLocalScale { get; set; } = Vector3.one;
@@ -247,8 +250,9 @@ namespace DeepMetaGame.Unity
                     this.tx = null;
                 }
             }
-            protected void InitWrap(IWrapAssetsGO res)
+            protected void InitWrap(ResourceData name, IWrapAssetsGO res)
             {
+                this.res = name;
                 this.assets = res;
                 this.pss.Clear();
                 this.assets.transform.SetParent(this.transform, false);
@@ -322,10 +326,10 @@ namespace DeepMetaGame.Unity
         public abstract class SimpleObjectRes<T> : SimpleObjectRes, IResourceObject where T : UnityLayerObject
         {
             public T layerObj { get; private set; }
-            protected void InitWrap(T obj, IWrapAssetsGO wrap)
+            protected void InitWrap(T obj, ResourceData name, IWrapAssetsGO wrap)
             {
                 this.layerObj = obj;
-                this.InitWrap(wrap);
+                base.InitWrap(name, wrap);
             }
             protected override void Disposing()
             {
@@ -343,9 +347,9 @@ namespace DeepMetaGame.Unity
             public ISpine Spine { get; private set; }
             public HashMap<string, PlayableDirector> Playables { get; } = new HashMap<string, PlayableDirector>(0);
             public UnityZoneUnit unit => base.layerObj;
-            public virtual SimpleUnitRes Init(UnityZoneUnit unit, IWrapAssetsGO res)
+            public virtual SimpleUnitRes Init(UnityZoneUnit unit, ResourceData name, IWrapAssetsGO res)
             {
-                this.InitWrap(unit, res);
+                this.InitWrap(unit, name, res);
                 unit.layerUnit.OnUnitAvatarChanged += LayerUnit_OnUnitAvatarChanged;
                 {
                     this.transform.localPosition = Vector3.zero;
@@ -706,9 +710,9 @@ namespace DeepMetaGame.Unity
             public UnityZoneSpell spell { get => base.layerObj; }
             public Transform Bone1 { get; set; }
             public Transform Bone2 { get; set; }
-            public virtual SimpleSpellRes Init(UnityZoneSpell spell, IWrapAssetsGO res)
+            public virtual SimpleSpellRes Init(UnityZoneSpell spell, ResourceData name, IWrapAssetsGO res)
             {
-                this.InitWrap(spell, res);
+                this.InitWrap(spell, name, res);
                 var layerSpell = spell.layerSpell;
                 {
                     if (!string.IsNullOrEmpty(layerSpell.Info.BonesBegin))
@@ -771,9 +775,9 @@ namespace DeepMetaGame.Unity
         public class SimpleItemRes : SimpleObjectRes<UnityZoneItem>, IItemResourceObject
         {
             public UnityZoneItem item => base.layerObj;
-            public virtual SimpleItemRes Init(UnityZoneItem item, IWrapAssetsGO wrap)
+            public virtual SimpleItemRes Init(UnityZoneItem item, ResourceData name, IWrapAssetsGO wrap)
             {
-                this.InitWrap(item, wrap);
+                this.InitWrap(item, name, wrap);
                 var ares = item.layerItem.AResource;
                 {
                     var scale = item.layerItem.AResource.BodyScale;
@@ -799,9 +803,9 @@ namespace DeepMetaGame.Unity
         public class SimpleFlagRes : SimpleObjectRes<UnityZoneFlag>, IFlagResourceObject
         {
             public UnityZoneFlag flag => base.layerObj;
-            public virtual SimpleFlagRes Init(UnityZoneFlag flag, IWrapAssetsGO wrap)
+            public virtual SimpleFlagRes Init(UnityZoneFlag flag, ResourceData name, IWrapAssetsGO wrap)
             {
-                this.InitWrap(flag, wrap);
+                this.InitWrap(flag, name, wrap);
                 {
                     if (transform.TryGetComponent<Animator>(out var animator))
                     {
@@ -828,9 +832,9 @@ namespace DeepMetaGame.Unity
         public class SimpleEffectRes : SimpleObjectRes, IEffectResourceObject
         {
             public UnityEffectPlay player { get; private set; }
-            public virtual SimpleEffectRes Init(UnityEffectPlay effect, IWrapAssetsGO wrap)
+            public virtual SimpleEffectRes Init(UnityEffectPlay effect, ResourceData name, IWrapAssetsGO wrap)
             {
-                this.InitWrap(wrap);
+                this.InitWrap(name, wrap);
                 this.player = effect;
                 InitEffect(effect.BindEffect, effect.BindOwner, effect.ForceBind);
                 return this;
@@ -882,12 +886,18 @@ namespace DeepMetaGame.Unity
             }
         }
         //-----------------------------------------------------------------------------------------------------
-        protected override IZoneResource CreateZoneRes(UnityZone zone, IWrapAssetsGO wrap) => new SimpleZoneRes().Init(zone, wrap);
-        protected override IUnitResourceObject CreateUnitRes(UnityZoneUnit unit, IWrapAssetsGO wrap) => unit.objectPool.AllocAutoRelease<SimpleUnitRes>().Init(unit, wrap);
-        protected override IItemResourceObject CreateItemRes(UnityZoneItem item, IWrapAssetsGO wrap) => item.objectPool.AllocAutoRelease<SimpleItemRes>().Init(item, wrap);
-        protected override ISpellResourceObject CreateSpellRes(UnityZoneSpell spell, IWrapAssetsGO wrap) => spell.objectPool.AllocAutoRelease<SimpleSpellRes>().Init(spell, wrap);
-        protected override IEffectResourceObject CreateEffectRes(UnityEffectPlay effect, IWrapAssetsGO wrap) => effect.objectPool.AllocAutoRelease<SimpleEffectRes>().Init(effect, wrap);
-        protected override IFlagResourceObject CreateFlagRes(UnityZoneFlag flag, IWrapAssetsGO wrap) => flag.objectPool.AllocAutoRelease<SimpleFlagRes>().Init(flag, wrap);
+        protected override IZoneResource CreateZoneRes(UnityZone zone, ResourceData res, IWrapAssetsGO wrap)
+            => new SimpleZoneRes().Init(zone, res, wrap);
+        protected override IUnitResourceObject CreateUnitRes(UnityZoneUnit unit, ResourceData res, IWrapAssetsGO wrap)
+            => unit.objectPool.AllocAutoRelease<SimpleUnitRes>().Init(unit, res, wrap);
+        protected override IItemResourceObject CreateItemRes(UnityZoneItem item, ResourceData res, IWrapAssetsGO wrap)
+            => item.objectPool.AllocAutoRelease<SimpleItemRes>().Init(item, res, wrap);
+        protected override ISpellResourceObject CreateSpellRes(UnityZoneSpell spell, ResourceData res, IWrapAssetsGO wrap)
+            => spell.objectPool.AllocAutoRelease<SimpleSpellRes>().Init(spell, res, wrap);
+        protected override IEffectResourceObject CreateEffectRes(UnityEffectPlay effect, ResourceData res, IWrapAssetsGO wrap)
+            => effect.objectPool.AllocAutoRelease<SimpleEffectRes>().Init(effect, res, wrap);
+        protected override IFlagResourceObject CreateFlagRes(UnityZoneFlag flag, ResourceData res, IWrapAssetsGO wrap)
+            => flag.objectPool.AllocAutoRelease<SimpleFlagRes>().Init(flag, res, wrap);
         //-----------------------------------------------------------------------------------------------------
 
         #endregion --------------------------------------------------------------------------------------------
