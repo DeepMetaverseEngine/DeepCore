@@ -181,15 +181,15 @@ namespace DeepMetaGame.Unity
                 this.assets = res;
                 if (name?.Transform is ResourceTransform rtx)
                 {
-                    this.transform.localPosition = rtx.localPosition.ToUnity();
-                    this.transform.localScale = rtx.localScale.ToUnity();
-                    this.transform.localRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
+                    this.beginLocalPosition = rtx.localPosition.ToUnity();
+                    this.beginLocalScale = rtx.localScale.ToUnity();
+                    this.beginLocalRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
                 }
                 else
                 {
-                    this.transform.localPosition = Vector3.zero;
-                    this.transform.localScale = Vector3.one;
-                    this.transform.localRotation = Quaternion.identity;
+                    this.beginLocalPosition = Vector3.zero;
+                    this.beginLocalScale = Vector3.one;
+                    this.beginLocalRotation = Quaternion.identity;
                 }
             }
             protected override void Disposing()
@@ -207,8 +207,8 @@ namespace DeepMetaGame.Unity
         /// </summary>
         public abstract class SimpleObjectRes : SimpleRes, IResourceObject
         {
-            private GameObject go;
-            private Transform tx;
+            private readonly GameObject go;
+            private readonly Transform tx;
             protected readonly List<ParticleSystem> pss = new List<ParticleSystem>();
             public int DelayDestoryTimeMS { get; set; }
             public override Transform transform => tx;
@@ -223,12 +223,13 @@ namespace DeepMetaGame.Unity
                 if (this.go != null)
                 {
                     GameObject.Destroy(go);
-                    this.go = null;
-                    this.tx = null;
                 }
             }
             protected override void InitWrap(ResourceData name, IWrapAssetsGO res)
             {
+                this.tx.localPosition = Vector3.zero;
+                this.tx.localScale = Vector3.one;
+                this.tx.localRotation = Quaternion.identity;
                 base.InitWrap(name, res);
                 this.pss.Clear();
                 this.assets.transform.SetParent(this.transform, false);
@@ -239,22 +240,23 @@ namespace DeepMetaGame.Unity
                 base.Disposing();
                 this.pss.Clear();
                 this.DelayDestoryTimeMS = default;
-                this.go = null;
-                this.tx = null;
+                this.tx.localPosition = Vector3.zero;
+                this.tx.localScale = Vector3.one;
+                this.tx.localRotation = Quaternion.identity;
             }
             public virtual void UpdateResource(UnityPoolingObject obj)
             {
-                if (this.transform.localPosition != beginLocalPosition)
+                if (this.tx.localPosition != beginLocalPosition)
                 {
-                    this.transform.localPosition = beginLocalPosition;
+                    this.tx.localPosition = beginLocalPosition;
                 }
-                if (this.transform.localRotation != beginLocalRotation)
+                if (this.tx.localRotation != beginLocalRotation)
                 {
-                    this.transform.localRotation = beginLocalRotation;
+                    this.tx.localRotation = beginLocalRotation;
                 }
-                if (this.transform.localScale != beginLocalScale)
+                if (this.tx.localScale != beginLocalScale)
                 {
-                    this.transform.localScale = beginLocalScale;
+                    this.tx.localScale = beginLocalScale;
                 }
             }
             public virtual bool TryGetEffectTimeMS(out float ms, out bool loop)
@@ -388,9 +390,6 @@ namespace DeepMetaGame.Unity
                 this.InitWrap(unit, name, res);
                 unit.layerUnit.OnUnitAvatarChanged += LayerUnit_OnUnitAvatarChanged;
                 {
-                    this.transform.localPosition = Vector3.zero;
-                    this.transform.localScale = Vector3.one;
-                    this.transform.localRotation = Quaternion.identity;
                     if (res.gameObject.TryGetComponentInChildren<Animator>(out var animator))
                     {
                         this.Animator = animator;

@@ -107,15 +107,15 @@ namespace DeepMetaGame.Unity.Preview
             }
             if (data?.Transform is ResourceTransform rtx)
             {
-                this.transform.localPosition = rtx.localPosition.ToUnity();
-                this.transform.localScale = rtx.localScale.ToUnity();
-                this.transform.localRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
+                this.beginLocalPosition = rtx.localPosition.ToUnity();
+                this.beginLocalScale = rtx.localScale.ToUnity();
+                this.beginLocalRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
             }
             else
             {
-                this.transform.localPosition = Vector3.zero;
-                this.transform.localScale = Vector3.one;
-                this.transform.localRotation = Quaternion.identity;
+                this.beginLocalPosition = Vector3.zero;
+                this.beginLocalScale = Vector3.one;
+                this.beginLocalRotation = Quaternion.identity;
             }
         }
         protected override void Disposing()
