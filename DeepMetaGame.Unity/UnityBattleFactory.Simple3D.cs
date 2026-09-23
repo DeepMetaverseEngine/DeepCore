@@ -20,6 +20,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using UnityEngine;
 using UnityEngine.Playables;
+using UnityEngine.XR;
 using static DeepGame3D.Unity.BattleView.UnityZoneUnit;
 
 namespace DeepMetaGame.Unity
@@ -167,28 +168,51 @@ namespace DeepMetaGame.Unity
             {
                 Alloc.RecordReuse(GetType());
             }
+            public abstract Transform transform { get; }
+            public abstract GameObject gameObject { get; }
+            public ResourceData res { get; private set; }
+            public IWrapAssetsGO assets { get; private set; }
+            public Vector3 beginLocalPosition { get; set; } = Vector3.zero;
+            public Vector3 beginLocalScale { get; set; } = Vector3.one;
+            public Quaternion beginLocalRotation { get; set; } = Quaternion.identity;
+            protected virtual void InitWrap(ResourceData name, IWrapAssetsGO res)
+            {
+                this.res = name;
+                this.assets = res;
+                this.transform.localPosition = Vector3.zero;
+                this.transform.localScale = Vector3.one;
+                this.transform.localRotation = Quaternion.identity;
+            }
+            protected override void Disposing()
+            {
+                this.assets?.Dispose();
+                this.assets = null;
+                this.res = null;
+                this.beginLocalPosition = Vector3.zero;
+                this.beginLocalScale = Vector3.one;
+                this.beginLocalRotation = Quaternion.identity;
+            }
         }
         //-----------------------------------------------------------------------------------------------------
         public class SimpleZoneRes : SimpleRes, IZoneResource
         {
-            public IWrapAssetsGO wrap { get; private set; }
+            private GameObject go;
+            private Transform tx;
             public UnityZone zone { get; private set; }
-            public Transform transform { get; protected set; }
-            public GameObject gameObject { get; protected set; }
-            public ResourceData res { get; private set; }
+            public override Transform transform { get => tx; }
+            public override GameObject gameObject { get => go; }
             public virtual bool Active
             {
-                get => wrap.gameObject.activeSelf;
-                set => wrap.gameObject.SetActive(value);
+                get => assets.gameObject.activeSelf;
+                set => assets.gameObject.SetActive(value);
             }
             public virtual SimpleZoneRes Init(UnityZone zone, ResourceData name, IWrapAssetsGO wrap)
             {
-                this.res = name;
-                this.wrap = wrap;
+                base.InitWrap(name, wrap);
                 this.zone = zone;
                 var layer = zone.layer;
-                this.gameObject = wrap?.gameObject;
-                this.transform = wrap?.gameObject?.transform;
+                this.go = wrap?.gameObject;
+                this.tx = wrap?.gameObject?.transform;
                 if (gameObject != null)
                 {
                     if (!string.IsNullOrEmpty(zone.config.RayCastTerrainLayerName))
@@ -208,10 +232,9 @@ namespace DeepMetaGame.Unity
             }
             protected override void Disposing()
             {
-                gameObject = null;
-                transform = null;
-                wrap?.Dispose();
-                wrap = null;
+                base.Disposing();
+                go = null;
+                tx = null;
                 zone = null;
             }
             public virtual void UpdateResource()
@@ -227,15 +250,10 @@ namespace DeepMetaGame.Unity
         {
             private GameObject go;
             private Transform tx;
-            public ResourceData res { get; private set; }
             protected readonly List<ParticleSystem> pss = new List<ParticleSystem>();
-            public Vector3 beginLocalPosition { get; set; } = Vector3.zero;
-            public Vector3 beginLocalScale { get; set; } = Vector3.one;
-            public Quaternion beginLocalRotation { get; set; } = Quaternion.identity;
-            public IWrapAssetsGO assets { get; private set; }
             public int DelayDestoryTimeMS { get; set; }
-            public Transform transform => tx;
-            public GameObject gameObject => go;
+            public override Transform transform => tx;
+            public override GameObject gameObject => go;
             public SimpleObjectRes()
             {
                 this.go = new GameObject("SimpleResObject");
@@ -250,26 +268,20 @@ namespace DeepMetaGame.Unity
                     this.tx = null;
                 }
             }
-            protected void InitWrap(ResourceData name, IWrapAssetsGO res)
+            protected override void InitWrap(ResourceData name, IWrapAssetsGO res)
             {
-                this.res = name;
-                this.assets = res;
+                base.InitWrap(name, res);
                 this.pss.Clear();
                 this.assets.transform.SetParent(this.transform, false);
                 this.assets.gameObject.TryGetComponentsInChildren(pss);
-                this.transform.localPosition = Vector3.zero;
-                this.transform.localScale = Vector3.one;
-                this.transform.localRotation = Quaternion.identity;
             }
             protected override void Disposing()
             {
-                this.beginLocalPosition = Vector3.zero;
-                this.beginLocalScale = Vector3.one;
-                this.beginLocalRotation = Quaternion.identity;
-                this.assets?.Dispose();
-                this.assets = null;
+                base.Disposing();
                 this.pss.Clear();
                 this.DelayDestoryTimeMS = default;
+                this.go = null;
+                this.tx = null;
             }
             public virtual bool TryGetEffectTimeMS(out float ms, out bool loop)
             {
@@ -334,7 +346,7 @@ namespace DeepMetaGame.Unity
             protected override void Disposing()
             {
                 base.Disposing();
-                layerObj = null;
+              this.  layerObj = null;
             }
         }
         #endregion Base
