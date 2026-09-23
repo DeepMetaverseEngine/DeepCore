@@ -87,6 +87,9 @@ namespace DeepMetaGame.Unity.Preview
         public virtual ResourceType resType { get; }
         public virtual string resName { get; }
         public ResourceData resData { get; }
+        public Vector3 beginLocalPosition { get; set; } = Vector3.zero;
+        public Vector3 beginLocalScale { get; set; } = Vector3.one;
+        public Quaternion beginLocalRotation { get; set; } = Quaternion.identity;
         public bool IsVisible
         {
             get => go.activeSelf;
@@ -102,10 +105,40 @@ namespace DeepMetaGame.Unity.Preview
             {
                 this.go.transform.SetParent(parent.transform, false);
             }
+            if (data?.Transform is ResourceTransform rtx)
+            {
+                this.transform.localPosition = rtx.localPosition.ToUnity();
+                this.transform.localScale = rtx.localScale.ToUnity();
+                this.transform.localRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
+            }
+            else
+            {
+                this.transform.localPosition = Vector3.zero;
+                this.transform.localScale = Vector3.one;
+                this.transform.localRotation = Quaternion.identity;
+            }
         }
         protected override void Disposing()
         {
             GameObject.Destroy(go);
+        }
+        public virtual void UpdateResource(GameObject obj)
+        {
+            if (this.transform != null)
+            {
+                if (this.transform.localPosition != beginLocalPosition)
+                {
+                    this.transform.localPosition = beginLocalPosition;
+                }
+                if (this.transform.localRotation != beginLocalRotation)
+                {
+                    this.transform.localRotation = beginLocalRotation;
+                }
+                if (this.transform.localScale != beginLocalScale)
+                {
+                    this.transform.localScale = beginLocalScale;
+                }
+            }
         }
         public virtual bool BindBody(IViewResource parent, string partName)
         {
@@ -145,10 +178,6 @@ namespace DeepMetaGame.Unity.Preview
         }
         public virtual void PlaySound(ResourceType? restype)
         {
-        }
-        public virtual void UpdateResource(GameObject obj)
-        {
-
         }
     }
     public class DefaultViewRes : DummyViewRes
@@ -190,7 +219,6 @@ namespace DeepMetaGame.Unity.Preview
             assets?.Dispose();
             base.Disposing();
         }
-
         public override bool TryGetDurationMS(out float duration, out bool loop)
         {
             return assets.AssetsTemplate.TryGetDurationMS(out duration, out loop);
@@ -223,10 +251,6 @@ namespace DeepMetaGame.Unity.Preview
             {
 
             }
-        }
-        public override void UpdateResource(GameObject obj)
-        {
-
         }
     }
 }

@@ -179,9 +179,18 @@ namespace DeepMetaGame.Unity
             {
                 this.res = name;
                 this.assets = res;
-                this.transform.localPosition = Vector3.zero;
-                this.transform.localScale = Vector3.one;
-                this.transform.localRotation = Quaternion.identity;
+                if (name?.Transform is ResourceTransform rtx)
+                {
+                    this.transform.localPosition = rtx.localPosition.ToUnity();
+                    this.transform.localScale = rtx.localScale.ToUnity();
+                    this.transform.localRotation = Quaternion.Euler(rtx.localEuler.ToUnity());
+                }
+                else
+                {
+                    this.transform.localPosition = Vector3.zero;
+                    this.transform.localScale = Vector3.one;
+                    this.transform.localRotation = Quaternion.identity;
+                }
             }
             protected override void Disposing()
             {
@@ -193,56 +202,6 @@ namespace DeepMetaGame.Unity
                 this.beginLocalRotation = Quaternion.identity;
             }
         }
-        //-----------------------------------------------------------------------------------------------------
-        public class SimpleZoneRes : SimpleRes, IZoneResource
-        {
-            private GameObject go;
-            private Transform tx;
-            public UnityZone zone { get; private set; }
-            public override Transform transform { get => tx; }
-            public override GameObject gameObject { get => go; }
-            public virtual bool Active
-            {
-                get => assets.gameObject.activeSelf;
-                set => assets.gameObject.SetActive(value);
-            }
-            public virtual SimpleZoneRes Init(UnityZone zone, ResourceData name, IWrapAssetsGO wrap)
-            {
-                base.InitWrap(name, wrap);
-                this.zone = zone;
-                var layer = zone.layer;
-                this.go = wrap?.gameObject;
-                this.tx = wrap?.gameObject?.transform;
-                if (gameObject != null)
-                {
-                    if (!string.IsNullOrEmpty(zone.config.RayCastTerrainLayerName))
-                    {
-                        gameObject.SetLayer(zone.config.RayCastTerrainLayerName);
-                    }
-                    //                     if (wrap.transform.TryGetComponentInChildren<Light>(out var sceneLight))
-                    //                     {
-                    //                         if (zone.DefaultLight != null)
-                    //                         {
-                    //                             zone.DefaultLight.enabled = false;
-                    //                         }
-                    //                         zone.DefaultLight = sceneLight;
-                    //                     }
-                }
-                return this;
-            }
-            protected override void Disposing()
-            {
-                base.Disposing();
-                go = null;
-                tx = null;
-                zone = null;
-            }
-            public virtual void UpdateResource()
-            {
-
-            }
-        }
-        //-----------------------------------------------------------------------------------------------------
         /// <summary>
         /// 所有资产的Transform是否都保证为Identity。
         /// </summary>
@@ -283,6 +242,21 @@ namespace DeepMetaGame.Unity
                 this.go = null;
                 this.tx = null;
             }
+            public virtual void UpdateResource(UnityPoolingObject obj)
+            {
+                if (this.transform.localPosition != beginLocalPosition)
+                {
+                    this.transform.localPosition = beginLocalPosition;
+                }
+                if (this.transform.localRotation != beginLocalRotation)
+                {
+                    this.transform.localRotation = beginLocalRotation;
+                }
+                if (this.transform.localScale != beginLocalScale)
+                {
+                    this.transform.localScale = beginLocalScale;
+                }
+            }
             public virtual bool TryGetEffectTimeMS(out float ms, out bool loop)
             {
                 ms = 0;
@@ -306,21 +280,6 @@ namespace DeepMetaGame.Unity
             public virtual Transform FindDeep(string name)
             {
                 return this.gameObject.FindDeep(name);
-            }
-            public virtual void UpdateResource(UnityPoolingObject obj)
-            {
-                if (this.transform.localPosition != beginLocalPosition)
-                {
-                    this.transform.localPosition = beginLocalPosition;
-                }
-                if (this.transform.localRotation != beginLocalRotation)
-                {
-                    this.transform.localRotation = beginLocalRotation;
-                }
-                if (this.transform.localScale != beginLocalScale)
-                {
-                    this.transform.localScale = beginLocalScale;
-                }
             }
             public virtual void PlayAnim(UnitActionStatus main, string actionName, float speed, bool loop)
             {
@@ -346,11 +305,76 @@ namespace DeepMetaGame.Unity
             protected override void Disposing()
             {
                 base.Disposing();
-              this.  layerObj = null;
+                this.layerObj = null;
             }
         }
         #endregion Base
         //-----------------------------------------------------------------------------------------------------
+        public class SimpleZoneRes : SimpleRes, IZoneResource
+        {
+            private GameObject go;
+            private Transform tx;
+            public UnityZone zone { get; private set; }
+            public override Transform transform { get => tx; }
+            public override GameObject gameObject { get => go; }
+            public virtual bool Active
+            {
+                get => assets.gameObject.activeSelf;
+                set => assets.gameObject.SetActive(value);
+            }
+            public virtual SimpleZoneRes Init(UnityZone zone, ResourceData name, IWrapAssetsGO wrap)
+            {
+                base.InitWrap(name, wrap);
+                this.zone = zone;
+                var layer = zone.layer;
+                this.go = wrap?.gameObject;
+                this.tx = wrap?.gameObject?.transform;
+                if (gameObject != null)
+                {
+                    if (!string.IsNullOrEmpty(zone.config.RayCastTerrainLayerName))
+                    {
+                        gameObject.SetLayer(zone.config.RayCastTerrainLayerName);
+                    }
+                    //                     if (wrap.transform.TryGetComponentInChildren<Light>(out var sceneLight))
+                    //                     {
+                    //                         if (zone.DefaultLight != null)
+                    //                         {
+                    //                             zone.DefaultLight.enabled = false;
+                    //                         }
+                    //                         zone.DefaultLight = sceneLight;
+                    //                     }
+                }
+                return this;
+            }
+            protected override void Disposing()
+            {
+                base.Disposing();
+                this.go = null;
+                this.tx = null;
+                this.zone = null;
+            }
+            public virtual void UpdateResource()
+            {
+                if (this.transform != null)
+                {
+                    if (this.transform.localPosition != beginLocalPosition)
+                    {
+                        this.transform.localPosition = beginLocalPosition;
+                    }
+                    if (this.transform.localRotation != beginLocalRotation)
+                    {
+                        this.transform.localRotation = beginLocalRotation;
+                    }
+                    if (this.transform.localScale != beginLocalScale)
+                    {
+                        this.transform.localScale = beginLocalScale;
+                    }
+                }
+            }
+        }
+        //-----------------------------------------------------------------------------------------------------
+        //-----------------------------------------------------------------------------------------------------
+
         public class SimpleUnitRes : SimpleObjectRes<UnityZoneUnit>, IUnitResourceObject
         {
             //protected IWrapAssetGO wrapDead { get; private set; }
@@ -366,6 +390,7 @@ namespace DeepMetaGame.Unity
                 {
                     this.transform.localPosition = Vector3.zero;
                     this.transform.localScale = Vector3.one;
+                    this.transform.localRotation = Quaternion.identity;
                     if (res.gameObject.TryGetComponentInChildren<Animator>(out var animator))
                     {
                         this.Animator = animator;
