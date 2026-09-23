@@ -279,7 +279,7 @@ namespace DeepMetaGame.Unity
         //-----------------------------------------------------------------------------------------------------------------
         public IWrapAssets GetAssetObject(in ResourceData file, ResourceType resType)
         {
-            return GetAssetObject(file.ResID, resType);
+            return GetAssetObject(file?.ResID, resType);
         }
         public IWrapAssets GetAssetObject(in string file, ResourceType resType)
         {
@@ -299,7 +299,7 @@ namespace DeepMetaGame.Unity
         }
         public IAssetLoadingTask GetAssetObject<ST>(in ResourceData file, ResourceType resType, ST st, LoadWrapAssetHandler<ST> cb)
         {
-            return GetAssetObject<ST>(file.ResID, resType, st, cb);
+            return GetAssetObject<ST>(file?.ResID, resType, st, cb);
         }
         public IAssetLoadingTask GetAssetObject<ST>(in string file, ResourceType resType, ST st, LoadWrapAssetHandler<ST> cb)
         {
@@ -710,7 +710,7 @@ namespace DeepMetaGame.Unity
         public virtual IAssetLoadingTask LoadSceneResource(UnityZone zone, BattleResourceLoaderHandler<UnityZone, IZoneResource> cb)
         {
             var rs = zone.layer.Data.Resource;
-            return AssetsLoader.GetAssetObject(zone.layer.Data.Resource.ResID, Data.ResourceType.Scene, (this, zone, rs, cb), static (st, wrap) =>
+            return AssetsLoader.GetAssetObject(rs, Data.ResourceType.Scene, (this, zone, rs, cb), static (st, wrap) =>
             {
                 var zone = st.zone;
                 var res = st.rs;
