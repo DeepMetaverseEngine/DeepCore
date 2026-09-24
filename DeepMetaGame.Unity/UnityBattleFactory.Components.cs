@@ -1275,10 +1275,13 @@ namespace DeepMetaGame.Unity
 
         }
         public virtual Vector2 MousePosition { get => Input.mousePosition; }
-        public virtual bool TryKeyboard(IBattleCamera camera)
+        public virtual bool TryKeyboard()
         {
             return Input.anyKey || Input.anyKeyDown;
         }
+        public virtual bool IsKeyDown(out BKeyCode key) { return InputHelper.IsKeyDown(out key); }
+        public virtual bool IsKeyUp(out BKeyCode key) { return InputHelper.IsKeyUp(out key); }
+
         public virtual bool TryScreenPointToRay(IBattleCamera camera, out Ray ray)
         {
             if (camera.camera != null)
@@ -1289,18 +1292,15 @@ namespace DeepMetaGame.Unity
             ray = default;
             return false;
         }
-        public virtual bool IsMouseDown(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseDown(out mouse); }
-        public virtual bool IsMouseUp(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseUp(out mouse); }
-        public virtual bool IsMouseHold(out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseHold(out mouse); }
-        public virtual bool IsMouseMove()
+        public virtual bool IsMouseDown(IBattleCamera camera, out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseDown(out mouse); }
+        public virtual bool IsMouseUp(IBattleCamera camera, out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseUp(out mouse); }
+        public virtual bool IsMouseHold(IBattleCamera camera, out DeepCore.GUI.Input.MouseButton mouse) { return InputHelper.IsMouseHold(out mouse); }
+        public virtual bool IsMouseMove(IBattleCamera camera)
         {
             if (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer)
             { return true; }
             return false;
         }
-        public virtual bool IsKeyDown(out BKeyCode key) { return InputHelper.IsKeyDown(out key); }
-        public virtual bool IsKeyUp(out BKeyCode key) { return InputHelper.IsKeyUp(out key); }
-
         public virtual bool RayCastObject<T>(UnityZone zone, Ray ray, out RaycastHit hitInfo, out DeepCore.Geometry.Vector3? target, out T obj) where T : UnityLayerObject
         {
             if (!string.IsNullOrEmpty(zone.config.RayCastObjectLayerName))

@@ -102,7 +102,7 @@ namespace DeepGame3D.Unity.BattleView
                 if (InputHelper.TryScreenPointToRay(camera, out var ray))
                 {
                     var rdata = GetRaycastData(ray, out var _map, out var _obj, out var _flag);
-                    if (InputHelper.IsMouseDown(out var mouse))
+                    if (InputHelper.IsMouseDown(camera, out var mouse))
                     {
                         last_mouse_down = InputHelper.MousePosition;
                         if (mouse == MouseButton.Left)
@@ -127,7 +127,7 @@ namespace DeepGame3D.Unity.BattleView
                             t.raycast = st.rdata;
                         }, default(MouseDownAction)));
                     }
-                    if (InputHelper.IsMouseUp(out mouse))
+                    if (InputHelper.IsMouseUp(camera, out mouse))
                     {
                         this.layer.SendAction(layer.ObjectPool.AllocInit((layer, mouse, rdata), static (st, t) =>
                         {
@@ -150,7 +150,7 @@ namespace DeepGame3D.Unity.BattleView
                         }
                         last_mouse_down = null;
                     }
-                    if (InputHelper.IsMouseHold(out mouse))
+                    if (InputHelper.IsMouseHold(camera, out mouse))
                     {
                         this.layer?.SendAction(layer.ObjectPool.AllocInit((layer, mouse, rdata), static (st, t) =>
                         {
@@ -159,7 +159,7 @@ namespace DeepGame3D.Unity.BattleView
                             t.raycast = st.rdata;
                         }, default(MouseMoveAction)));
                     }
-                    else if (InputHelper.IsMouseMove())
+                    else if (InputHelper.IsMouseMove(camera))
                     {
                         this.layer?.SendAction(layer.ObjectPool.AllocInit((layer, mouse, rdata), static (st, t) =>
                         {
@@ -185,7 +185,7 @@ namespace DeepGame3D.Unity.BattleView
                 {
                 }
             }
-            if (InputHelper.TryKeyboard(MainCamera))
+            if (InputHelper.TryKeyboard())
             {
                 if (InputHelper.IsKeyDown(out var key))
                 {
@@ -210,9 +210,10 @@ namespace DeepGame3D.Unity.BattleView
         public virtual Raycast GetRaycastData(Ray ray, out DeepCore.Geometry.Vector3? hitTerrain, out UnityZoneUnit hitUnit, out UnityZoneFlag hitFlag)
         {
             var ret = objectPool.Alloc<Raycast>();
+            var origin = Space.UnityWorldToBattlePosition(this.terrain, ray.origin);
             ret.screen = Input.mousePosition.ToGeometry();
-            ret.origin = ray.direction.UnityToVoxel().ToGeometry();
-            ret.normal = ray.origin.UnityToVoxel().ToGeometry();
+            ret.origin = origin;//ray.origin.UnityToVoxel().ToGeometry();
+            ret.normal = Space.UnityToBattleOffset(ray.direction);//ray.direction.UnityToVoxel().ToGeometry();
             //射到地图
             if (this.RayCastTerrainFromCamera(ray, out hitTerrain))
             {
