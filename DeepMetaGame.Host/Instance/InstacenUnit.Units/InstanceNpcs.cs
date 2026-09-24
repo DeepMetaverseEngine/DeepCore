@@ -693,7 +693,7 @@ namespace DeepCore.Game3D.Host.Instance
         // 
         //         private EnemyAdded mOnEnemyAdded;
         // 
-        //         [EventTriggerDescAttribute("Add敌人")]
+        //         [EventTriggerDesc("Add敌人")]
         //         public event EnemyAdded OnEnemyAdded { add { mOnEnemyAdded += value; } remove { mOnEnemyAdded -= value; } }
 
         #endregion

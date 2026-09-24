@@ -85,7 +85,7 @@ namespace DeepCore.Game3D.Host.Instance
         private MultiCastInvoker<DoSomethingHandler> event_OnDoSomething;
         //----------------------------------------------------------------------------------------------------
         public delegate void RemovedHandler(InstanceUnit sender);
-        [EventTriggerDescAttribute("单位被移除时触发")] public event RemovedHandler OnRemoved;
+        [EventTriggerDesc("单位被移除时触发")] public event RemovedHandler OnRemoved;
         //----------------------------------------------------------------------------------------------------
 
         public delegate void ActiveChangedHandler(InstanceUnit sender, bool active);
@@ -110,52 +110,52 @@ namespace DeepCore.Game3D.Host.Instance
         //----------------------------------------------------------------------------------------------------
         internal void callback_onDead(InstanceUnit attacker) { this.OnDead?.Invoke(this, attacker); }
         public delegate void DeadHandler(InstanceUnit sender, InstanceUnit attacker);
-        [EventTriggerDescAttribute("单位死亡时触发")] public event DeadHandler OnDead;
+        [EventTriggerDesc("单位死亡时触发")] public event DeadHandler OnDead;
         internal void callback_onKill(InstanceUnit dead) { this.OnKill?.Invoke(this, dead); }
         public delegate void KillHandler(InstanceUnit sender, InstanceUnit dead);
-        [EventTriggerDescAttribute("单位杀人时触发")] public event KillHandler OnKill;
+        [EventTriggerDesc("单位杀人时触发")] public event KillHandler OnKill;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onDamage(InstanceUnit attacker, long reduceHP, in TAttackSource source, in TAttackResult result) { this.OnDamage?.Invoke(this, attacker, reduceHP, in source, in result); }
         public delegate void DamageHandler(InstanceUnit sender, InstanceUnit attacker, long hp, in TAttackSource source, in TAttackResult result);
-        [EventTriggerDescAttribute("单位受到伤害时触发")] public event DamageHandler OnDamage;
+        [EventTriggerDesc("单位受到伤害时触发")] public event DamageHandler OnDamage;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onAttack(InstanceUnit target, long reduceHP, in TAttackSource source, in TAttackResult result) { this.OnAttack?.Invoke(this, target, reduceHP, in source, in result); }
         public delegate void AttackHandler(InstanceUnit sender, InstanceUnit target, long hp, in TAttackSource source, in TAttackResult result);
-        [EventTriggerDescAttribute("单位攻击别人时触发")] public event AttackHandler OnAttack;
+        [EventTriggerDesc("单位攻击别人时触发")] public event AttackHandler OnAttack;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onRebirth() { this.OnRebirth?.Invoke(this); }
         public delegate void RebirthHandler(InstanceUnit sender);
-        [EventTriggerDescAttribute("单位复活时触发")] public event RebirthHandler OnRebirth;
+        [EventTriggerDesc("单位复活时触发")] public event RebirthHandler OnRebirth;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onGotBuff(InstanceUnit.EquipBuff buff) { this.OnGotBuff?.Invoke(this, buff); }
         public delegate void GotBuffHandler(InstanceUnit sender, InstanceUnit.EquipBuff buff);
-        [EventTriggerDescAttribute("单位获得BUFF时触发")] public event GotBuffHandler OnGotBuff;
+        [EventTriggerDesc("单位获得BUFF时触发")] public event GotBuffHandler OnGotBuff;
 
 
         internal void callback_onRemoveBuff(InstanceUnit.EquipBuff buff) { this.OnRemoveBuff?.Invoke(this, buff); }
         public delegate void RemoveBuffHandler(InstanceUnit sender, InstanceUnit.EquipBuff buff);
-        [EventTriggerDescAttribute("单位移除BUFF时触发")] public event RemoveBuffHandler OnRemoveBuff;
+        [EventTriggerDesc("单位移除BUFF时触发")] public event RemoveBuffHandler OnRemoveBuff;
         //----------------------------------------------------------------------------------------------------
         public delegate void StateChangedHandler(InstanceUnit sender, State old_state, State new_state);
-        [EventTriggerDescAttribute("单位状态机改变时触发")] public event StateChangedHandler OnStateChanged;
+        [EventTriggerDesc("单位状态机改变时触发")] public event StateChangedHandler OnStateChanged;
         //----------------------------------------------------------------------------------------------------
         public delegate bool OnTryPickUnitHandler(InstanceUnit sender, InstanceUnit picking);
-        [EventTriggerDescAttribute("尝试Pick单位")] public event OnTryPickUnitHandler OnTryPickUnit;
+        [EventTriggerDesc("尝试Pick单位")] public event OnTryPickUnitHandler OnTryPickUnit;
         //----------------------------------------------------------------------------------------------------
         public delegate void PickUnitHandler(InstanceUnit sender, InstanceUnit pickable);
-        [EventTriggerDescAttribute("单位和其他单位产生交互时触发")] public event PickUnitHandler OnPickUnit;
+        [EventTriggerDesc("单位和其他单位产生交互时触发")] public event PickUnitHandler OnPickUnit;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onTransport(Geometry.Vector3 oldpos) { this.OnTransport?.Invoke(this, oldpos); }
         public delegate void TransportHandler(InstanceUnit sender, Geometry.Vector3 oldpos);
-        [EventTriggerDescAttribute("单位场景内传送")] public event TransportHandler OnTransport;
+        [EventTriggerDesc("单位场景内传送")] public event TransportHandler OnTransport;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onBindEvent(UnitEventTemplate template) { OnBindUnitEvt?.Invoke(this, template); }
         public delegate void BindUnitEventHandler(InstanceUnit sender, UnitEventTemplate uet);
-        [EventTriggerDescAttribute("单位绑定事件")] public event BindUnitEventHandler OnBindUnitEvt;
+        [EventTriggerDesc("单位绑定事件")] public event BindUnitEventHandler OnBindUnitEvt;
         //----------------------------------------------------------------------------------------------------
         internal void callback_onUnBindEvent(int id) { OnUnBindUnitEvt?.Invoke(this, id); }
         public delegate void UnBindUnitEventHandler(InstanceUnit sender, int id);
-        [EventTriggerDescAttribute("单位解除绑定事件")] public event UnBindUnitEventHandler OnUnBindUnitEvt;
+        [EventTriggerDesc("单位解除绑定事件")] public event UnBindUnitEventHandler OnUnBindUnitEvt;
         //----------------------------------------------------------------------------------------------------
         internal void cb_launchSpell(InstanceSpell spell, TAddSpell add) { OnLaunchSpell?.Invoke(this, spell, add); }
         public delegate void LaunchSpellHandler(InstanceUnit sender, InstanceSpell spell, TAddSpell add);
@@ -191,21 +191,21 @@ namespace DeepCore.Game3D.Host.Instance
             return true;
         }
         public delegate bool GotInstanceItemHandler(InstanceUnit obj, InstanceItem item);
-        [EventTriggerDescAttribute("单位获得物品时触发")]
+        [EventTriggerDesc("单位获得物品时触发")]
         public event GotInstanceItemHandler OnGotInstanceItem;
 
         internal void callback_onGotInventoryItem(ItemTemplate item) { this.OnGotInventoryItem?.Invoke(this, item); }
         public delegate void GotInventoryItemHandler(InstanceUnit obj, ItemTemplate item);
-        [EventTriggerDescAttribute("单位获得物品进入背包时触发")]
+        [EventTriggerDesc("单位获得物品进入背包时触发")]
         public event GotInventoryItemHandler OnGotInventoryItem;
 
         internal void callback_onLostInventoryItem(ItemTemplate item) { this.OnLostInventoryItem?.Invoke(this, item); }
         public delegate void LostInventoryItemHandler(InstanceUnit obj, ItemTemplate item);
-        [EventTriggerDescAttribute("单位丢掉背包中的物品时触发")]
+        [EventTriggerDesc("单位丢掉背包中的物品时触发")]
         public event LostInventoryItemHandler OnLostInventoryItem;
         internal void callback_onUseItem(ItemTemplate item, InstanceUnit item_creater) { this.OnUseItem?.Invoke(this, item, item_creater); }
         public delegate void UseItemHandler(InstanceUnit obj, ItemTemplate item, InstanceUnit item_creater);
-        [EventTriggerDescAttribute("单位使用物品时触发(包括捡到物品立即使用)")]
+        [EventTriggerDesc("单位使用物品时触发(包括捡到物品立即使用)")]
         public event UseItemHandler OnUseItem;
 
         #endregion
@@ -253,14 +253,14 @@ namespace DeepCore.Game3D.Host.Instance
 
 
         public delegate void SkillChangedHandler(InstanceUnit obj, EquipSkill baseSkill, IReadOnlyDictionary<int, EquipSkill> skills);
-        [EventTriggerDescAttribute("单位技能发生变化时触发")]
+        [EventTriggerDesc("单位技能发生变化时触发")]
         public event SkillChangedHandler OnSkillChanged;
 
         public delegate bool TryAddSkill(InstanceUnit unit, ref SkillTemplate sk);
-        [EventTriggerDescAttribute("单位尝试添加技能，可重置技能属性")] public event TryAddSkill OnTryAddSkill;
+        [EventTriggerDesc("单位尝试添加技能，可重置技能属性")] public event TryAddSkill OnTryAddSkill;
 
         public delegate bool TryLaunchSkill(InstanceUnit unit, InstanceUnit.EquipSkill skill, ref InstanceUnit.TLaunchSkillParam param);
-        [EventTriggerDescAttribute("单位尝试释放技能")] public event TryLaunchSkill OnTryLaunchSkill;
+        [EventTriggerDesc("单位尝试释放技能")] public event TryLaunchSkill OnTryLaunchSkill;
         internal bool cb_TryLaunchSkill(InstanceUnit.EquipSkill skill, ref InstanceUnit.TLaunchSkillParam param)
         {
             if (OnTryLaunchSkill != null)
@@ -277,21 +277,21 @@ namespace DeepCore.Game3D.Host.Instance
         }
 
         public delegate void SkillAdded(InstanceUnit unit, EquipSkill sk);
-        [EventTriggerDescAttribute("单位获得技能")]
+        [EventTriggerDesc("单位获得技能")]
         public event SkillAdded OnSkillAdded;
 
         public delegate void SkillRemoved(InstanceUnit unit, EquipSkill sk);
-        [EventTriggerDescAttribute("单位移除技能")]
+        [EventTriggerDesc("单位移除技能")]
         public event SkillRemoved OnSkillRemoved;
 
         internal void callback_OnLaunchSkill(EquipSkill st, StateSkill state) => OnLaunchSkill?.Invoke(this, st, state);
         public delegate void OnLaunchSkillHandler(InstanceUnit obj, EquipSkill skill, StateSkill st);
-        [EventTriggerDescAttribute("单位释放技能")]
+        [EventTriggerDesc("单位释放技能")]
         public event OnLaunchSkillHandler OnLaunchSkill;
 
         internal void callback_OnOverSkill(EquipSkill st, StateSkill state) { OnOverSkill?.Invoke(this, st, state); }
         public delegate void OnOverSkillHandler(InstanceUnit obj, EquipSkill skill, StateSkill st);
-        [EventTriggerDescAttribute("单位结束技能")]
+        [EventTriggerDesc("单位结束技能")]
         public event OnOverSkillHandler OnOverSkill;
 
         //----------------------------------------------------------------------------------------------------
@@ -325,17 +325,17 @@ namespace DeepCore.Game3D.Host.Instance
 
         internal void cb_OnUnitLaunchAura(InstanceUnit.EquipAura aura) { OnLaunchAura?.Invoke(this, aura); }
         public delegate void LaunchAuraHandler(InstanceUnit u, InstanceUnit.EquipAura aura);
-        [EventTriggerDescAttribute("单位释放光环")]
+        [EventTriggerDesc("单位释放光环")]
         public event LaunchAuraHandler OnLaunchAura;
 
         internal void cb_OnUnitEnterAura(InstanceUnit.EquipAura aura) { OnEnterAura?.Invoke(this, aura); }
         public delegate void EnterAuraHandler(InstanceUnit u, InstanceUnit.EquipAura aura);
-        [EventTriggerDescAttribute("单位进入光环")]
+        [EventTriggerDesc("单位进入光环")]
         public event EnterAuraHandler OnEnterAura;
 
         internal void cb_OnUnitLeaveAura(InstanceUnit.EquipAura aura) { OnLeaveAura?.Invoke(this, aura); }
         public delegate void LeaveAuraHandler(InstanceUnit u, InstanceUnit.EquipAura aura);
-        [EventTriggerDescAttribute("单位离开光环")]
+        [EventTriggerDesc("单位离开光环")]
         public event LeaveAuraHandler OnLeaveAura;
 
 

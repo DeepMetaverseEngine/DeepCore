@@ -22,6 +22,7 @@ namespace DeepCore.Game3D.Host.Instance
     {
         protected virtual void ClearEvents()
         {
+            this.OnBeginProcessAction = null;
             this.OnFirstUpdate = null;
             this.event_OnUpdate = null;
             this.event_OnInit = null;
@@ -106,26 +107,24 @@ namespace DeepCore.Game3D.Host.Instance
 
         public event UpdateHandler OnFirstUpdate;
         public event UpdateHandler OnUpdate { add { event_OnUpdate += value; } remove { event_OnUpdate -= value; } }
-        [EventTriggerDescAttribute("场景初始化时触发")]
+        [EventTriggerDesc("场景初始化时触发")]
         public event InitHandler OnInit { add { event_OnInit += value; } remove { event_OnInit -= value; } }
 
-        [EventTriggerDescAttribute("场景推送消息时触发")]
+        [EventTriggerDesc("场景推送消息时触发")]
         public event PostEventHandler OnPostEvent { add { event_OnPostEvent += value; } remove { event_OnPostEvent -= value; } }
-        [EventTriggerDescAttribute("收到输入动作（非主线程）")]
+        [EventTriggerDesc("收到输入动作（非主线程）")]
         public event RecvActionHandler OnRecvAction { add { event_OnRecvAction += value; } remove { event_OnRecvAction -= value; } }
 
-        //         [EventTriggerDescAttribute("【战斗服->游戏服】已发送字符串消息")]
+        //         [EventTriggerDesc("【战斗服->游戏服】已发送字符串消息")]
         //         public event SendMessageB2RHandler OnSendMessageToGS { add { event_OnSendToGS += value; } remove { event_OnSendToGS -= value; } }
-        //         [EventTriggerDescAttribute("【游戏服->战斗服】已接收字符串消息")]
+        //         [EventTriggerDesc("【游戏服->战斗服】已接收字符串消息")]
         //         public event RecvMessageR2BHandler OnRecvMessageFromGS { add { event_OnRecvFromGS += value; } remove { event_OnRecvFromGS -= value; } }
-        //         [EventTriggerDescAttribute("【战斗服->游戏服】发送自定义事件")]
+        //         [EventTriggerDesc("【战斗服->游戏服】发送自定义事件")]
         //         public event SendEventB2RHandler OnSendEventB2R { add { event_OnSendMessageB2REvent += value; } remove { event_OnSendMessageB2REvent -= value; } }
-        [EventTriggerDescAttribute("收到游戏结束事件")]
-        public event GameOverHandler OnGameOver { add { event_OnGameOver += value; } remove { event_OnGameOver -= value; } }
-        [EventTriggerDescAttribute("处理收到客户端输入的动作")]
-        public event ProcessZoneActionHandler OnProcessZoneAction { add { event_OnProcessZoneAction += value; } remove { event_OnProcessZoneAction -= value; } }
-        [EventTriggerDescAttribute("处理收到客户端输入的动作")]
-        public event ProcessObjectActionHandler OnProcessObjectAction { add { event_OnProcessObjectAction += value; } remove { event_OnProcessObjectAction -= value; } }
+        [EventTriggerDesc("最先处理输入事件")] public event ProcessZoneActionHandler OnBeginProcessAction;
+        [EventTriggerDesc("处理收到客户端输入的动作")] public event ProcessZoneActionHandler OnProcessZoneAction { add { event_OnProcessZoneAction += value; } remove { event_OnProcessZoneAction -= value; } }
+        [EventTriggerDesc("处理收到客户端输入的动作")] public event ProcessObjectActionHandler OnProcessObjectAction { add { event_OnProcessObjectAction += value; } remove { event_OnProcessObjectAction -= value; } }
+        [EventTriggerDesc("收到游戏结束事件")] public event GameOverHandler OnGameOver { add { event_OnGameOver += value; } remove { event_OnGameOver -= value; } }
 
         private UpdateHandler event_OnUpdate;
         private InitHandler event_OnInit;
@@ -169,11 +168,11 @@ namespace DeepCore.Game3D.Host.Instance
         /// <param name="item_creater"></param>
         public delegate void ItemAddedHandler(InstanceZone zone, InstanceItem item, InstanceUnit item_creater);
 
-        [EventTriggerDescAttribute("单位尝试检取采集道具，返回False禁止检取")]
+        [EventTriggerDesc("单位尝试检取采集道具，返回False禁止检取")]
         public event TryPickItemHandler OnTryPickItem { add { event_TryPickItem += value; } remove { event_TryPickItem -= value; } }
-        [EventTriggerDescAttribute("单位完成采集道具")]
+        [EventTriggerDesc("单位完成采集道具")]
         public event FinishPickItemHandler OnFinishPickItem { add { event_FinishPickItem += value; } remove { event_FinishPickItem -= value; } }
-        [EventTriggerDescAttribute("添加物品单位到场景")]
+        [EventTriggerDesc("添加物品单位到场景")]
         public event ItemAddedHandler OnItemAdded { add { event_ItemAdded += value; } remove { event_ItemAdded -= value; } }
 
 
@@ -194,9 +193,9 @@ namespace DeepCore.Game3D.Host.Instance
         /// </summary>
         public delegate void PlayerTransportSceneHandler(InstancePlayer player, InstanceFlag flag, int nextSceneID, string nextScenePosition);
 
-        [EventTriggerDescAttribute("玩家准备完毕")]
+        [EventTriggerDesc("玩家准备完毕")]
         public event PlayerReadyHandler OnPlayerReady { add { event_PlayerReady += value; } remove { event_PlayerReady -= value; } }
-        [EventTriggerDescAttribute("玩家跨场景传送")]
+        [EventTriggerDesc("玩家跨场景传送")]
         public event PlayerTransportSceneHandler OnPlayerTransportScene { add { event_PlayerTransportScene += value; } remove { event_PlayerTransportScene -= value; } }
 
         private PlayerReadyHandler event_PlayerReady;
@@ -335,41 +334,41 @@ namespace DeepCore.Game3D.Host.Instance
         private UnitFinishStoryHandler event_OnUnitFinishStory;
 
 
-        [EventTriggerDescAttribute("当单位可攻击时触发，如果单位有出生动画，则动画完结后触发。")]
+        [EventTriggerDesc("当单位可攻击时触发，如果单位有出生动画，则动画完结后触发。")]
         public event UnitActivatedHandler OnUnitActivated;
-        [EventTriggerDescAttribute("当单位可攻击时触发，如果单位有出生动画，则动画完结后触发。")]
+        [EventTriggerDesc("当单位可攻击时触发，如果单位有出生动画，则动画完结后触发。")]
         public event UnitActivatedHandler OnUnitFirstActivated;
 
-        [EventTriggerDescAttribute("单位进入触发")]
+        [EventTriggerDesc("单位进入触发")]
         public event UnitAddedHandler OnUnitAdded { add { event_OnUnitAdded += value; } remove { event_OnUnitAdded -= value; } }
-        [EventTriggerDescAttribute("单位移除触发")]
+        [EventTriggerDesc("单位移除触发")]
         public event UnitRemovedHandler OnUnitRemoved { add { event_OnUnitRemoved += value; } remove { event_OnUnitRemoved -= value; } }
-        [EventTriggerDescAttribute("单位死亡触发")]
+        [EventTriggerDesc("单位死亡触发")]
         public event UnitDeadHandler OnUnitDead { add { event_OnUnitDead += value; } remove { event_OnUnitDead -= value; } }
-        [EventTriggerDescAttribute("单位受到攻击触发")]
+        [EventTriggerDesc("单位受到攻击触发")]
         public event UnitDamageHandler OnUnitDamage { add { event_OnUnitDamage += value; } remove { event_OnUnitDamage -= value; } }
-        [EventTriggerDescAttribute("单位复活触发")]
+        [EventTriggerDesc("单位复活触发")]
         public event UnitRebirthHandler OnUnitRebirth { add { event_OnUnitRebirth += value; } remove { event_OnUnitRebirth -= value; } }
-        [EventTriggerDescAttribute("单位获取物品")]
+        [EventTriggerDesc("单位获取物品")]
         public event UnitGotInstanceItemHandler OnUnitGotInstanceItem { add { event_OnUnitGotInstanceItem += value; } remove { event_OnUnitGotInstanceItem -= value; } }
-        [EventTriggerDescAttribute("单位获取背包物品")]
+        [EventTriggerDesc("单位获取背包物品")]
         public event UnitGotInventoryItemHandler OnUnitGotInventoryItem { add { event_OnUnitGotInventoryItem += value; } remove { event_OnUnitGotInventoryItem -= value; } }
-        [EventTriggerDescAttribute("单位丢失背包物品")]
+        [EventTriggerDesc("单位丢失背包物品")]
         public event UnitLostInventoryItemHandler OnUnitLostInventoryItem { add { event_OnUnitLostInventoryItem += value; } remove { event_OnUnitLostInventoryItem -= value; } }
-        [EventTriggerDescAttribute("单位使用道具")]
+        [EventTriggerDesc("单位使用道具")]
         public event UnitUseItemHandler OnUnitUseItem { add { event_OnUnitUseItem += value; } remove { event_OnUnitUseItem -= value; } }
-        [EventTriggerDescAttribute("单位中BUFF")]
+        [EventTriggerDesc("单位中BUFF")]
         public event UnitGotBuffHandler OnUnitGotBuff { add { event_OnUnitGotBuff += value; } remove { event_OnUnitGotBuff -= value; } }
 
-        [EventTriggerDescAttribute("单位移除BUFF")]
+        [EventTriggerDesc("单位移除BUFF")]
         public event UnitRemoveBuffHandler OnUnitRemoveBuff { add { event_OnUnitRemoveBuff += value; } remove { event_OnUnitRemoveBuff -= value; } }
-        [EventTriggerDescAttribute("单位获得金币")]
+        [EventTriggerDesc("单位获得金币")]
         public event UnitGotMoneyHandler OnUnitGotMoney { add { event_OnUnitGotMoney += value; } remove { event_OnUnitGotMoney -= value; } }
-        [EventTriggerDescAttribute("单位和其他单位产生交互")]
+        [EventTriggerDesc("单位和其他单位产生交互")]
         public event UnitPickUnitHandler OnUnitPickUnit { add { event_OnUnitPickUnit += value; } remove { event_OnUnitPickUnit -= value; } }
-        [EventTriggerDescAttribute("单位场景内传送")]
+        [EventTriggerDesc("单位场景内传送")]
         public event UnitTransportHandler OnUnitTransport { add { event_OnUnitTransport += value; } remove { event_OnUnitTransport -= value; } }
-        [EventTriggerDescAttribute("单位结束剧情播放")]
+        [EventTriggerDesc("单位结束剧情播放")]
         public event UnitFinishStoryHandler OnUnitFinishStory { add { event_OnUnitFinishStory += value; } remove { event_OnUnitFinishStory -= value; } }
 
 
@@ -588,7 +587,7 @@ namespace DeepCore.Game3D.Host.Instance
         /// <param name="u"></param>
         /// <param name="skill"></param>
         public delegate void UnitLaunchSkillHandler(InstanceZone zone, InstanceUnit u, InstanceUnit.EquipSkill skill, StateSkill st);
-        [EventTriggerDescAttribute("单位释放技能")]
+        [EventTriggerDesc("单位释放技能")]
         public event UnitLaunchSkillHandler OnUnitLaunchSkill { add { event_OnUnitLaunchSkill += value; } remove { event_OnUnitLaunchSkill -= value; } }
         private UnitLaunchSkillHandler event_OnUnitLaunchSkill;
         internal void cb_unitLaunchSkill(InstanceUnit unit, InstanceUnit.EquipSkill ss, StateSkill st)
@@ -676,15 +675,15 @@ namespace DeepCore.Game3D.Host.Instance
         //private ObjectAreaChangedHandler event_OnObjectAreaChanged;
         private ObjectAddedHandler event_OnObjectAdded;
         private ObjectRemovedHandler event_OnObjectRemoved;
-        [EventTriggerDescAttribute("单位位置发生变化时触发")]
+        [EventTriggerDesc("单位位置发生变化时触发")]
         public event ObjectPosChangedHandler OnObjectPosChanged { add { event_OnObjectPosChanged += value; } remove { event_OnObjectPosChanged -= value; } }
-        [EventTriggerDescAttribute("单位空间分割发生变化时触发")]
+        [EventTriggerDesc("单位空间分割发生变化时触发")]
         public event ObjectSpaceChangedHandler OnObjectSpaceChanged { add { event_OnObjectSpaceChanged += value; } remove { event_OnObjectSpaceChanged -= value; } }
-        //         [EventTriggerDescAttribute("单位Area发生变化时触发")]
+        //         [EventTriggerDesc("单位Area发生变化时触发")]
         //         public event ObjectAreaChangedHandler OnObjectAreaChanged { add { event_OnObjectAreaChanged += value; } remove { event_OnObjectAreaChanged -= value; } }
-        [EventTriggerDescAttribute("Object进入触发")]
+        [EventTriggerDesc("Object进入触发")]
         public event ObjectAddedHandler OnObjectAdded { add { event_OnObjectAdded += value; } remove { event_OnObjectAdded -= value; } }
-        [EventTriggerDescAttribute("Object移除触发")]
+        [EventTriggerDesc("Object移除触发")]
         public event ObjectRemovedHandler OnObjectRemoved { add { event_OnObjectRemoved += value; } remove { event_OnObjectRemoved -= value; } }
 
 
@@ -730,13 +729,13 @@ namespace DeepCore.Game3D.Host.Instance
         /// Npc对话 完成事件
         /// </summary>
         public delegate void NpcTalkCompletedEventHandler(InstanceUnit obj, InstanceUnit target, int npcid, string tag);
-        [EventTriggerDescAttribute("【游戏服->战斗服】任务已接受")]
+        [EventTriggerDesc("【游戏服->战斗服】任务已接受")]
         public event QuestAcceptedHandler OnQuestAccepted { add { event_OnQuestAccepted += value; } remove { event_OnQuestAccepted -= value; } }
-        [EventTriggerDescAttribute("【游戏服->战斗服】任务已提交")]
+        [EventTriggerDesc("【游戏服->战斗服】任务已提交")]
         public event QuestCommittedHandler OnQuestCommitted { add { event_OnQuestCommitted += value; } remove { event_OnQuestCommitted -= value; } }
-        [EventTriggerDescAttribute("【游戏服->战斗服】任务已放弃")]
+        [EventTriggerDesc("【游戏服->战斗服】任务已放弃")]
         public event QuestDroppedHandler OnQuestDropped { add { event_OnQuestDropped += value; } remove { event_OnQuestDropped -= value; } }
-        [EventTriggerDescAttribute("【游戏服->战斗服】任务状态已更新")]
+        [EventTriggerDesc("【游戏服->战斗服】任务状态已更新")]
         public event QuestStatusChangedHandler OnQuestStatusChanged { add { event_OnQuestStatusChanged += value; } remove { event_OnQuestStatusChanged -= value; } }
 
 
@@ -749,11 +748,11 @@ namespace DeepCore.Game3D.Host.Instance
         //-------------------------------------------------------------------------------------------------------------------------------------------------------
         #region Aura
 
-        [EventTriggerDescAttribute("单位释放光环")]
+        [EventTriggerDesc("单位释放光环")]
         public event UnitLaunchAuraHandler OnUnitLaunchAura { add { event_UnitLaunchAura += value; } remove { event_UnitLaunchAura -= value; } }
-        [EventTriggerDescAttribute("单位进入光环")]
+        [EventTriggerDesc("单位进入光环")]
         public event UnitEnterAuraHandler OnUnitEnterAura { add { event_UnitEnterAura += value; } remove { event_UnitEnterAura -= value; } }
-        [EventTriggerDescAttribute("单位离开光环")]
+        [EventTriggerDesc("单位离开光环")]
         public event UnitLeaveAuraHandler OnUnitLeaveAura { add { event_UnitLeaveAura += value; } remove { event_UnitLeaveAura -= value; } }
 
         private UnitLaunchAuraHandler event_UnitLaunchAura;
@@ -793,9 +792,9 @@ namespace DeepCore.Game3D.Host.Instance
         private UnitEnterAOIStatus event_UnitEnterAOI;
         private UnitLeaveAOIStatus event_UnitLeaveAOI;
 
-        [EventTriggerDescAttribute("单位进入AOI")]
+        [EventTriggerDesc("单位进入AOI")]
         public event UnitEnterAOIStatus OnUnitEnterAOI { add { event_UnitEnterAOI += value; } remove { event_UnitEnterAOI -= value; } }
-        [EventTriggerDescAttribute("单位离开AOI")]
+        [EventTriggerDesc("单位离开AOI")]
         public event UnitLeaveAOIStatus OnUnitLeaveAOI { add { event_UnitLeaveAOI += value; } remove { event_UnitLeaveAOI -= value; } }
 
         internal void cb_unitEnterAOI(InstanceUnit u, ObjectAoiStatus aoi)

@@ -45,7 +45,7 @@ namespace DeepCore.Game3D.Slave.Layer
 
         private OnDoEventHandler mOnDoEvent;
         public delegate void OnDoEventHandler(LayerZoneObject obj, ObjectNotify e);
-        [EventTriggerDescAttribute("单位接收到服务端事件")]
+        [EventTriggerDesc("单位接收到服务端事件")]
         public event OnDoEventHandler OnMessageReceived { add { mOnDoEvent += value; } remove { mOnDoEvent -= value; } }
         internal void cb_OnDoEvent(ObjectNotify e)
         {

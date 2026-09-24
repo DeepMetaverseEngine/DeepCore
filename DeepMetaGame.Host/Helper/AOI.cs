@@ -74,9 +74,9 @@ namespace DeepCore.Game3D.Host.Helper
         public delegate void OnObjectLeaveHandler(ObjectAoiStatus aoi, InstanceZoneObject o);
         private OnObjectEnterHandler m_OnObjectEnter;
         private OnObjectLeaveHandler m_OnObjectLeave;
-        [EventTriggerDescAttribute("单位进入AOI")]
+        [EventTriggerDesc("单位进入AOI")]
         public event OnObjectEnterHandler OnObjectEnter { add { m_OnObjectEnter += value; } remove { m_OnObjectEnter -= value; } }
-        [EventTriggerDescAttribute("单位离开AOI")]
+        [EventTriggerDesc("单位离开AOI")]
         public event OnObjectLeaveHandler OnObjectLeave { add { m_OnObjectLeave += value; } remove { m_OnObjectLeave -= value; } }
 
 

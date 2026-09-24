@@ -684,7 +684,7 @@ namespace DeepCore.Game3D.Slave.Layer
         /// <param name="target"></param>
         /// <param name="expect"></param>
         public delegate void OnGuardFocusTargetHandler(LayerPlayer actor, LayerZoneObject target, SkillTemplate.CastTarget expect);
-        [EventTriggerDescAttribute("单位持有技能发生变化时触发")]
+        [EventTriggerDesc("单位持有技能发生变化时触发")]
         public event OnGuardFocusTargetHandler OnGuardFocusTarget { add { event_OnGuardFocusTarget += value; } remove { event_OnGuardFocusTarget -= value; } }
         private OnGuardFocusTargetHandler event_OnGuardFocusTarget;
         protected virtual void DoPlayerFocuseTargetEvent(PlayerFocuseTargetEvent e)
@@ -709,7 +709,7 @@ namespace DeepCore.Game3D.Slave.Layer
         /// <param name="target"></param>
         /// <param name="expect"></param>
         public delegate void OnUnitLaunchSkillHandler(LayerPlayer actor, UnitLaunchSkillRequest launch);
-        [EventTriggerDescAttribute("单位准备释放技能时触发")]
+        [EventTriggerDesc("单位准备释放技能时触发")]
         public event OnUnitLaunchSkillHandler OnUnitLaunchSkill { add { event_OnUnitLaunchSkill += value; } remove { event_OnUnitLaunchSkill -= value; } }
         private OnUnitLaunchSkillHandler event_OnUnitLaunchSkill;
         protected void callback_OnUnitLaunchSkill(UnitLaunchSkillRequest e)

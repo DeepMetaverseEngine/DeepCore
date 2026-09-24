@@ -45,6 +45,7 @@ namespace DeepCore.Game3D.Host.Instance
         {
             try
             {
+                this.OnBeginProcessAction?.Invoke(this, act);
                 if (act is IMessageGUI gui)
                 {
                     ProcessGUIMessage(act);

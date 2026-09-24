@@ -62,36 +62,36 @@ namespace DeepCore.Game3D.Slave.Layer
         private OnScriptFileHandler mOnScriptFile;
         private OnChangeBGMHandler mOnChangeBGM;
 
-        [EventTriggerDescAttribute("客户端场景初始化时触发")]
+        [EventTriggerDesc("客户端场景初始化时触发")]
         public event OnInitHandler LayerInit { add { mLayerInit += value; } remove { mLayerInit -= value; } }
         public event OnDisposeHandler LayerDispose { add { mOnDispose += value; } remove { mOnDispose -= value; } }
 
-        [EventTriggerDescAttribute("主角被添加时触发")]
+        [EventTriggerDesc("主角被添加时触发")]
         public event OnActorAddedHandler ActorAdded { add { mActorAdded += value; } remove { mActorAdded -= value; } }
-        [EventTriggerDescAttribute("单位进入场景")]
+        [EventTriggerDesc("单位进入场景")]
         public event OnObjectEnterHandler ObjectEnter { add { mObjectEnter += value; } remove { mObjectEnter -= value; } }
-        [EventTriggerDescAttribute("单位离开场景")]
+        [EventTriggerDesc("单位离开场景")]
         public event OnObjectLeaveHandler ObjectLeave { add { mObjectLeave += value; } remove { mObjectLeave -= value; } }
-        [EventTriggerDescAttribute("空气墙变化时触发")]
+        [EventTriggerDesc("空气墙变化时触发")]
         public event OnDecorationChangedHandler DecorationChanged { add { mDecorationChanged += value; } remove { mDecorationChanged -= value; } }
-        [EventTriggerDescAttribute("Flag Tag 变化时触发")]
+        [EventTriggerDesc("Flag Tag 变化时触发")]
         public event OnFlagTagChangedHandler FlagTagChanged { add { mFlagTagChanged += value; } remove { mFlagTagChanged -= value; } }
-        [EventTriggerDescAttribute("Flag Enable 变化时触发")]
+        [EventTriggerDesc("Flag Enable 变化时触发")]
         public event OnFlagEnableChangedHandler FlagEnableChanged;
 
 
-        [EventTriggerDescAttribute("接收网络消息")]
+        [EventTriggerDesc("接收网络消息")]
         public event OnMessageReceivedHandler MessageReceived { add { mMessageReceived += value; } remove { mMessageReceived -= value; } }
-        [EventTriggerDescAttribute("接收Object网络消息")]
+        [EventTriggerDesc("接收Object网络消息")]
         public event OnObjectMessageReceivedHandler ObjectMessageReceived { add { mObjectMessageReceived += value; } remove { mObjectMessageReceived -= value; } }
 
-        [EventTriggerDescAttribute("BGM发生变化时触发")]
+        [EventTriggerDesc("BGM发生变化时触发")]
         public event OnChangeBGMHandler OnChangeBGM { add { mOnChangeBGM += value; } remove { mOnChangeBGM -= value; } }
-        [EventTriggerDescAttribute("游戏结束")]
+        [EventTriggerDesc("游戏结束")]
         public event OnGameOverHandler GameOver { add { mGameOver += value; } remove { mGameOver -= value; } }
-        [EventTriggerDescAttribute("服务端通知客户端执行指定脚本代码")]
+        [EventTriggerDesc("服务端通知客户端执行指定脚本代码")]
         public event OnScriptCommandHandler OnScriptCommand { add { mOnScriptCommand += value; } remove { mOnScriptCommand -= value; } }
-        [EventTriggerDescAttribute("服务端通知客户端执行指定脚本文件")]
+        [EventTriggerDesc("服务端通知客户端执行指定脚本文件")]
         public event OnScriptFileHandler OnScriptFile { add { mOnScriptFile += value; } remove { mOnScriptFile -= value; } }
 
         public event Action<LayerZone, Exception> OnError;

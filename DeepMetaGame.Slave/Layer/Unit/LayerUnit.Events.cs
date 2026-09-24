@@ -106,66 +106,66 @@ namespace DeepCore.Game3D.Slave.Layer
             this.OnHit = null;
         }
 
-        [EventTriggerDescAttribute("单位持有技能发生变化时触发")]
+        [EventTriggerDesc("单位持有技能发生变化时触发")]
         public event OnSkillChangedHandler OnSkillChanged { add { mOnSkillChanged += value; } remove { mOnSkillChanged -= value; } }
-        [EventTriggerDescAttribute("单位状态发生变化时触发")]
+        [EventTriggerDesc("单位状态发生变化时触发")]
         public event OnActionStatusChangedHandler OnActionChanged { add { mOnActionChanged += value; } remove { mOnActionChanged -= value; } }
 
-        [EventTriggerDescAttribute("单位金币发生变化时触发")]
+        [EventTriggerDesc("单位金币发生变化时触发")]
         public event OnMoneyChangedHandler OnMoneyChanged { add { mOnMoneyChanged += value; } remove { mOnMoneyChanged -= value; } }
-        [EventTriggerDescAttribute("单位开始吟唱时触发")]
+        [EventTriggerDesc("单位开始吟唱时触发")]
         public event OnChantSkillHandler OnChantSkill { add { mOnChantSkill += value; } remove { mOnChantSkill -= value; } }
-        [EventTriggerDescAttribute("单位释放技能时触发")]
+        [EventTriggerDesc("单位释放技能时触发")]
         public event OnLaunchSkillHandler OnLaunchSkill { add { mOnLaunchSkill += value; } remove { mOnLaunchSkill -= value; } }
 
-        [EventTriggerDescAttribute("速度变化")]
+        [EventTriggerDesc("速度变化")]
         public event OnSpeedChangedHandler OnSpeedChanged { add { mOnSpeedChanged += value; } remove { mOnSpeedChanged -= value; } }
-        [EventTriggerDescAttribute("HP变化")]
+        [EventTriggerDesc("HP变化")]
         public event OnHPChangedHandler OnHPChanged { add { mOnHPChanged += value; } remove { mOnHPChanged -= value; } }
-        [EventTriggerDescAttribute("MP变化")]
+        [EventTriggerDesc("MP变化")]
         public event OnMPChangedHandler OnMPChanged { add { mOnMPChanged += value; } remove { mOnMPChanged -= value; } }
 
-        [EventTriggerDescAttribute("MaxHP变化")]
+        [EventTriggerDesc("MaxHP变化")]
         public event OnMaxHPChangedHandler OnMaxHPChanged { add { mOnMaxHPChanged += value; } remove { mOnMaxHPChanged -= value; } }
-        [EventTriggerDescAttribute("MaxMP变化")]
+        [EventTriggerDesc("MaxMP变化")]
         public event OnMaxMPChangedHandler OnMaxMPChanged { add { mOnMaxMPChanged += value; } remove { mOnMaxMPChanged -= value; } }
 
-        [EventTriggerDescAttribute("外观变化")]
+        [EventTriggerDesc("外观变化")]
         public event OnVisibleChangedHandler OnVisibleChanged { add { mOnVisibleChanged += value; } remove { mOnVisibleChanged -= value; } }
 
 
-        [EventTriggerDescAttribute("单位开始检取物品")]
+        [EventTriggerDesc("单位开始检取物品")]
         public event OnStartPickObjectHandler OnStartPickObject { add { mOnStartPickObject += value; } remove { mOnStartPickObject -= value; } }
-        [EventTriggerDescAttribute("单位完成/结束检取物品")]
+        [EventTriggerDesc("单位完成/结束检取物品")]
         public event OnStopPickObjectHandler OnStopPickObject { add { mOnStopPickObject += value; } remove { mOnStopPickObject -= value; } }
-        [EventTriggerDescAttribute("单位技能动作发生变化")]
+        [EventTriggerDesc("单位技能动作发生变化")]
         public event OnSkillActionChangedHandler OnSkillActionChanged { add { mOnSkillActionChanged += value; } remove { mOnSkillActionChanged -= value; } }
 
-        [EventTriggerDescAttribute("单位添加BUFF")]
+        [EventTriggerDesc("单位添加BUFF")]
         public event OnBuffAddedHandler OnBuffAdded { add { mOnBuffAdded += value; } remove { mOnBuffAdded -= value; } }
-        [EventTriggerDescAttribute("单位BUFF状态改变")]
+        [EventTriggerDesc("单位BUFF状态改变")]
         public event OnBuffChangedHandler OnBuffChanged { add { mOnBuffChanged += value; } remove { mOnBuffChanged -= value; } }
-        [EventTriggerDescAttribute("单位移除BUFF")]
+        [EventTriggerDesc("单位移除BUFF")]
         public event OnBuffRemovedHandler OnBuffRemoved { add { mOnBuffRemoved += value; } remove { mOnBuffRemoved -= value; } }
 
-        [EventTriggerDescAttribute("服务端通知客户端执行指定脚本代码")]
+        [EventTriggerDesc("服务端通知客户端执行指定脚本代码")]
         public event OnScriptCommandHandler OnScriptCommand { add { mOnScriptCommand += value; } remove { mOnScriptCommand -= value; } }
 
-        [EventTriggerDescAttribute("技能动作开始")]
+        [EventTriggerDesc("技能动作开始")]
         public event OnSkillActionStartHandler OnSkillActionStart { add { mOnSkillActionStart += value; } remove { mOnSkillActionStart -= value; } }
 
-        [EventTriggerDescAttribute("受击动作开始")]
+        [EventTriggerDesc("受击动作开始")]
         public event OnDamageHandler OnDamage { add { mOnDamage += value; } remove { mOnDamage -= value; } }
-        [EventTriggerDescAttribute("被攻击，掉血")]
+        [EventTriggerDesc("被攻击，掉血")]
         public event OnHitHandler OnHit;
 
-        [EventTriggerDescAttribute("环境变量发生变化")]
+        [EventTriggerDesc("环境变量发生变化")]
         public event OnEnvironmentVarChangedHandler OnEnvironmentVarChanged { add { mOnEnvironmentVarChanged += value; } remove { mOnEnvironmentVarChanged -= value; } }
 
-        [EventTriggerDescAttribute("播放音效")]
+        [EventTriggerDesc("播放音效")]
         public event OnKeyFrameCustomActionHandler OnCustomKeyFrame { add { mOnKeyFrameCustomAction += value; } remove { mOnKeyFrameCustomAction -= value; } }
 
-        [EventTriggerDescAttribute("停靠位置改变")]
+        [EventTriggerDesc("停靠位置改变")]
         public event OnDockingParentChangedHandler OnDockingParentChanged { add { mOnDockingParentChanged += value; } remove { mOnDockingParentChanged -= value; } }
 
 
