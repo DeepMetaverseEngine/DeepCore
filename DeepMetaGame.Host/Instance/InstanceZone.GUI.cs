@@ -31,7 +31,7 @@ namespace DeepCore.Game3D.Host.Instance
         public delegate void OnNodeHandler(InstanceZone zone, HostGUIForm form, HostGUINode node);
         public delegate void OnNodeEventHandler<T>(InstanceZone zone, HostGUIForm form, HostGUINode node, T action) where T : GUINodeAction;
 
-        protected virtual void InitGUI()
+        private void InitGUI()
         {
             this.QueueTask((z) => 
             {
@@ -44,7 +44,7 @@ namespace DeepCore.Game3D.Host.Instance
                 }
             });
         }
-        protected virtual void ProcessGUIMessage(BattleAction act)
+        private void ProcessGUIMessage(BattleAction act)
         {
             if (act is GUINodeAction action)
             {
@@ -61,7 +61,7 @@ namespace DeepCore.Game3D.Host.Instance
                 }
             }
         }
-        protected virtual void ClearGUIEvents()
+        private void ClearGUIEvents()
         {
             OnFormShown = null;
             OnFormClosed = null;
@@ -73,7 +73,7 @@ namespace DeepCore.Game3D.Host.Instance
             active_forms.Clear();
             single_forms.Clear();
         }
-        void RemoveForm(HostGUIForm form)
+        private void RemoveForm(HostGUIForm form)
         {
             if (form != null)
             {

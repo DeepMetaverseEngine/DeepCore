@@ -9,6 +9,7 @@ using DeepCore.IO;
 using DeepCore.Reflection;
 using DeepMetaGame.Data.Message;
 using DeepMetaGame.Data.Message.UI;
+using DeepCore.Game3D.Host.Instance.Components;
 
 namespace DeepMetaGame.Host.EventTrigger.UI
 {
@@ -157,7 +158,11 @@ namespace DeepMetaGame.Host.EventTrigger.UI
     {
         protected override InstanceUnit GetValue(IEventTriggerAdapter api, EventArguments args)
         {
-            return api.ZoneAPI.DraggingUnit;
+            if (api.ZoneAPI.Components.TryGetComponentAs<ZoneDragAndDropComponent>(out var dnd))
+            {
+                return dnd.DraggingUnit;
+            }
+            return null;
         }
     }
 
