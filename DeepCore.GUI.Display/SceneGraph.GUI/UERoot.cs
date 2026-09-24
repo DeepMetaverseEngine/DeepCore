@@ -10,6 +10,7 @@ namespace DeepCore.GUI.Display.SceneGraph.GUI
     {
         public UERoot(UIFactory editor, UERootMeta e) : base(editor, e)
         {
+
         }
         public override string GetTextValue()
         {

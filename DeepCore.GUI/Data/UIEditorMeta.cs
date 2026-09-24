@@ -99,7 +99,10 @@ namespace DeepCore.GUI.Data
         public List<UEComponentMeta> Childs = new List<UEComponentMeta>(1);
         [Desc("内容间距", "2.布局")]
         public Padding Padding = new Padding(4, 4, 4, 4);
-
+        public UEContainerMeta()
+        {
+            this.Enable = false;
+        }
     }
     public abstract class UETextBoxBaseMeta : UEComponentMeta
     {
@@ -176,6 +179,7 @@ namespace DeepCore.GUI.Data
         {
             this.Width = 800;
             this.Height = 600;
+            this.Enable = false;
         }
         public override string GetStringValue()
         {
@@ -190,6 +194,7 @@ namespace DeepCore.GUI.Data
         {
             this.Width = 500;
             this.Height = 500;
+            this.Enable = false;
         }
     }
     [MessageType(Constants.MESSAGE_HEADER + 3)]
@@ -214,6 +219,7 @@ namespace DeepCore.GUI.Data
         {
             this.Width = 500;
             this.Height = 500;
+            this.Enable = false;
         }
     }
 
