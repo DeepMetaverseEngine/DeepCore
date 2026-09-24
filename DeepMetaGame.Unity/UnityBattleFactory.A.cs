@@ -130,7 +130,7 @@ namespace DeepMetaGame.Unity
         {
             return null;
         }
-        public virtual UnityZoneSpaceTransverter CreateZoneSpaceTransverter() => new UnityZoneSpace3D();
+        public virtual UnityZoneSpaceTransverter CreateZoneSpaceTransverter(TerrainInfo zone) => new UnityZoneSpace3D(zone);
         public virtual IBattleCamera CreateBattleCamera(UnityZone zone, Camera camera)
         {
             if (zone.Space is UnityZoneSpace2D)

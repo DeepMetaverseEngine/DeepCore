@@ -210,7 +210,7 @@ namespace DeepGame3D.Unity.BattleView
         public virtual Raycast GetRaycastData(Ray ray, out DeepCore.Geometry.Vector3? hitTerrain, out UnityZoneUnit hitUnit, out UnityZoneFlag hitFlag)
         {
             var ret = objectPool.Alloc<Raycast>();
-            var origin = Space.UnityWorldToBattlePosition(this.terrain, ray.origin);
+            var origin = Space.UnityWorldToBattlePosition(ray.origin);
             ret.screen = Input.mousePosition.ToGeometry();
             ret.origin = origin;//ray.origin.UnityToVoxel().ToGeometry();
             ret.normal = Space.UnityToBattleOffset(ray.direction);//ray.direction.UnityToVoxel().ToGeometry();

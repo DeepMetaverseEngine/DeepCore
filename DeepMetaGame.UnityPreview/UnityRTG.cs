@@ -60,7 +60,11 @@ namespace DeepMetaGame.Unity.Preview
         [SerializeField] public Transform TempGround;
         [SerializeField] public Transform TempHeadText;
 
-        private Lazy<UnityZoneSpaceTransverter> spaceTransverter = new Lazy<UnityZoneSpaceTransverter>(() => UnityBattleFactory.Instance?.CreateZoneSpaceTransverter());
+        private Lazy<UnityZoneSpaceTransverter> spaceTransverter = new Lazy<UnityZoneSpaceTransverter>(() => UnityBattleFactory.Instance?.CreateZoneSpaceTransverter(
+            new TerrainInfo()
+        {
+          
+        }));
         // 
         //         [SerializeField] public string RayCastObjectLayerName = "RayCast";
         //         [SerializeField] public string RayCastTerrainLayerName = "Terrain";

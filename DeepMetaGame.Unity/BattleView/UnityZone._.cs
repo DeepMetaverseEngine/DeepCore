@@ -60,7 +60,7 @@ namespace DeepGame3D.Unity.BattleView
         {
             Alloc.RecordConstructor(GetType());
             this.objectPool = new UnityZoneObjectPool(this);
-            this.Space = UnityBattleFactory.Instance.CreateZoneSpaceTransverter();
+            this.Space = UnityBattleFactory.Instance.CreateZoneSpaceTransverter(this.terrain);
         }
         ~UnityZone()
         {
@@ -666,12 +666,12 @@ namespace DeepGame3D.Unity.BattleView
 
         public DeepCore.Geometry.Vector3 UnityWorldToBattlePosition(UnityEngine.Vector3 Pos)
         {
-            return Space.UnityWorldToBattlePosition(terrain, Pos);
+            return Space.UnityWorldToBattlePosition( Pos);
             //return terrain.UnityWorldToBattlePosition(Pos);
         }
         public Vector3 BattleToUnityWorldPosition(in DeepCore.Geometry.Vector3 p)
         {
-            return Space.BattleToUnityWorldPosition(terrain, p);
+            return Space.BattleToUnityWorldPosition( p);
         }
         public Quaternion BattleToUnityRotation(in float direction)
         {

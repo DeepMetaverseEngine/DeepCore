@@ -45,12 +45,12 @@ namespace DeepMetaGame.Unity.Preview.SceneEditor
         public static DeepCore.Geometry.Vector3 UnityWorldToBattlePosition(Vector3 Pos)
         {
             //return new DeepCore.Geometry.Vector3(Pos.x, World.TerrainH - Pos.z, Pos.y);
-            return TransHelper.UnityWorldToBattlePosition(World.terrain, Pos);
+            return TransHelper.UnityWorldToBattlePosition(Pos);
         }
         public static Vector3 BattleToUnityWorldPosition(in DeepCore.Geometry.Vector3 p)
         {
             //return new Vector3(p.X, p.Z, World.TerrainH - p.Y);
-            return TransHelper.BattleToUnityWorldPosition(World.terrain, p);
+            return TransHelper.BattleToUnityWorldPosition(p);
         }
 
         public static float UnityToBattleRotation(in Quaternion q)
