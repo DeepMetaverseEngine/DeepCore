@@ -682,7 +682,7 @@ namespace DeepCore.Game3D.Host.Instance
             mSyncInfo.PlayerUUID = this.PlayerUUID;
             mSyncInfo.TemplateID = this.TemplateID;
             mSyncInfo.VisibleInfo = this.VisibleInfo;
-            mSyncInfo.Name = this.DisplayName;
+            mSyncInfo.Name = this.Name;
             mSyncInfo.UType = this.UType;
             mSyncInfo.Level = this.Level;
             if (net)
