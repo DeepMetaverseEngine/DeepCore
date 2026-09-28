@@ -352,7 +352,9 @@ namespace DeepCore.Game3D.Host.Instance
             {
                 InitAttachments(attachment);
             }
+            OnFirstInit();
         }
+        protected virtual void OnFirstInit() { }
         /// <summary>
         /// 第一帧触发
         /// </summary>
