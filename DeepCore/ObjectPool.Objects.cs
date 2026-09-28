@@ -297,30 +297,30 @@ namespace DeepCore
                 this.Clear();
             }
         }
-        public AutoReleaseList AllocList(Action<IList> add)
+        public AutoReleaseList AllocAnyList(Action<IList> add)
         {
             var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
             add.Invoke(ret);
             return ret;
         }
-        public AutoReleaseList AllocList()
+        public AutoReleaseList AllocAnyList()
         {
             var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
             return ret;
         }
-        public AutoReleaseList AllocList(ICollection added)
-        {
-            var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
-            if (added != null) { ret.AddRange(added); }
-            return ret;
-        }
-        public AutoReleaseList AllocList(Array added)
+        public AutoReleaseList AllocAnyList(ICollection added)
         {
             var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
             if (added != null) { ret.AddRange(added); }
             return ret;
         }
-        public AutoReleaseList AllocList(int capacity)
+        public AutoReleaseList AllocAnyList(Array added)
+        {
+            var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
+            if (added != null) { ret.AddRange(added); }
+            return ret;
+        }
+        public AutoReleaseList AllocAnyList(int capacity)
         {
             var ret = GetOrCreate<AutoReleaseList, int>(out var pool, 0, static (t, p) => new AutoReleaseList(p));
             if (capacity > 0) ret.Capacity = Math.Max(capacity, ret.Capacity);
@@ -420,7 +420,7 @@ namespace DeepCore
                 this.Clear();
             }
         }
-        public AutoReleaseStack AllocStack()
+        public AutoReleaseStack AllocAnyStack()
         {
             var ret = GetOrCreate<AutoReleaseStack, int>(out var pool, 0, static (t, p) => new AutoReleaseStack(p));
             return ret;
