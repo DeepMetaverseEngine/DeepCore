@@ -29,6 +29,7 @@ namespace DeepGame3D.Unity.BattleView
             this.InitActionStatus();
             this.InitResource();
             this.InitBuffs();
+            this.RegistObjectEvent<UnitAppendResourceNotify>(Handle_UnitAppendResourceNotify);
         }
         sealed protected override void OnDisposing()
         {
@@ -52,6 +53,11 @@ namespace DeepGame3D.Unity.BattleView
         //             BattleGizmos.UpdateGizmos(gizmos, info, 1f);
         //             base.OnUpdateGizmos(gizmos);
         //         }
+        protected virtual void Handle_UnitAppendResourceNotify(UnitAppendResourceNotify notify)
+        {
+            AppendModel(notify.BodyRes.value, notify.OverrideBody);
+        }
+
         //----------------------------------------------------------------------------------------------------------------------------
         #region ResBody
         public UnitResourceBodyAbility AResBody { get; private set; }
@@ -279,8 +285,12 @@ namespace DeepGame3D.Unity.BattleView
         /// <returns></returns>
         public AppendModelWrap AppendModel(ResourceData name, bool overrideBody = false)
         {
-            var res = objectPool.Alloc<AppendModelWrap>().Init(this, name, overrideBody);
-            return res;
+            if (name != null && !string.IsNullOrEmpty(name.ResID))
+            {
+                var res = objectPool.Alloc<AppendModelWrap>().Init(this, name, overrideBody);
+                return res;
+            }
+            return null;
         }
         public bool RemoveModel(AppendModelWrap model)
         {
@@ -325,9 +335,9 @@ namespace DeepGame3D.Unity.BattleView
                     }
                 }
             }
-            if (ModelWrap != null && ModelWrap.transform)
+            if (ModelWrap != null && ModelWrap.gameObject != null)
             {
-                ModelWrap.transform.gameObject.SetActive(!overrideBody);
+                ModelWrap.gameObject.SetActive(!overrideBody);
             }
         }
 

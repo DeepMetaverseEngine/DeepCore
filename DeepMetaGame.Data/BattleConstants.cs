@@ -147,7 +147,7 @@ namespace DeepMetaGame.Data
         UnitVisibleChangedEvent,
         ComponentFieldChangeEvent,
         ObjectSkillTimeChangedEvent,
-
+        UnitAppendResourceNotify,
         MESSAGES_PLAYER = 0x8400,
         PlayerCDEvent = 0x8400,
         PlayerSkillChangedEvent,

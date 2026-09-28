@@ -55,7 +55,7 @@ namespace DeepMetaGame.Data.Misc
     }
 
     [Desc("资源变形"), Expandable, MessageType(BattleConstants.ResourceData)]
-    public class ResourceData : ISerializable
+    public class ResourceData : ISNData, ISerializable
     {
         [Desc("资源ID", "0.资源"), ResourceID(ResourceType.Any)] public string ResID;
         [Desc("资源类型", "0.资源")] public ResourceType ResType = ResourceType.Any;

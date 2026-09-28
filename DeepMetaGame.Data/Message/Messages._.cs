@@ -219,5 +219,37 @@ namespace DeepMetaGame.Data.Message
         public byte[] binary;
     }
 
+    public struct SerialNumberValue<T> where T : ISNData
+    {
+        public T value;
+        private uint res_sn;
+        public SerialNumberValue(T t)
+        {
+            this.value = t;
+            if (value != null)
+            {
+                this.res_sn = value.SerialNumber;
+            }
+        }
+        public void WriteExternal(IOutputStream output)
+        {
+            output.PutVU32(res_sn);
+        }
+        public void ReadExternal(IInputStream input)
+        {
+            res_sn = input.GetVU32();
+        }
+        public void BeforeWrite(TemplateManager templates)
+        {
+            if (value != null)
+            {
+                res_sn = value.SerialNumber;
+            }
+        }
+        public void EndRead(TemplateManager templates)
+        {
+            value = templates.GetSnData<T>(res_sn);
+        }
+    }
 }
 

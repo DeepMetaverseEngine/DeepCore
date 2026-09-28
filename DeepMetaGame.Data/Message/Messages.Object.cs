@@ -2061,4 +2061,49 @@ namespace DeepMetaGame.Data.Message
             SkillCastRate = input.GetF32();
         }
     }
+
+
+
+    [MessageType(BattleConstants.UnitAppendResourceNotify)]
+    public class UnitAppendResourceNotify : ObjectNotify
+    {
+        public SerialNumberValue<ResourceData> BodyRes;
+        public bool OverrideBody;
+        protected override void OnDisposing(uint objID)
+        {
+            BodyRes = default;
+            OverrideBody = false;
+        }
+        public UnitAppendResourceNotify() { }
+        public UnitAppendResourceNotify Init(uint unit_id, ResourceData bodyRes, bool overrideBody)
+        {
+            base.object_id = unit_id;
+            BodyRes = new SerialNumberValue<ResourceData>(bodyRes);
+            OverrideBody = overrideBody;
+            return this;
+        }
+        override public void WriteExternal(IOutputStream output)
+        {
+            base.WriteExternal(output);
+            BodyRes.WriteExternal(output);
+            output.PutBool(OverrideBody);
+        }
+        override public void ReadExternal(IInputStream input)
+        {
+            base.ReadExternal(input);
+            BodyRes.ReadExternal(input);
+            OverrideBody = input.GetBool();
+        }
+        public override void BeforeWrite(TemplateManager templates)
+        {
+            BodyRes.BeforeWrite(templates);
+        }
+        public override void EndRead(TemplateManager templates)
+        {
+            BodyRes.EndRead(templates);
+        }
+
+    }
+
+
 }
