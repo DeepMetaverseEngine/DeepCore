@@ -146,13 +146,10 @@ namespace DeepCore.Game3D.Host.Instance
             {
                 if (mLevel != value)
                 {
-                    bool isUp = value > mLevel;
+                    var oldLevel = mLevel;
                     mLevel = value;
                     syncFields(UnitFieldMask.MASK_LEVEL, value);
-                    if (isUp)
-                    {
-                        doLevelUp();
-                    }
+                    doLevelUp(oldLevel, mLevel);
                 }
             }
         }

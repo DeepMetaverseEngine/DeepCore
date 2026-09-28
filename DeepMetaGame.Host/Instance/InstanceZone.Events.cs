@@ -529,11 +529,11 @@ namespace DeepCore.Game3D.Host.Instance
             }
         }
         //----------------------------------------------------------------------------------------------------
-        public delegate void UnitLevelUpHandler(InstanceZone zone, InstanceUnit unit);
+        public delegate void UnitLevelUpHandler(InstanceZone zone, InstanceUnit unit, int oldLevel, int newLevel);
         public event UnitLevelUpHandler OnUnitLevelUp;
-        internal void cb_OnUnitLevelUp(InstanceUnit unit)
+        internal void cb_OnUnitLevelUp(InstanceUnit unit, int oldLevel, int newLevel)
         {
-            OnUnitLevelUp?.Invoke(this, unit);
+            OnUnitLevelUp?.Invoke(this, unit, oldLevel, newLevel);
         }
         //----------------------------------------------------------------------------------------------------
 

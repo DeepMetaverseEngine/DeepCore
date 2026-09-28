@@ -433,9 +433,10 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
         }
         protected override void Listen(IEventTriggerAdapter api, EventArguments args)
         {
-            var handler = new InstanceZone.UnitLevelUpHandler((z, u) =>
+            var handler = new InstanceZone.UnitLevelUpHandler((z, u, oldlv, newlv) =>
             {
                 args.TriggingUnit = u;
+                args.TriggingNumberValue = newlv;
                 api.TestAndDoAction(args);
             });
             api.Listen(api.ZoneAPI, handler,
@@ -1063,9 +1064,10 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             var unit = Unit.GetValueAs(api, args);
             if (unit != null)
             {
-                var handler = new InstanceUnit.UnitLevelUpHandler((u) =>
+                var handler = new InstanceUnit.UnitLevelUpHandler((u, oldLevel, newLevel) =>
                 {
                     args.TriggingUnit = u;
+                    args.TriggingNumberValue = newLevel;
                     api.TestAndDoAction(args);
                 });
                 api.Listen(unit, handler,
@@ -1600,9 +1602,10 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             var unit = api.UnitAPI;
             if (unit != null)
             {
-                var handler = new InstanceUnit.UnitLevelUpHandler((u) =>
+                var handler = new InstanceUnit.UnitLevelUpHandler((u, oldLevel, newLevel) =>
                 {
                     args.TriggingUnit = u;
+                    args.TriggingNumberValue = newLevel;
                     api.TestAndDoAction(args);
                 });
                 api.Listen(api.UnitAPI, handler,

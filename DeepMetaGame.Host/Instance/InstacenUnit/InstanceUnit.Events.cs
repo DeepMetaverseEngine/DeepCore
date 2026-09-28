@@ -52,9 +52,9 @@ namespace DeepCore.Game3D.Host.Instance
             this.event_OnDoSomething = null;
             this.OnBindUnitEvt = null;
             this.OnUnBindUnitEvt = null;
-//             this.__mCurrentHP?.Dispose();
-//             this.__mCurrentMP?.Dispose();
-//             this.__mCurrentSP?.Dispose();
+            //             this.__mCurrentHP?.Dispose();
+            //             this.__mCurrentMP?.Dispose();
+            //             this.__mCurrentSP?.Dispose();
         }
 
         //----------------------------------------------------------------------------------------------------
@@ -166,8 +166,8 @@ namespace DeepCore.Game3D.Host.Instance
         public delegate void RemoveSpellHandler(InstanceUnit sender, InstanceSpell spell);
         [EventTriggerDesc("LaunchSpell触发")] public event RemoveSpellHandler OnRemoveSpell;
         //----------------------------------------------------------------------------------------------------
-        internal void cb_OnUnitLevelUp() { OnUnitLevelUp?.Invoke(this); }
-        public delegate void UnitLevelUpHandler(InstanceUnit sender);
+        internal void cb_OnUnitLevelUp(int oldLevel, int newLevel) { OnUnitLevelUp?.Invoke(this, oldLevel, newLevel); }
+        public delegate void UnitLevelUpHandler(InstanceUnit sender, int oldLevel, int newLevel);
         [EventTriggerDesc("单位升级")] public event UnitLevelUpHandler OnUnitLevelUp;
         //----------------------------------------------------------------------------------------------------
 
@@ -348,7 +348,7 @@ namespace DeepCore.Game3D.Host.Instance
         //public event TryPutCardHandler TryPutCard;
         protected internal virtual void cb_OnCardsChanged(UnitCartridge cartridge)
         {
-            this.PostEvent(ObjectPool.Alloc<PlayerSyncCardsEvent>().Init (this.ObjectID, cartridge.OwnerFuncs));
+            this.PostEvent(ObjectPool.Alloc<PlayerSyncCardsEvent>().Init(this.ObjectID, cartridge.OwnerFuncs));
             OnCardsChanged?.Invoke(this, cartridge);
         }
         //         protected internal virtual bool cb_TryPutCard(UnitCartridge cartridge, CardSlot slot, CardTemplate card)
