@@ -26,6 +26,7 @@ namespace DeepMetaGame.Unity
             var args = Environment.GetCommandLineArgs();
             UnityBattleFactory.CommandLineArgs = Properties.ParseArgs(args);
         }
+        public static EGameMode RuntimeGameMode { get; set; } = EGameMode.GameClient;
         //-----------------------------------------------------------------------------------------------------------------
 
         private ComponentCollection<UnityBattleFactory, BattleFactoryComponent> components;
@@ -537,4 +538,12 @@ namespace DeepMetaGame.Unity
 
     //-----------------------------------------------------------------------------------------------------------------
 
+    public enum EGameMode
+    {
+        Editor_Preview,
+        Editor_Resource,
+        Editor_Scene,
+        BattleTest,
+        GameClient,
+    }
 }

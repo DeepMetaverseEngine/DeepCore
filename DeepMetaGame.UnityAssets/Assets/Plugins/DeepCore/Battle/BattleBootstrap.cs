@@ -24,9 +24,9 @@ namespace DeepMetaGame.Unity.Preview
     public abstract class BattleBootstrap : MonoBehaviour
     {
         [SerializeField]
-        private EGameMode GameMode = RuntimeGameMode;
-        public EGameMode SelfGameMode => GameMode;
-        public static EGameMode RuntimeGameMode { get; protected set; } = EGameMode.GameClient;
+        private EGameMode GameMode = UnityBattleFactory.RuntimeGameMode;
+        protected EGameMode SelfGameMode => GameMode;
+        public static EGameMode RuntimeGameMode => UnityBattleFactory.RuntimeGameMode;
         public static EditorTemplates Templates { get; protected set; }
         public static ZoneDataFactory DataFactory { get; protected set; }
         public static ZoneHostFactory HostFactory { get; protected set; }
@@ -103,30 +103,30 @@ namespace DeepMetaGame.Unity.Preview
                     {
                         if (prop.TryGetAsBool("-Preview", out var preview) && preview)
                         {
-                            BattleBootstrap.RuntimeGameMode = EGameMode.Editor_Preview;
+                            UnityBattleFactory.RuntimeGameMode = EGameMode.Editor_Preview;
                         }
                         else if (prop.TryGetAsBool("-Resource", out var resource) && resource)
                         {
-                            BattleBootstrap.RuntimeGameMode = EGameMode.Editor_Resource;
+                            UnityBattleFactory.RuntimeGameMode = EGameMode.Editor_Resource;
                         }
                         else if (prop.TryGetAsBool("-SceneEditor", out var sceneEditor) && sceneEditor)
                         {
-                            BattleBootstrap.RuntimeGameMode = EGameMode.Editor_Scene;
+                            UnityBattleFactory.RuntimeGameMode = EGameMode.Editor_Scene;
                         }
                         else
                         {
-                            BattleBootstrap.RuntimeGameMode = EGameMode.Editor_Preview;
+                            UnityBattleFactory.RuntimeGameMode = EGameMode.Editor_Preview;
                         }
                     }
                     else if (prop.TryGetValue("-battle", out var _))
                     {
-                        BattleBootstrap.RuntimeGameMode = EGameMode.BattleTest;
+                        UnityBattleFactory.RuntimeGameMode = EGameMode.BattleTest;
                     }
                     else
                     {
-                        BattleBootstrap.RuntimeGameMode = this.SelfGameMode;
+                        UnityBattleFactory.RuntimeGameMode = this.SelfGameMode;
                     }
-                    Debug.Log("GameMode = " + RuntimeGameMode);
+                    Debug.Log("GameMode = " + UnityBattleFactory.RuntimeGameMode);
                     Debug.Log(prop.ToString());
                 }
                 {
@@ -175,7 +175,7 @@ namespace DeepMetaGame.Unity.Preview
                         BattleBootstrap.SlaveFactory = new SF();
 #endif
                     }
-                    if (RuntimeGameMode == EGameMode.GameClient)
+                    if (UnityBattleFactory.RuntimeGameMode == EGameMode.GameClient)
                     {
                         BattleBootstrap.ClientManager = CreateClientManager();
                     }
@@ -247,7 +247,7 @@ namespace DeepMetaGame.Unity.Preview
                     // 强制Meta模式加载模板
                     await Templates.LoadAllTemplatesMetaAsync(p).AsUniTask();
                 }
-                else if (RuntimeGameMode == EGameMode.GameClient)
+                else if (UnityBattleFactory.RuntimeGameMode == EGameMode.GameClient)
                 {
                     // 游戏模式加载Meta
                     await Templates.LoadAllTemplatesMetaAsync(p).AsUniTask();
@@ -269,12 +269,5 @@ namespace DeepMetaGame.Unity.Preview
             await GlobalInit();
         }
     }
-    public enum EGameMode
-    {
-        Editor_Preview,
-        Editor_Resource,
-        Editor_Scene,
-        BattleTest,
-        GameClient,
-    }
+
 }

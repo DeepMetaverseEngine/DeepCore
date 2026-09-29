@@ -35,7 +35,7 @@ namespace DeepMetaGame.Unity
         [SerializeField] public string SceneName_GameRoot = "GameRoot";
         protected virtual async UniTask Bootstrap_OnFinish()
         {
-            var GameMode = BattleBootstrap.RuntimeGameMode;
+            var GameMode = UnityBattleFactory.RuntimeGameMode;
             var prop = UnityBattleFactory.CommandLineArgs;
             switch (GameMode)
             {
