@@ -5,6 +5,7 @@ using DeepCore.Game3D.Host.Instance.Abilities;
 using DeepCore.Game3D.Host.Instance.Components;
 using DeepCore.GameData.Zone.ZoneEditor.EventTrigger;
 using DeepMetaGame.Data.Message;
+using DeepMetaGame.Data.Message.UI;
 using DeepMetaGame.Data.Misc;
 using DeepMetaGame.Data.Template;
 using DeepMetaGame.Data.ZoneEditor;
@@ -87,6 +88,8 @@ namespace DeepCore.Game3D.Host.Instance
             ClearGUIEvents();
             ClearFlagEvents();
 
+            this.OnHandleKeyEvent = null;
+            this.OnHandleMouseEvent = null;
         }
         //----------------------------------------------------------------------------------------------------
         #region InstanceZone
@@ -102,7 +105,9 @@ namespace DeepCore.Game3D.Host.Instance
         //         public delegate void RecvMessageR2BHandler(InstanceZone zone, SendMessageR2B e);
         //         public delegate void SendEventB2RHandler(InstanceZone zone, SendEventB2R e);
         public delegate void GameOverHandler(InstanceZone zone, GameOverEvent evt);
-        public delegate void ProcessZoneActionHandler(InstanceZone zone, BattleAction act);
+        public delegate void ProcessZoneActionHandler(InstanceZone zone, BattleAction act); 
+        public delegate void ProcessZoneActionHandler<T>(InstanceZone zone, T act) where T: BattleAction;
+
         public delegate void ProcessObjectActionHandler(InstanceZoneObject obj, ObjectAction act);
 
         public event UpdateHandler OnFirstUpdate;
@@ -136,6 +141,10 @@ namespace DeepCore.Game3D.Host.Instance
         private GameOverHandler event_OnGameOver;
         private ProcessZoneActionHandler event_OnProcessZoneAction;
         private ProcessObjectActionHandler event_OnProcessObjectAction;
+
+        public event ProcessZoneActionHandler<MouseInputAction> OnHandleMouseEvent;
+        public event ProcessZoneActionHandler<KeyInputAction> OnHandleKeyEvent;
+
 
         #endregion
         //-------------------------------------------------------------------------------------------------------------------------------------------------------

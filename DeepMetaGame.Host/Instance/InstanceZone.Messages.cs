@@ -50,9 +50,9 @@ namespace DeepCore.Game3D.Host.Instance
                 {
                     ProcessGUIMessage(act);
                 }
-                if (act is UIInteractiveAction mouse)
+                if (act is UIInteractiveAction hud)
                 {
-                    ProcessHUDMessage(mouse);
+                    ProcessHUDMessage(hud);
                 }
                 if (act is ObjectAction oa)
                 {
@@ -74,6 +74,8 @@ namespace DeepCore.Game3D.Host.Instance
                 else
                 {
                     event_OnProcessZoneAction?.Invoke(this, act);
+                    if (act is MouseInputAction mouse) OnHandleMouseEvent?.Invoke(this, mouse);
+                    if (act is KeyInputAction key) OnHandleKeyEvent?.Invoke(this, key);
                 }
             }
             finally
