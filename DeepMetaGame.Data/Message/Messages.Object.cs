@@ -2074,24 +2074,28 @@ namespace DeepMetaGame.Data.Message
         {
             BodyRes = default;
             OverrideBody = false;
+            Key = default;
         }
         public UnitAppendResourceNotify() { }
-        public UnitAppendResourceNotify Init(uint unit_id, string Key, ResourceData bodyRes, bool overrideBody)
+        public UnitAppendResourceNotify Init(uint unit_id, string key, ResourceData bodyRes, bool overrideBody)
         {
             base.object_id = unit_id;
-            BodyRes = new SerialNumberValue<ResourceData>(bodyRes);
-            OverrideBody = overrideBody;
+            this.Key = key;
+            this.BodyRes = new SerialNumberValue<ResourceData>(bodyRes);
+            this.OverrideBody = overrideBody;
             return this;
         }
         override public void WriteExternal(IOutputStream output)
         {
             base.WriteExternal(output);
+            output.PutUTF(Key);
             BodyRes.WriteExternal(output);
             output.PutBool(OverrideBody);
         }
         override public void ReadExternal(IInputStream input)
         {
             base.ReadExternal(input);
+            Key = input.GetUTF();
             BodyRes.ReadExternal(input);
             OverrideBody = input.GetBool();
         }
