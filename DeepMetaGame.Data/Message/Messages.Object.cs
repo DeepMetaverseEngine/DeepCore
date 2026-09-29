@@ -2067,6 +2067,7 @@ namespace DeepMetaGame.Data.Message
     [MessageType(BattleConstants.UnitAppendResourceNotify)]
     public class UnitAppendResourceNotify : ObjectNotify
     {
+        public string Key;
         public SerialNumberValue<ResourceData> BodyRes;
         public bool OverrideBody;
         protected override void OnDisposing(uint objID)
@@ -2075,7 +2076,7 @@ namespace DeepMetaGame.Data.Message
             OverrideBody = false;
         }
         public UnitAppendResourceNotify() { }
-        public UnitAppendResourceNotify Init(uint unit_id, ResourceData bodyRes, bool overrideBody)
+        public UnitAppendResourceNotify Init(uint unit_id, string Key, ResourceData bodyRes, bool overrideBody)
         {
             base.object_id = unit_id;
             BodyRes = new SerialNumberValue<ResourceData>(bodyRes);

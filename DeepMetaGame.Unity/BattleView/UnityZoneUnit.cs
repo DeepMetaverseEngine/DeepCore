@@ -55,7 +55,7 @@ namespace DeepGame3D.Unity.BattleView
         //         }
         protected virtual void Handle_UnitAppendResourceNotify(UnitAppendResourceNotify notify)
         {
-            AppendModel(notify.BodyRes.value, notify.OverrideBody);
+            AppendModel(notify.Key, notify.BodyRes.value, notify.OverrideBody);
         }
 
         //----------------------------------------------------------------------------------------------------------------------------
@@ -162,9 +162,8 @@ namespace DeepGame3D.Unity.BattleView
         }
         protected override void OnUpdateResource()
         {
-            for (int i = overrideModels.Count - 1; i >= 0; --i)
+            foreach (var append in overrideModels.Values)
             {
-                var append = overrideModels[i];
                 if (append.wrap != null)
                 {
                     append.wrap.UpdateResource(this);
@@ -191,23 +190,22 @@ namespace DeepGame3D.Unity.BattleView
             ModelWrap = null;
             foreach (var wrap in overrideModels)
             {
-                wrap.Dispose();
+                wrap.Value.Dispose();
             }
+            this.overrideModels.Clear();
         }
         internal void PlayAnim(UnityActionStatus st)
         {
-            for (int i = overrideModels.Count - 1; i >= 0; --i)
+            foreach (var append in overrideModels.Values)
             {
-                var append = overrideModels[i];
                 append.wrap?.PlayAnim(st);
             }
             ModelWrap?.PlayAnim(st);
         }
         internal void StopAnim(UnityActionStatus st)
         {
-            for (int i = overrideModels.Count - 1; i >= 0; --i)
+            foreach (var append in overrideModels.Values)
             {
-                var append = overrideModels[i];
                 append.wrap?.StopAnim();
             }
             ModelWrap?.StopAnim();
@@ -215,22 +213,24 @@ namespace DeepGame3D.Unity.BattleView
         //----------------------------------------------------------------------------------------------------------------------------
         public class AppendModelWrap : Recyclable
         {
+            public string key { get; private set; }
             public UnityZoneUnit owner { get; private set; }
             public ResourceData name { get; private set; }
             public bool overrideBody { get; private set; }
             public IUnitResourceObject wrap { get; private set; }
 
             private IAssetLoadingTask assetLoading;
-            public AppendModelWrap Init(UnityZoneUnit unit, ResourceData name, bool overrideBody = false)
+            public AppendModelWrap Init(UnityZoneUnit unit, string key, ResourceData name, bool overrideBody = false)
             {
                 //UnityEngine.Debug.LogWarning($"Init AppendModelWrap : {name}");
+                this.key = key;
                 this.owner = unit;
                 this.name = name;
                 this.overrideBody = overrideBody;
                 //this.Retain();
                 //unit.Retain();
                 //unit.layerUnit.Retain();
-                unit.overrideModels.Add(this);
+                unit.overrideModels.Add(key, this);
                 this.assetLoading = UnityBattleFactory.Resource.LoadUnitResource(unit, name, (unit, res, err) =>
                 {
                     try
@@ -275,7 +275,7 @@ namespace DeepGame3D.Unity.BattleView
 
             }
         }
-        private List<AppendModelWrap> overrideModels = new();
+        private HashMap<string, AppendModelWrap> overrideModels = new();
 
         /// <summary>
         /// 变身
@@ -283,18 +283,30 @@ namespace DeepGame3D.Unity.BattleView
         /// <param name="name"></param>
         /// <param name="overrideBody">是否覆盖掉之前的模型</param>
         /// <returns></returns>
-        public AppendModelWrap AppendModel(ResourceData name, bool overrideBody = false)
+        public AppendModelWrap AppendModel(string key, ResourceData name, bool overrideBody = false)
         {
-            if (name != null && !string.IsNullOrEmpty(name.ResID))
+            if (key != null && name != null && !string.IsNullOrEmpty(name.ResID))
             {
-                var res = objectPool.Alloc<AppendModelWrap>().Init(this, name, overrideBody);
+                if (overrideModels.TryGetValue(key, out var exist))
+                {
+                    RemoveModel(exist);
+                }
+                var res = objectPool.Alloc<AppendModelWrap>().Init(this, key, name, overrideBody);
                 return res;
             }
             return null;
         }
+        public bool RemoveModel(string key)
+        {
+            if (key != null && overrideModels.TryGetValue(key, out var m))
+            {
+                return RemoveModel(m);
+            }
+            return false;
+        }
         public bool RemoveModel(AppendModelWrap model)
         {
-            if (model != null && overrideModels.Remove(model))
+            if (model != null && overrideModels.Remove(model.key))
             {
                 model.Dispose();
                 ResetStack(null);
@@ -322,9 +334,8 @@ namespace DeepGame3D.Unity.BattleView
             bool overrideBody = false;
             if (overrideModels.Count > 0)
             {
-                for (int i = overrideModels.Count - 1; i >= 0; --i)
+                foreach (var append in overrideModels.Values)
                 {
-                    var append = overrideModels[i];
                     if (append.wrap != null && append.wrap.transform)
                     {
                         append.wrap.transform.gameObject.SetActive(true);
