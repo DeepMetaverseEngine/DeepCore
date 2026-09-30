@@ -285,14 +285,17 @@ namespace DeepGame3D.Unity.BattleView
         /// <returns></returns>
         public AppendModelWrap AppendModel(string key, ResourceData name, bool overrideBody = false)
         {
-            if (key != null && name != null && !string.IsNullOrEmpty(name.ResID))
+            if (key != null)
             {
                 if (overrideModels.TryGetValue(key, out var exist))
                 {
                     RemoveModel(exist);
                 }
-                var res = objectPool.Alloc<AppendModelWrap>().Init(this, key, name, overrideBody);
-                return res;
+                if (name != null && !string.IsNullOrEmpty(name.ResID))
+                {
+                    var res = objectPool.Alloc<AppendModelWrap>().Init(this, key, name, overrideBody);
+                    return res;
+                }
             }
             return null;
         }
