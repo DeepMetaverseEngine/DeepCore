@@ -1242,6 +1242,7 @@ namespace DeepCore.Game3D.Host.Instance.Abilities
                             pos = mpos,
                             direction = direction,
                             overrideType = overrideType,
+                            spawnRegion = BindingRegion as ZoneRegion,
                             arg = spawn.arg,
                         });
                         if (metaData.CopyDecorationShape != null && zone.GetFlag(metaData.CopyDecorationShape) is ZoneDecoration flag)

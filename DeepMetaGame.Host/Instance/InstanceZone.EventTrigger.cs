@@ -91,6 +91,7 @@ namespace DeepCore.Game3D.Host.Instance
                 direction = add.direction,
                 summoner = add.summoner as InstanceUnit,
                 arg = add.arg,
+                spawnRegion = add.region,
                 //out_event = add.out_event,
             };
             var ret = this.AddUnit(add2);

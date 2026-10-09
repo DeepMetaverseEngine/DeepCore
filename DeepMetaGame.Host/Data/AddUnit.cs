@@ -27,6 +27,7 @@ namespace DeepCore.GameData.Data
         public int level;
         /// <summary>召唤者</summary>
         public InstanceUnit summoner;
+        public InstanceFlag region;
         /// <summary> 任何自定义数据 </summary>
         public object arg;
         public string alias;

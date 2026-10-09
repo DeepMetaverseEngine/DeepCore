@@ -33,7 +33,7 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             sw.AppendFormat("玩家({0})添加AOI道具({1})到({2});", Player, ItemTemplateID, Position);
         }
 
-         protected override object Run(IEventTriggerAdapter api, EventArguments args)
+        protected override object Run(IEventTriggerAdapter api, EventArguments args)
         {
             var player = Player.GetValueAs(api, args) as InstancePlayer;
             var pos = Position.GetValueAs(api, args);
@@ -95,6 +95,7 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
             var temp = api.ZoneAPI.Templates.GetUnit(UnitTemplateID);
             if (temp != null && pos.HasValue && player != null && player.AoiStatus != null)
             {
+                var flag = StartPoint?.GetValueAs(api, args);
                 var unit = api.ZoneAPI.AddUnit(new Data.AddUnitParam()
                 {
                     template = temp,
@@ -102,17 +103,15 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
                     force = (byte)Force.GetValueAs(api, args),
                     level = UnitLevel,
                     pos = pos.Value,
+                    region = flag,
                     direction = Direction
                 });
                 unit.AoiStatus = (player.AoiStatus);
-                if (StartPoint != null)
+                if (flag != null)
                 {
-                    var flag = StartPoint.GetValueAs(api, args);
-                    if (flag != null)
-                    {
-                        unit.StartAttackTo(flag as ZoneWayPoint);
-                    }
+                    unit.StartAttackTo(flag as ZoneWayPoint);
                 }
+                return unit;
             }
             return null;
         }

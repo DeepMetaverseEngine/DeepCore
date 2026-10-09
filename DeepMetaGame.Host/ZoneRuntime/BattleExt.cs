@@ -39,6 +39,7 @@ namespace DeepCore.Game3D.Host.ZoneRuntime
                     level = tgd.TestActorLevel,
                     pos = new DeepCore.Geometry.Vector3(startRegion.X, startRegion.Y, startRegion.Z),
                     direction = tgd.FaceDirection,
+                    spawnRegion = mZone.GetFlag<ZoneRegion>(startRegion.Name),
                 };
             }
             return null;

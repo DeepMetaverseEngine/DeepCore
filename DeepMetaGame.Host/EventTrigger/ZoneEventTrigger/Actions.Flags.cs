@@ -350,6 +350,7 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
                     force = (byte)Force.GetValueAs(api, args),
                     level = (int)UnitLevel.GetValueAs(api, args),
                     name = UnitName.GetValueAs(api, args),
+                    region = decoration,
                 });
                 unit.AoiStatus = owner.AoiStatus;
                 unit.ZoneShape = decoration.ZoneShape;
@@ -533,6 +534,7 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
                                         pos = mpos,
                                         direction = direction,
                                         summoner = pet,
+                                        spawnRegion = region,
                                     });
                                     return unit;
                                 }

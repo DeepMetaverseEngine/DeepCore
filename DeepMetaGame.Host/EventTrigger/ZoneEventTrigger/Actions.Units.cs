@@ -206,6 +206,7 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
 
                 if (temp != null)
                 {
+                    InstanceFlag flag = StartPoint?.GetValueAs(api, args);
                     // InstanceUnit unit = api.ZoneAPI.AddUnit(UnitTemplateID, UnitName, (byte)Force.GetValueAs(api, args), UnitLevel, pos.x, pos.y, Direction);
                     var unit = api.ZoneAPI.AddUnit(new Data.AddUnitParam()
                     {
@@ -217,18 +218,14 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
                         alias = Alias.GetValueAs(api, args),
                         force = (byte)Force.GetValueAs(api, args),
                         level = UnitLevel,
+                        region = flag,
                         pos = pos.Value,
                         direction = Direction,
                     });
-                    if (StartPoint != null)
+                    if (flag is ZoneWayPoint wp)
                     {
-                        InstanceFlag flag = StartPoint.GetValueAs(api, args);
-                        if (flag is ZoneWayPoint wp)
-                        {
-                            unit.StartAttackTo(wp);
-                        }
+                        unit.StartAttackTo(wp);
                     }
-
                     return unit;
                 }
             }

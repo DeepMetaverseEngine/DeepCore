@@ -31,8 +31,11 @@ namespace DeepCore.Game3D.Host.Instance
         public InstanceUnit summoner;
         /// <summary>用于切换场景存储数据</summary>
         public ISerializable last_zone_save_data;
-
         public IEnumerable<CardSlot> cards;
+        /// <summary>
+        /// 单位出生区域
+        /// </summary>
+        public InstanceFlag spawnRegion;
         /// <summary>用于判断是否是克隆体</summary>
         public bool isDuplicate;
         public object arg;
@@ -48,7 +51,11 @@ namespace DeepCore.Game3D.Host.Instance
         public Geometry.Vector3? pos;
         public float direction;
         public byte force;
-        public InstanceUnit creater;       
+        public InstanceUnit creater;
+        /// <summary>
+        /// 单位出生区域
+        /// </summary>
+        public ZoneRegion spawnRegion;
         /// <summary>用于判断是否是克隆体</summary>
         public bool isDuplicate;
 
