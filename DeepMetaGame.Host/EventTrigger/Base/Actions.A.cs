@@ -1,5 +1,6 @@
 ﻿using DeepCore.EventTrigger;
 using DeepCore.EventTrigger.Data;
+using DeepCore.Game3D.Host.Instance;
 using DeepCore.Game3D.Host.ZoneRuntime;
 using DeepCore.GameData.EventTrigger;
 using DeepCore.Reflection;
@@ -23,6 +24,31 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
         }
         virtual protected void Disposing(IEventTriggerAdapter api) { }
     }
+    public abstract class ZoneAction<Z> : ZoneAbstractAction where Z : InstanceZone
+    {
+        abstract protected object Run(IEventTriggerAdapter api, EventArguments args, Z zone);
+        protected virtual void Disposing(IEventTriggerAdapter api, Z zone) { }
+        protected sealed override void Disposing(IEventTriggerAdapter api)
+        {
+            if (api.ZoneAPI is Z zone)
+            {
+                Disposing(api, zone);
+            }
+        }
+        protected sealed override object Run(IEventTriggerAdapter api, EventArguments args)
+        {
+            if (api.ZoneAPI is Z zone)
+            {
+                return Run(api, args, zone);
+            }
+            return null;
+        }
+    }
+
+
+
+
+
     public abstract class ZoneAsyncAbstractAction : DeepCore.EventTrigger.Data.AsyncAbstractAction
     {
         protected override Task<object> RunAsync(EventExecutor api, IEventArguments in_args)

@@ -1,6 +1,8 @@
-﻿using DeepCore.GameData.EventTrigger;
+﻿using DeepCore.EventTrigger;
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.GameData.EventTrigger;
 using DeepCore.Reflection;
-using DeepCore.EventTrigger;
+using static DeepCore.Colors;
 
 namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
 {
@@ -21,6 +23,26 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
         }
         protected abstract void Listen(IEventTriggerAdapter api, EventArguments args);
         protected virtual void Disposing(IEventTriggerAdapter api) { }
+    }
+    public abstract class ZoneTrigger<Z> : ZoneAbstractTrigger where Z: InstanceZone
+    {
+        protected abstract void Listen(IEventTriggerAdapter api, EventArguments args, Z zone);
+        protected virtual void Disposing(IEventTriggerAdapter api, Z zone) { }
+
+        protected sealed override void Disposing(IEventTriggerAdapter api)
+        {
+            if (api.ZoneAPI is Z zone)
+            {
+                Disposing(api, zone);
+            }
+        }
+        protected sealed override void Listen(IEventTriggerAdapter api, EventArguments args)
+        {
+            if (api.ZoneAPI is Z zone)
+            {
+                Listen(api, args, zone);
+            }
+        }
     }
     //-------------------------------------------------------------------
 
