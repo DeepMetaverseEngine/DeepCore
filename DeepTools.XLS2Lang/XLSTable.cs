@@ -35,6 +35,7 @@ namespace DeepTools.LanguageXLS.XLS
         public string combine_EQ = "=";
         public string combine_SP = ",";
 
+        public bool out_file_name = true;
         public void ParseFrom(DeepCore.Properties prop)
         {
             if (prop.TryGetValue($"-x.{nameof(row_head_index)}", out var _head_index)) this.row_head_index = Parser.ParseInt(_head_index);
@@ -57,6 +58,11 @@ namespace DeepTools.LanguageXLS.XLS
             if (prop.TryGetValue($"-x.{nameof(combine_EQ)}", out _prop_v)) this.combine_EQ = _prop_v;
             if (prop.TryGetValue($"-x.{nameof(combine_SP)}", out _prop_v)) this.combine_SP = _prop_v;
 
+            if (prop.TryGetAsBool($"-x.{nameof(out_file_name)}", out var _prop_b))
+            {
+                this.out_file_name = _prop_b;
+            }
+
         }
         public static string Usage
         {
@@ -65,25 +71,27 @@ namespace DeepTools.LanguageXLS.XLS
                 var sb = new StringBuilder();
                 sb.AppendLine($"[格式可选参数]");
                 //sb.AppendLine($"  -x.prefix_sp    导出语言Key格式，目录间隔符号");
-                sb.AppendLine($"  -x.{nameof(row_head_index)}:        字段名在第几行");
-                sb.AppendLine($"  -x.{nameof(row_type_index)}:        类型在第几行");
-                sb.AppendLine($"  -x.{nameof(row_data_index)}:        数据在第几行");
+                sb.AppendLine($"  -x.{nameof(row_head_index)}:        字段名在第几行（默认 1）");
+                sb.AppendLine($"  -x.{nameof(row_type_index)}:        类型在第几行（默认 2）");
+                sb.AppendLine($"  -x.{nameof(row_data_index)}:        数据在第几行（默认 3）");
 
-                sb.AppendLine($"  -x.{nameof(key_comment)}:           行字段名注释标记，注释标记输出Lua文件为索引表");
-                sb.AppendLine($"  -x.{nameof(lang_comment)}:          行字段名注释标记，注释标记为多语言");
+                sb.AppendLine($"  -x.{nameof(key_comment)}:           行字段名注释标记，注释标记输出Lua文件为索引表（默认 _key_）");
+                sb.AppendLine($"  -x.{nameof(lang_comment)}:          行字段名注释标记，注释标记为多语言（默认 lang）");
 
-                sb.AppendLine($"  -x.{nameof(array_start_index)}:     读取数组时，起始下标索引");
-                sb.AppendLine($"  -x.{nameof(array_L)}:               导出数组左括号，默认 {{");
-                sb.AppendLine($"  -x.{nameof(array_SP)}:              导出数组分隔符，默认 ,");
-                sb.AppendLine($"  -x.{nameof(array_R)}:               导出数组右括号，默认 }}");
-                sb.AppendLine($"  -x.{nameof(array_out_start_index)}: 导出数组输出，从几开始");
+                sb.AppendLine($"  -x.{nameof(array_start_index)}:     读取数组时，起始下标索引（默认 1）");
+                sb.AppendLine($"  -x.{nameof(array_L)}:               导出数组左括号（默认 {{）");
+                sb.AppendLine($"  -x.{nameof(array_SP)}:              导出数组分隔符（默认 ,）");
+                sb.AppendLine($"  -x.{nameof(array_R)}:               导出数组右括号（默认 }}）");
+                sb.AppendLine($"  -x.{nameof(array_out_start_index)}: 导出数组输出，从几开始（默认 0）");
 
-                sb.AppendLine($"  -x.{nameof(combine_L)}:             导出结构体左括号，默认 {{");
-                sb.AppendLine($"  -x.{nameof(combine_R)}:             导出结构体右括号，默认 }}`");
-                sb.AppendLine($"  -x.{nameof(combine_TL)}:            导出数组左括号，默认 [");
-                sb.AppendLine($"  -x.{nameof(combine_TR)}:            导出数组右括号，默认 ]");
-                sb.AppendLine($"  -x.{nameof(combine_EQ)}:            导出结构体赋值符，默认 =");
-                sb.AppendLine($"  -x.{nameof(combine_SP)}:            导出结构体分隔符，默认 ,");
+                sb.AppendLine($"  -x.{nameof(combine_L)}:             导出结构体左括号（默认 {{）");
+                sb.AppendLine($"  -x.{nameof(combine_R)}:             导出结构体右括号（默认 }}）");
+                sb.AppendLine($"  -x.{nameof(combine_TL)}:            导出数组左括号（默认 [）");
+                sb.AppendLine($"  -x.{nameof(combine_TR)}:            导出数组右括号（默认 ]）");
+                sb.AppendLine($"  -x.{nameof(combine_EQ)}:            导出结构体赋值符（默认 =）");
+                sb.AppendLine($"  -x.{nameof(combine_SP)}:            导出结构体分隔符（默认 ,）");
+
+                sb.AppendLine($"  -x.{nameof(out_file_name)}:         导出以XLS文件名为目录，否则为前缀（默认True）");
 
                 return sb.ToString();
             }

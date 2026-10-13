@@ -240,10 +240,10 @@ namespace DeepTools.LanguageXLS
         {
             if (format != null) this.lang_format = XmlUtil.FromString(format); //new Regex(format);
         }
-//         public void SetPrefixSeparator(string sp)
-//         {
-//             if (sp != null && sp.Length > 0) this.separator_char = sp[0];
-//         }
+        //         public void SetPrefixSeparator(string sp)
+        //         {
+        //             if (sp != null && sp.Length > 0) this.separator_char = sp[0];
+        //         }
         public void SetOutputLuaLangKey(string olang)
         {
             if (olang != null) this.output_lang = true;
@@ -275,7 +275,17 @@ namespace DeepTools.LanguageXLS
             var table = new XLSTable(this, xls_file, Workbook, cfg);
             foreach (var sheet in table.Sheets)
             {
-                LangProcessSheet(sheet, cells, output);
+                try
+                {
+                    LangProcessSheet(sheet, cells, output);
+                }
+                catch (Exception err)
+                {
+                    err.PrintStackTrace(string.Format("@file={0} @sheet={1} : {2}",
+                        xls_file,
+                        sheet.SheetName,
+                        err.Message));
+                }
             }
         }
         protected void LangProcessSheet(XLSSheet sheet, XmlNode code, StringBuilder output)
@@ -349,9 +359,19 @@ namespace DeepTools.LanguageXLS
             table.Combine();
             foreach (var sheet in table.Sheets)
             {
-                if (sheet != null && sheet.DataRows.Length > 0)
+                try
                 {
-                    LuaProcessSheet(prop, sheet, output_dir);
+                    if (sheet != null && sheet.DataRows.Length > 0)
+                    {
+                        LuaProcessSheet(prop, sheet, output_dir);
+                    }
+                }
+                catch (Exception err)
+                {
+                    err.PrintStackTrace(string.Format("@file={0} @sheet={1} : {2}",
+                        xls_file,
+                        sheet.SheetName,
+                        err.Message));
                 }
             }
         }
@@ -365,8 +385,9 @@ namespace DeepTools.LanguageXLS
             var output_file = new FileInfo(
                 output_dir.FullName + Path.DirectorySeparatorChar +
                 GetFilePrefix() + Path.DirectorySeparatorChar +
-                xls_file.Name + Path.DirectorySeparatorChar +
+               (cfg.out_file_name ? (xls_file.Name + Path.DirectorySeparatorChar) : (xls_file.Name + '_')) +
                 sheet.SheetName + out_ext);
+
             var t_code = template.DocumentElement.Clone();
             var keys = new HashSet<string>();
             var t_cfg = t_code["XCONFIG"];
