@@ -1,6 +1,7 @@
 ﻿using DeepCore.EventTrigger;
 using DeepCore.EventTrigger.Data;
 using DeepCore.Game3D.Host.Instance;
+using DeepCore.Game3D.Host.Instance.Abilities;
 using DeepCore.GameData.EventTrigger;
 using DeepCore.Reflection;
 using DeepMetaGame.Data;
@@ -407,7 +408,58 @@ namespace DeepCore.GameData.Zone.ZoneEditor.EventTrigger
         }
     }
 
-
+    [Desc("Flag清除刷新单位模板", "[游戏]/Flag")]
+    public class FlagClearUnitInfoAction : ZoneAbstractAction
+    {
+        [Desc("Flag")]
+        public AbstractValue<InstanceFlag> Flag = new FlagValue.EditorPoint();
+        protected override void GetText(EventStringBuilder sw)
+        {
+            sw.AppendFormat("({0})清除刷新单位模板;", Flag);
+        }
+        protected override object Run(IEventTriggerAdapter api, EventArguments args)
+        {
+            var flag = Flag.GetValueAs(api, args);
+            if (flag is ZoneRegion region)
+            {
+                foreach (var tg in region.SpawnCollection.GetSpawnTriggers())
+                {
+                    if (tg is SpawnUnitAbility utg)
+                    {
+                        utg.clearTemplates();
+                    }
+                }
+            }
+            return flag;
+        }
+    }
+    [Desc("Flag添加刷新单位模板", "[游戏]/Flag")]
+    public class FlagAddUnitInfoAction : ZoneAbstractAction
+    {
+        [Desc("Flag")] public AbstractValue<InstanceFlag> Flag = new FlagValue.EditorPoint();
+        [Desc("Flag")] public UnitTemplateValue Temp = new UnitTemplateValue.Template();
+        [Desc("等级")] public AbstractValue<double> Level = new IntegerValue.VALUE(100);
+        [Desc("权重")] public AbstractValue<double> Weight = new IntegerValue.VALUE(100);
+        protected override void GetText(EventStringBuilder sw)
+        {
+            sw.AppendFormat("({0})添加刷新{1}模板;", Flag, Temp);
+        }
+        protected override object Run(IEventTriggerAdapter api, EventArguments args)
+        {
+            var flag = Flag.GetValueAs(api, args);
+            if (flag is ZoneRegion region && Temp.GetValueAs(api, args) is UnitInfo temp)
+            {
+                foreach (var tg in region.SpawnCollection.GetSpawnTriggers())
+                {
+                    if (tg is SpawnUnitAbility utg)
+                    {
+                        utg.addUnitInfo(temp, Level.GetValueAs<int>(api, args), Weight.GetValueAs<float>(api, args));
+                    }
+                }
+            }
+            return flag;
+        }
+    }
 
 
 
