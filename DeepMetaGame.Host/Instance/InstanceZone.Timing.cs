@@ -63,6 +63,17 @@ namespace DeepCore.Game3D.Host.Instance
             return mTimeTasks.AddTimeTask(intervalMS, delayMS, repeat, handler);
         }
         /// <summary>
+        /// 【线程安全】增加时间任务
+        /// </summary>
+        /// <param name="intervalMS"></param>
+        /// <param name="delayMS"></param>
+        /// <param name="repeat"></param>
+        /// <param name="handler"></param>
+        public TimeTaskMS AddTimeTask(float intervalMS, float delayMS, TickHandler handler)
+        {
+            return mTimeTasks.AddTimeTask(intervalMS, delayMS, handler);
+        }
+        /// <summary>
         /// 【线程安全】增加延时回调方法
         /// </summary>
         /// <param name="delayMS"></param>
@@ -90,6 +101,10 @@ namespace DeepCore.Game3D.Host.Instance
         public TimeTaskMS<ST> AddTimeTask<ST>(float intervalMS, float delayMS, int repeat, ST st, TickHandler<ST> handler)
         {
             return mTimeTasks.AddTimeTask<ST>(intervalMS, delayMS, repeat, st, handler);
+        }
+        public TimeTaskMS<ST> AddTimeTask<ST>(float intervalMS, float delayMS,  ST st, TickHandler<ST> handler)
+        {
+            return mTimeTasks.AddTimeTask<ST>(intervalMS, delayMS, st, handler);
         }
         /// <summary>
         /// 【线程安全】增加延时回调方法

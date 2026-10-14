@@ -548,6 +548,24 @@ namespace DeepCore
             return time;
         }
         /// <summary>
+        /// 增加时间任务
+        /// </summary>
+        /// <param name="intervalMS"></param>
+        /// <param name="delayMS"></param>
+        /// <param name="repeat"></param>
+        /// <param name="handler"></param>
+        public TimeTaskMS AddTimeTask(float intervalMS, float delayMS, TickHandler handler)
+        {
+            TimeTaskMS time = new TimeTaskMS(intervalMS, delayMS, 0, handler);
+            lock (mTimeTasks)
+            {
+                mTimeTasks.AddLast(time);
+                mTaskCount++;
+            }
+            time.Start();
+            return time;
+        }
+        /// <summary>
         /// 增加延时回调方法
         /// </summary>
         /// <param name="delayMS"></param>
@@ -591,6 +609,17 @@ namespace DeepCore
         public TimeTaskMS<ST> AddTimeTask<ST>(float intervalMS, float delayMS, int repeat, ST st, TickHandler<ST> handler)
         {
             var time = new TimeTaskMS<ST>(intervalMS, delayMS, repeat, st, handler);
+            lock (mTimeTasks)
+            {
+                mTimeTasks.AddLast(time);
+                mTaskCount++;
+            }
+            time.Start();
+            return time;
+        }
+        public TimeTaskMS<ST> AddTimeTask<ST>(float intervalMS, float delayMS, ST st, TickHandler<ST> handler)
+        {
+            var time = new TimeTaskMS<ST>(intervalMS, delayMS, 0, st, handler);
             lock (mTimeTasks)
             {
                 mTimeTasks.AddLast(time);

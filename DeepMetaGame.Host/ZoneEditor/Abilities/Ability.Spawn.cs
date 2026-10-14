@@ -791,7 +791,13 @@ namespace DeepCore.Game3D.Host.Instance.Abilities
                 spawn.getSpawnedObjects<T>(list);
             }
         }
-
+        /// <summary>
+        /// 获取此区域绑定的怪物刷新点数量
+        /// </summary>
+        public int TriggerCount
+        {
+            get { return mSpawnTriggers.Count; }
+        }
         /// <summary>
         /// 检测是否所有刷怪点都结束
         /// </summary>
