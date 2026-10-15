@@ -249,15 +249,16 @@ namespace DeepCore.Game3D.Slave.Layer
             if ((syn.mask & UnitFieldMask.MASK_LEVEL) != 0)
             {
                 this.mLevel = syn.level;
-                this.mNextExp = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level + 1);
-                var org = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level);
-                this.ExpAmount = (float)((double)(mExp - org) / (double)(mNextExp - org));
+                //this.mNextExp = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level + 1);
+                //var org = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level);
+                //this.ExpAmount = (float)((double)(mExp - org) / (double)(mNextExp - org));
             }
             if ((syn.mask & UnitFieldMask.MASK_EXP) != 0)
             {
-                this.mExp = syn.exp;
-                var org = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level);
-                this.ExpAmount = (float)((double)(mExp - org) / (double)(mNextExp - org));
+                this.mExp = syn.current_exp;
+                this.mNextExp = syn.next_exp;
+                //var org = Parent.DataRoot.DataCenter.GetUnitNeedExp(Parent.Data, this.Info, this.Level);
+                this.ExpAmount = syn.exp_amount; //(float)((double)(mExp - org) / (double)(mNextExp - org));
             }
             if ((syn.mask & UnitFieldMask.MASK_INVENTORY) != 0) { this.mInventorySize = syn.inventorySize; }
             if ((syn.mask & UnitFieldMask.MASK_DISPLAY_NAME) != 0) { this.mDisplayName = syn.displayName; }

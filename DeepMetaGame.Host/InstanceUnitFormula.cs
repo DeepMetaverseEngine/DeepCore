@@ -1,4 +1,6 @@
 ﻿using DeepCore.Game3D.Host.FuncData;
+using DeepMetaGame.Data.Template;
+using DeepMetaGame.Data.ZoneEditor;
 
 namespace DeepCore.Game3D.Host.Instance
 {
@@ -22,6 +24,15 @@ namespace DeepCore.Game3D.Host.Instance
         protected virtual internal void OnInit() { }
         protected virtual internal void OnLatedInit()
         {
+        }
+        public virtual long GetUnitNeedExp(SceneData zone, UnitInfo unit, int level)
+        {
+            var exp = 0L;
+            for (int lv = 0; lv < level; lv++)
+            {
+                exp = (long)(exp + (100 * (lv)));
+            }
+            return exp;
         }
     }
 }

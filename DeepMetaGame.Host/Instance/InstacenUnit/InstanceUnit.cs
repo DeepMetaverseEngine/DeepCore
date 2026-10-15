@@ -60,6 +60,8 @@ namespace DeepCore.Game3D.Host.Instance
         private float mBodySize = 0;
         private long mMoney = 0;
         private long mExp = 0;
+        private long mNextExp = 0;
+        private float mExpAmount = 0;
         private Lazy<LLMAgent> mAiAgent = new Lazy<LLMAgent>(static () => new LLMAgent(LLMEnvironment.Instance.CreateProxy()));
 
         // 当前HP
@@ -178,6 +180,10 @@ namespace DeepCore.Game3D.Host.Instance
         protected virtual void OnInitFormula(InstanceUnitFormula Formula, TAddUnit add)
         {
             this.Formula?.OnInit();
+            long cur = this.Formula.GetUnitNeedExp(Zone.Data, Info, mLevel);
+            long next = this.Formula.GetUnitNeedExp(Zone.Data, Info, mLevel + 1);
+            this.mNextExp = next;
+            this.mExpAmount = (float)(next - this.mExp) / (float)(next - cur);
         }
 
         protected override void Disposing()

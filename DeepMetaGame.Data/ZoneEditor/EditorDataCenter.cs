@@ -58,15 +58,15 @@ namespace DeepMetaGame.Data.ZoneEditor
         //             base.Cleanup();
         //         }
         //---------------------------------------------------------------------------------------------
-        public virtual long GetUnitNeedExp(SceneData zone, UnitInfo unit, int level)
-        {
-            var exp = 0L;
-            for (int lv = 0; lv < level; lv++)
-            {
-                exp = (long)(exp + (100 * (lv)));
-            }
-            return exp;
-        }
+//         public virtual long GetUnitNeedExp(SceneData zone, UnitInfo unit, int level)
+//         {
+//             var exp = 0L;
+//             for (int lv = 0; lv < level; lv++)
+//             {
+//                 exp = (long)(exp + (100 * (lv)));
+//             }
+//             return exp;
+//         }
         //---------------------------------------------------------------------------------------------
     }
 

@@ -153,11 +153,8 @@ namespace DeepCore.Game3D.Host.Instance
                 }
             }
         }
-        [Desc("当前经验")]
-        public long Exp
-        {
-            get { return mExp; }
-        }
+        [Desc("当前经验")] public long Exp { get { return mExp; } }
+        [Desc("下等级经验")] public long NextExp { get { return mNextExp; } }
         [Desc("捡取范围")]
         public float BasePickRange
         {
@@ -324,11 +321,14 @@ namespace DeepCore.Game3D.Host.Instance
                 this.mExp = mExp + add;
                 if (add > 0)
                 {
-                    if (Zone.Formula.TryLevelUP(this, oldExp, this.Exp))
-                    {
-                    }
+                    Zone.Formula.TryLevelUP(this, this.Exp, out long nextExp, out float expAmount);
+                    this.mNextExp = nextExp;
+                    this.mExpAmount = expAmount;
                 }
-                syncFields(UnitFieldMask.MASK_EXP, mExp);
+                if (oldExp != mExp)
+                {
+                    syncFields(UnitFieldMask.MASK_EXP, mExp);
+                }
             }
         }
         protected virtual bool TryAddExp(ref long add)
@@ -643,7 +643,9 @@ namespace DeepCore.Game3D.Host.Instance
             sync.currentFMR = __mFastMoveRate;
             sync.currentMoney = mMoney;
             sync.level = mLevel;
-            sync.exp = mExp;
+            sync.current_exp = mExp;
+            sync.next_exp = mNextExp;
+            sync.exp_amount = mExpAmount;
             sync.zoneShape = this.ZoneShape;
             sync.currentGravity = this.Gravity;
             sync.currentTarget = this.m_currentTarget;

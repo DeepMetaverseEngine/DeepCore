@@ -69,7 +69,9 @@ namespace DeepMetaGame.Data.Message
         public float currentFAR;
         public long currentMoney;
         public int level;
-        public long exp;
+        public long current_exp;
+        public long next_exp;
+        public float exp_amount;
         public int inventorySize;
         public string displayName;
         public IZoneShape zoneShape;
@@ -105,7 +107,9 @@ namespace DeepMetaGame.Data.Message
             this.currentFAR = default;
             this.currentMoney = default;
             this.level = default;
-            this.exp = default;
+            this.current_exp = default;
+            this.next_exp = default;
+            this.exp_amount = default;
             this.inventorySize = default;
             this.displayName = default;
             this.zoneShape = default;
@@ -157,7 +161,12 @@ namespace DeepMetaGame.Data.Message
             if ((mask & UnitFieldMask.MASK_GRAVITY) != 0) output.PutF32(currentGravity);
             if ((mask & UnitFieldMask.MASK_CURRENTTARGET) != 0) output.PutU32(currentTarget);
             if ((mask & UnitFieldMask.MASK_PICK_RANGE) != 0) output.PutF32(pickRange);
-            if ((mask & UnitFieldMask.MASK_EXP) != 0) output.PutVS64(exp);
+            if ((mask & UnitFieldMask.MASK_EXP) != 0)
+            {
+                output.PutVS64(current_exp);
+                output.PutVS64(next_exp);
+                output.PutF32(exp_amount);
+            }
             if ((mask & UnitFieldMask.MASK_INVENTORY) != 0) output.PutS32(inventorySize);
             if ((mask & UnitFieldMask.MASK_DISPLAY_NAME) != 0) output.PutUTF(displayName);
             if ((mask & UnitFieldMask.MASK_DOCKING_OBJ) != 0) output.PutU32(dockingObj);
@@ -194,7 +203,12 @@ namespace DeepMetaGame.Data.Message
             if ((mask & UnitFieldMask.MASK_GRAVITY) != 0) currentGravity = input.GetF32();
             if ((mask & UnitFieldMask.MASK_CURRENTTARGET) != 0) currentTarget = input.GetU32();
             if ((mask & UnitFieldMask.MASK_PICK_RANGE) != 0) pickRange = input.GetF32();
-            if ((mask & UnitFieldMask.MASK_EXP) != 0) exp = input.GetVS64();
+            if ((mask & UnitFieldMask.MASK_EXP) != 0)
+            {
+                current_exp = input.GetVS64();
+                next_exp = input.GetVS64();
+                exp_amount = input.GetF32();
+            }
             if ((mask & UnitFieldMask.MASK_INVENTORY) != 0) inventorySize = input.GetS32();
             if ((mask & UnitFieldMask.MASK_DISPLAY_NAME) != 0) displayName = input.GetUTF();
             if ((mask & UnitFieldMask.MASK_DOCKING_OBJ) != 0) dockingObj = input.GetU32();

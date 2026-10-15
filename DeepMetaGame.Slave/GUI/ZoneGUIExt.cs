@@ -15,7 +15,7 @@ namespace DeepMetaGame.Slave.GUI
                 unit.GetMultiTimeLineStatus(timelines);
                 foreach (var e in timelines) { tl.Append((e ? 1 : 0)); }
             }
-            var nextExp = unit.Parent.DataRoot.DataCenter.GetUnitNeedExp(unit.Parent.Data, unit.Info, unit.Level + 1);
+            var nextExp = unit.NextExp;//unit.Parent.DataRoot.DataCenter.GetUnitNeedExp(unit.Parent.Data, unit.Info, unit.Level + 1);
             string text = $"OID={unit.ObjectID}" +
                 $" UUID={unit.PlayerUUID}" +
                 $" Name={unit.Name}" +

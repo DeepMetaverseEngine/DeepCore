@@ -164,25 +164,29 @@ namespace DeepCore.Game3D.Host.Instance
             unit.AddExp(drop.GenExp);
             unit.AddMoney(drop.DropMoney);
         }
-        public virtual bool TryLevelUP(InstanceUnit unit, long oldExp, long newExp)
+        public virtual bool TryLevelUP(InstanceUnit unit, long newExp, out long nextExp, out float expAmount)
         {
             var ret = false;
             while (true)
             {
-                var needExp = Zone.DataRoot.DataCenter.GetUnitNeedExp(Zone.Data, unit.Info, unit.Level + 1);
-                if (newExp > needExp)
+                var prevExp = unit.Formula.GetUnitNeedExp(Zone.Data, unit.Info, unit.Level);
+                nextExp = unit.Formula.GetUnitNeedExp(Zone.Data, unit.Info, unit.Level + 1);
+                if (newExp > nextExp)
                 {
                     unit.Level += 1;
+                    expAmount = (float)(nextExp - newExp) / (float)(nextExp - prevExp);
                     ret = true;
                 }
-                else if (newExp == needExp)
+                else if (newExp == nextExp)
                 {
                     unit.Level += 1;
+                    expAmount = 0;
                     ret = true;
                     break;
                 }
                 else
                 {
+                    expAmount = (float)(nextExp- newExp ) / (float)(nextExp - prevExp);
                     break;
                 }
             }
