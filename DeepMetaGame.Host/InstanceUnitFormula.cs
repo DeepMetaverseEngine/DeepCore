@@ -11,6 +11,7 @@ namespace DeepCore.Game3D.Host.Instance
             return owner.ObjectPool.Alloc<T>().Init(owner) as T;
         }
         public InstanceUnit Owner { get; private set; }
+        public InstanceUnit Unit => Owner;
         public virtual InstanceUnitFormula Init(InstanceUnit owner)
         {
             this.Owner = owner;
