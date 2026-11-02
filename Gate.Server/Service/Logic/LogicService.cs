@@ -192,7 +192,7 @@ namespace Gate.Server.Service.Logic
         //---------------------------------------------------------------------------------------------------------------------------------------------
         #region Modules
 
-        public _dummy DummyModule { get; protected set; }
+        private _dummy DummyModule { get; set; }
 #if false
         public ChannelModule ChannelModule { get; protected set; }
 #endif
