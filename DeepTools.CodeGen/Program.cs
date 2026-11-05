@@ -9,114 +9,8 @@ using System.Xml;
 
 namespace DeepTools.CodeGen
 {
-    public class Program
+    public class GenCode
     {
-        public static string Usage
-        {
-            get
-            {
-                var sb = new StringBuilder();
-                sb.AppendLine("----------------------------");
-                sb.AppendLine("Build");
-                sb.AppendLine("-id    InputDirectory");
-                sb.AppendLine("-if    InputFiles");
-                sb.AppendLine("-wd    WorkDirectory");
-                sb.AppendLine("-od    OutputDirectory");
-                sb.AppendLine("-ext   OutputExtension");
-                sb.AppendLine("-of    OutputFile");
-
-                sb.AppendLine(" -t    TemplatFile");
-                sb.AppendLine("-ns    NameSpace");
-                sb.AppendLine("-mi    BeginMessageID");
-
-                sb.AppendLine("-fts   FilterString");
-                sb.AppendLine("-ftf   FilterFile");
-
-                sb.AppendLine("-load  LoadClasses");
-
-                sb.AppendLine("----------------------------");
-                sb.AppendLine("Build Simple");
-                sb.AppendLine("-pn    ProjectName");
-                sb.AppendLine("-ns    NameSpace 命名空间");
-                sb.AppendLine("-dll   NameSpace 命名空间");
-                sb.AppendLine("----------------------------");
-                sb.AppendLine("-environments.   常量前缀表");
-
-
-                sb.Append("Sample: build message and orm batch" + BuildSampleUsage);
-
-                return sb.ToString();
-            }
-        }
-        public static string BuildSampleUsage = @"
-@echo ---------------------------------------------------------------------------
-@echo - GEN GS.Server.ORM
-@echo ---------------------------------------------------------------------------
-@set gen_dir=%ProjectDir%..\TestORM.Gen\
-@set gen_ref=%TargetDir%DeepCrystal.dll
-@set gen_ref=%gen_ref%;%TargetDir%TestORM.dll
-@echo ---------------------------------------------------------------------------
-@del /Q %gen_dir%\generated_orm\*.cs
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-orm.xml                           
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-orm-ids.xml -of:%gen_dir%\generated_orm\auto.cs                   
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-trm.xml 
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-trm-ids.xml -of:%gen_dir%\generated_orm\auto_t.cs                 
-@rem dotnet build -o %TargetDir% %ProjectDir%
-@echo CSC: %ERRORLEVEL%
-@echo ---------------------------------------------------------------------------
-@del /Q %gen_dir%\generated_msg\*.cs
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg\code   -t:csharp-code.xml  
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg\clone  -t:csharp-clone.xml 
-@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg        -t:csharp-codec.xml   -of:%gen_dir%\generated_msg\codec.cs    
-@echo CSC: %ERRORLEVEL%
-@echo ---------------------------------------------------------------------------
-";
-        public static void Main(string[] args)
-        {
-            Console.OutputEncoding = System.Text.Encoding.UTF8;
-            try
-            {
-                if (args.Length == 0)
-                {
-                    Console.WriteLine(Usage);
-                    return;
-                }
-                else
-                {
-                    var prop = Properties.ParseArgs(args, ":");
-                    if (prop.TryGetValue("-wd", out var work_dir))
-                    {
-                        var wd = new DirectoryInfo(work_dir);
-                        Environment.CurrentDirectory = wd.FullName;
-                    }
-                    else
-                    {
-                        var wd = new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-                        Environment.CurrentDirectory = wd.FullName;
-                    }
-                    if (prop.TryGetValue("-od", out var outputDir))
-                    {
-                        Gen(prop);
-                    }
-                    else if (prop.TryGetValue("-pn", out var projectName) && prop.TryGetValue("-ns", out var nameSpace))
-                    {
-                        var files = new FileInfo[0];
-                        if (prop.TryGetValue("-dll", out var dll))
-                        {
-                            files = dll.Split(",").Convert1D((i, n) => new FileInfo(Path.Combine(Environment.CurrentDirectory, n)));
-                        }
-                        TryGenSimple_MSG(projectName, nameSpace, files);
-                        TryGenSimple_ORM(projectName, nameSpace, files);
-                    }
-                    Environment.ExitCode = 0;
-                }
-            }
-            catch (Exception err)
-            {
-                err.PrintStackTrace();
-                Environment.ExitCode = -1;
-            }
-        }
         //----------------------------------------------------------------------------------------------------------------------------
         public static SerializerGenerator Begin(Properties prop, XmlDocument template = null)
         {
@@ -244,9 +138,9 @@ namespace DeepTools.CodeGen
         }
         public static bool TryGenSimple_MessageCodeJson(DirectoryInfo targetDir, string projectName, params FileInfo[] inputFiles)
         {
-            if (Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                Program.GenJsonMessageCode(targetDir, new FileInfo($"{outputDir.FullName}/msg_code.json"), inputFiles);
+                GenCode.GenJsonMessageCode(targetDir, new FileInfo($"{outputDir.FullName}/msg_code.json"), inputFiles);
                 return true;
             }
             else
@@ -257,9 +151,9 @@ namespace DeepTools.CodeGen
         }
         public static bool TryGenSimple_MessageCodeJson(DirectoryInfo targetDir, string projectName, params string[] inputFilesPath)
         {
-            if (Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                Program.GenJsonMessageCode(targetDir, $"{outputDir.FullName}/msg_code.json", inputFilesPath);
+                GenCode.GenJsonMessageCode(targetDir, $"{outputDir.FullName}/msg_code.json", inputFilesPath);
                 return true;
             }
             else
@@ -416,18 +310,18 @@ namespace DeepTools.CodeGen
                     $"-t:csharp-ref.xml",
                     $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}reflectible.cs",
                 }, ":"));
-//                 var types = gen2.AssembyTypes(t =>
-//                 {
-//                     if (t.TryGetAttribute<ReflectibleAttribute>(out var r, true))
-//                     {
-//                         if (!t.IsAbstract)
-//                         {
-//                             return true;
-//                         }
-//                     }
-//                     return false;   
-//                 });
-//                 gen2.AddTypes(types);
+                //                 var types = gen2.AssembyTypes(t =>
+                //                 {
+                //                     if (t.TryGetAttribute<ReflectibleAttribute>(out var r, true))
+                //                     {
+                //                         if (!t.IsAbstract)
+                //                         {
+                //                             return true;
+                //                         }
+                //                     }
+                //                     return false;   
+                //                 });
+                //                 gen2.AddTypes(types);
                 gen2.Execute();
             }
         }
@@ -454,9 +348,9 @@ namespace DeepTools.CodeGen
         }
         public static bool TryGenSimple_MSG_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
         {
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_MSG_ORM(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_MSG_ORM(targetDir, outputDir, nameSpace, files);
                 return true;
             }
             else
@@ -478,9 +372,9 @@ namespace DeepTools.CodeGen
         }
         public static DirectoryInfo TryGenSimple_MSG(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
         {
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_MSG(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_MSG(targetDir, outputDir, nameSpace, files);
                 return outputDir;
             }
             else
@@ -492,9 +386,9 @@ namespace DeepTools.CodeGen
         public static DirectoryInfo TryGenSimple_MSG(DirectoryInfo targetDir, string projectName, string nameSpace, params string[] fileNames)
         {
             var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_MSG(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_MSG(targetDir, outputDir, nameSpace, files);
                 return outputDir;
             }
             else
@@ -520,9 +414,9 @@ namespace DeepTools.CodeGen
         }
         public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
         {
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
                 return outputDir;
             }
             else
@@ -534,9 +428,9 @@ namespace DeepTools.CodeGen
         public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params string[] fileNames)
         {
             var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
                 return outputDir;
             }
             else
@@ -553,6 +447,9 @@ namespace DeepTools.CodeGen
         {
             return TryGenSimple_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, fileNames);
         }
+
+        //----------------------------------------------------------------------------------------------------------------------------
+
         //----------------------------------------------------------------------------------------------------------------------------
         public static void GenSimple_META(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, string temp_xml_name, params FileInfo[] files)
         {
@@ -562,9 +459,9 @@ namespace DeepTools.CodeGen
         }
         public static DirectoryInfo TryGenSimple_META(DirectoryInfo targetDir, string projectName, string nameSpace, string temp_xml_name, params FileInfo[] files)
         {
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_META(targetDir, outputDir, nameSpace, temp_xml_name, files);
+                GenCode.GenSimple_META(targetDir, outputDir, nameSpace, temp_xml_name, files);
                 return outputDir;
             }
             else
@@ -576,9 +473,9 @@ namespace DeepTools.CodeGen
         public static DirectoryInfo TryGenSimple_META(DirectoryInfo targetDir, string projectName, string nameSpace, string temp_xml_name, params string[] fileNames)
         {
             var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_META(targetDir, outputDir, nameSpace, temp_xml_name, files);
+                GenCode.GenSimple_META(targetDir, outputDir, nameSpace, temp_xml_name, files);
                 return outputDir;
             }
             else
@@ -602,9 +499,9 @@ namespace DeepTools.CodeGen
         }
         public static DirectoryInfo TryGenSimple_REFD(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
         {
-            if (DeepTools.CodeGen.Program.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
             {
-                DeepTools.CodeGen.Program.GenSimple_REF(targetDir, outputDir, nameSpace, files);
+                GenCode.GenSimple_REF(targetDir, outputDir, nameSpace, files);
                 return outputDir;
             }
             else
@@ -626,6 +523,79 @@ namespace DeepTools.CodeGen
         {
             return TryGenSimple_REFD(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, fileNames);
         }
+        #endregion
+        //----------------------------------------------------------------------------------------------------------------------------
+
+        #region TEMP
+
+        public static void GenSimpleTEMP(GenSimpleTEMPDelegate action, DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] inputFiles)
+        {
+            var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
+            ifs = ifs.ArrayExcludeNull();
+            Console.WriteLine("---------------------------------------------------------------------------");
+            Console.WriteLine("- GEN TEMP : " + targetDir);
+            Console.WriteLine("---------------------------------------------------------------------------");
+            {
+                if (outputDir.Exists) outputDir.Delete(true);
+                outputDir.Create();
+                action(targetDir, outputDir, nameSpace, inputFiles, ifs);
+                //                 Gen(Properties.ParseArgs(new string[] {
+                //                     $"-ns:{nameSpace}",
+                //                     $"-wd:{targetDir.FullName}",
+                //                     $"-if:{ifs.ArrayToString(";")}",
+                //                     $"-od:{outputDir.FullName}",
+                //                     $"-t:csharp-orm.xml",
+                //                 }, ":"));
+                //                 Gen(Properties.ParseArgs(new string[] {
+                //                     $"-ns:{nameSpace}",
+                //                     $"-wd:{targetDir.FullName}",
+                //                     $"-if:{ifs.ArrayToString(";")}",
+                //                     $"-od:{outputDir.FullName}",
+                //                     $"-t:csharp-orm-ids.xml",
+                //                     $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}auto.cs",
+                //                 }, ":"));
+                //                 Gen(Properties.ParseArgs(new string[] {
+                //                     $"-ns:{nameSpace}",
+                //                     $"-wd:{targetDir.FullName}",
+                //                     $"-if:{ifs.ArrayToString(";")}",
+                //                     $"-od:{outputDir.FullName}",
+                //                     $"-t:csharp-trm.xml",
+                //                 }, ":"));
+                //                 Gen(Properties.ParseArgs(new string[] {
+                //                     $"-ns:{nameSpace}",
+                //                     $"-wd:{targetDir.FullName}",
+                //                     $"-if:{ifs.ArrayToString(";")}",
+                //                     $"-od:{outputDir.FullName}",
+                //                     $"-t:csharp-trm-ids.xml",
+                //                     $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}auto_t.cs",
+                //                 }, ":"));
+            }
+        }
+        public static void GenSimple_TEMP(GenSimpleTEMPDelegate action, DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, string outDirName, params FileInfo[] files)
+        {
+            var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
+            var ifs = files.Length > 0 ? files : asms.ConvertAll(asm => File.Exists(asm.Location) ? new FileInfo(asm.Location) : null).ToArray();
+            GenSimpleTEMP(action, targetDir, outputDir.CreateSubdirectory(outDirName), nameSpace, ifs);
+        }
+        public static DirectoryInfo TryGenSimple_TEMP(GenSimpleTEMPDelegate action, DirectoryInfo targetDir, string projectName, string nameSpace, string outDirName, params string[] fileNames)
+        {
+            var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            {
+                GenCode.GenSimple_TEMP(action, targetDir, outputDir, nameSpace, outDirName, files);
+                return outputDir;
+            }
+            else
+            {
+                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
+            }
+            return null;
+        }
+        public static DirectoryInfo TryGenSimple_TEMP(GenSimpleTEMPDelegate action, string projectName, string nameSpace, string outDirName, params string[] fileNames)
+        {
+            return TryGenSimple_TEMP(action, new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, outDirName, fileNames);
+        }
+
         #endregion
         //----------------------------------------------------------------------------------------------------------------------------
         public static bool TryFindSolutionProjectDir(string projectName, out DirectoryInfo projectDir)
@@ -656,5 +626,118 @@ namespace DeepTools.CodeGen
         }
 
         //----------------------------------------------------------------------------------------------------------------------------
+    }
+
+    public delegate void GenSimpleTEMPDelegate(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, FileInfo[] inputFiles, string[] ifs);
+
+    //----------------------------------------------------------------------------------------------------------------------------
+    public static class Program
+    {
+        public static string Usage
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("----------------------------");
+                sb.AppendLine("Build");
+                sb.AppendLine("-id    InputDirectory");
+                sb.AppendLine("-if    InputFiles");
+                sb.AppendLine("-wd    WorkDirectory");
+                sb.AppendLine("-od    OutputDirectory");
+                sb.AppendLine("-ext   OutputExtension");
+                sb.AppendLine("-of    OutputFile");
+
+                sb.AppendLine(" -t    TemplatFile");
+                sb.AppendLine("-ns    NameSpace");
+                sb.AppendLine("-mi    BeginMessageID");
+
+                sb.AppendLine("-fts   FilterString");
+                sb.AppendLine("-ftf   FilterFile");
+
+                sb.AppendLine("-load  LoadClasses");
+
+                sb.AppendLine("----------------------------");
+                sb.AppendLine("Build Simple");
+                sb.AppendLine("-pn    ProjectName");
+                sb.AppendLine("-ns    NameSpace 命名空间");
+                sb.AppendLine("-dll   NameSpace 命名空间");
+                sb.AppendLine("----------------------------");
+                sb.AppendLine("-environments.   常量前缀表");
+
+
+                sb.Append("Sample: build message and orm batch" + BuildSampleUsage);
+
+                return sb.ToString();
+            }
+        }
+        public static string BuildSampleUsage = @"
+@echo ---------------------------------------------------------------------------
+@echo - GEN GS.Server.ORM
+@echo ---------------------------------------------------------------------------
+@set gen_dir=%ProjectDir%..\TestORM.Gen\
+@set gen_ref=%TargetDir%DeepCrystal.dll
+@set gen_ref=%gen_ref%;%TargetDir%TestORM.dll
+@echo ---------------------------------------------------------------------------
+@del /Q %gen_dir%\generated_orm\*.cs
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-orm.xml                           
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-orm-ids.xml -of:%gen_dir%\generated_orm\auto.cs                   
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-trm.xml 
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_orm        -t:csharp-trm-ids.xml -of:%gen_dir%\generated_orm\auto_t.cs                 
+@rem dotnet build -o %TargetDir% %ProjectDir%
+@echo CSC: %ERRORLEVEL%
+@echo ---------------------------------------------------------------------------
+@del /Q %gen_dir%\generated_msg\*.cs
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg\code   -t:csharp-code.xml  
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg\clone  -t:csharp-clone.xml 
+@%TargetDir%codegen -ns:TestORM -wd:%TargetDir% -if:%gen_ref% -od:%gen_dir%\generated_msg        -t:csharp-codec.xml   -of:%gen_dir%\generated_msg\codec.cs    
+@echo CSC: %ERRORLEVEL%
+@echo ---------------------------------------------------------------------------
+";
+        public static void Main(string[] args)
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            try
+            {
+                if (args.Length == 0)
+                {
+                    Console.WriteLine(Usage);
+                    return;
+                }
+                else
+                {
+                    var prop = Properties.ParseArgs(args, ":");
+                    if (prop.TryGetValue("-wd", out var work_dir))
+                    {
+                        var wd = new DirectoryInfo(work_dir);
+                        Environment.CurrentDirectory = wd.FullName;
+                    }
+                    else
+                    {
+                        var wd = new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+                        Environment.CurrentDirectory = wd.FullName;
+                    }
+                    if (prop.TryGetValue("-od", out var outputDir))
+                    {
+                        GenCode.Gen(prop);
+                    }
+                    else if (prop.TryGetValue("-pn", out var projectName) && prop.TryGetValue("-ns", out var nameSpace))
+                    {
+                        var files = new FileInfo[0];
+                        if (prop.TryGetValue("-dll", out var dll))
+                        {
+                            files = dll.Split(",").Convert1D((i, n) => new FileInfo(Path.Combine(Environment.CurrentDirectory, n)));
+                        }
+                        GenCode.TryGenSimple_MSG(projectName, nameSpace, files);
+                        GenCode.TryGenSimple_ORM(projectName, nameSpace, files);
+                    }
+                    Environment.ExitCode = 0;
+                }
+            }
+            catch (Exception err)
+            {
+                err.PrintStackTrace();
+                Environment.ExitCode = -1;
+            }
+        }
     }
 }
