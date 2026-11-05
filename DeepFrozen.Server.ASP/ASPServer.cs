@@ -10,7 +10,7 @@ namespace DeepFrozen.Server.ASP
         public int ListenPort => throw new NotImplementedException();
 
         public event SessionHandler OnCreateSession;
-        public event SessionMessageFilter MessageFilter;
+        //public event SessionMessageFilter MessageFilter;
         public event ServerErrorHandler OnServerError;
         public event SessionConnectedHandler OnSessionConnected;
         public event SessionDisconnectedHandler OnSessionDisconnected;

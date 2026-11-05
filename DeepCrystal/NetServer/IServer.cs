@@ -21,7 +21,7 @@ namespace DeepCrystal.NetServer
         ISession GetSessionByID(string sessionID);
 
         event SessionHandler OnCreateSession;   
-        event SessionMessageFilter MessageFilter;
+        //event SessionMessageFilter MessageFilter;
         event ServerErrorHandler OnServerError;
         event SessionConnectedHandler OnSessionConnected;
         event SessionDisconnectedHandler OnSessionDisconnected;
@@ -45,6 +45,6 @@ namespace DeepCrystal.NetServer
     /// <param name="session"></param>
     /// <param name="message"></param>
     /// <returns>True If Block Message</returns>
-    public delegate bool SessionMessageFilter(ISession session, IProtocol message);
+    //public delegate bool SessionMessageFilter(ISession session, IProtocol message);
 
 }

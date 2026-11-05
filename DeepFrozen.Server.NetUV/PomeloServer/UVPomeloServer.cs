@@ -176,15 +176,15 @@ namespace PomeloServer.NetUV
         }
         internal bool smain_NewMessageFilter(UVPomeloSession session, IRecvMessage message)
         {
-            try
-            {
-                var handle = event_MessageFilter;
-                if (handle != null) { return handle.Invoke(session, message); }
-            }
-            catch (Exception err)
-            {
-                log.Error(err.Message, err);
-            }
+//             try
+//             {
+//                // var handle = event_MessageFilter;
+//                // if (handle != null) { return handle.Invoke(session, message); }
+//             }
+//             catch (Exception err)
+//             {
+//                 log.Error(err.Message, err);
+//             }
             return false;
         }
         internal void smain_cb_OnSessionDisconnected(UVPomeloSession session)
@@ -290,7 +290,7 @@ namespace PomeloServer.NetUV
             get { return event_OnSessionValidateAsync; }
         }
 
-        private SessionMessageFilter event_MessageFilter;
+        //private SessionMessageFilter event_MessageFilter;
         private ServerErrorHandler event_OnServerError;
         private SessionConnectedHandler event_OnSessionConnected;
         private SessionDisconnectedHandler event_OnSessionDisconnected;
@@ -300,7 +300,7 @@ namespace PomeloServer.NetUV
         private SessionReceivedRequestMessageHandler event_OnSessionRequestMessageAsync;
         private SessionReceivedRequestBinaryHandler event_OnSessionRequestBinaryAsync;
 
-        public event SessionMessageFilter MessageFilter { add { event_MessageFilter += value; } remove { event_MessageFilter -= value; } }
+        //public event SessionMessageFilter MessageFilter { add { event_MessageFilter += value; } remove { event_MessageFilter -= value; } }
         public event ServerErrorHandler OnServerError { add { event_OnServerError += value; } remove { event_OnServerError -= value; } }
         public event SessionConnectedHandler OnSessionConnected { add { event_OnSessionConnected += value; } remove { event_OnSessionConnected -= value; } }
         public event SessionDisconnectedHandler OnSessionDisconnected { add { event_OnSessionDisconnected += value; } remove { event_OnSessionDisconnected -= value; } }
@@ -313,7 +313,7 @@ namespace PomeloServer.NetUV
 
         private void onDisposingEvents()
         {
-            event_MessageFilter = null;
+            //event_MessageFilter = null;
             event_OnServerError = null;
             event_OnSessionConnected = null;
             event_OnSessionDisconnected = null;
