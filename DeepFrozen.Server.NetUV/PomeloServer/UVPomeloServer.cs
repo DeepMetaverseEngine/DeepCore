@@ -174,19 +174,6 @@ namespace PomeloServer.NetUV
             }
             return false;
         }
-        internal bool smain_NewMessageFilter(UVPomeloSession session, IRecvMessage message)
-        {
-//             try
-//             {
-//                // var handle = event_MessageFilter;
-//                // if (handle != null) { return handle.Invoke(session, message); }
-//             }
-//             catch (Exception err)
-//             {
-//                 log.Error(err.Message, err);
-//             }
-            return false;
-        }
         internal void smain_cb_OnSessionDisconnected(UVPomeloSession session)
         {
             this.executor.Post(() =>

@@ -299,10 +299,6 @@ namespace PomeloServer.NetUV
                 }
                 try
                 {
-                    if (Server.smain_NewMessageFilter(this, recv))
-                    {
-                        return;
-                    }
                     if (!validated)
                     {
                         if (recv.PkgType == PackageType.PKG_HANDSHAKE)

@@ -295,22 +295,6 @@ namespace DeepFrozen.Server.SSocket2.WebSocket
             }
         }
 
-        internal bool cb_NewMessageFilter(WSNetSession session, IRecvMessage message)
-        {
-//             try
-//             {
-//                 var handle = event_MessageFilter;
-//                 if (handle != null)
-//                 {
-//                     return handle.Invoke(session, message);
-//                 }
-//             }
-//             catch (Exception err)
-//             {
-//                 log.Error(err.Message, err);
-//             }
-            return false;
-        }
         internal async ValueTask cb_OnSessionConnected(WSNetSession session)
         {
             try
@@ -585,10 +569,6 @@ namespace DeepFrozen.Server.SSocket2.WebSocket
             }
             private async Task recv_onProtocolReceived(RecvMessage recv)
             {
-                if (WSServer.cb_NewMessageFilter(this, recv))
-                {
-                    return;
-                }
                 if (!validated)
                 {
                     if (recv.PkgType == PackageType.PKG_HANDSHAKE)
