@@ -282,6 +282,9 @@ namespace DeepTools.CodeGen
         private SortedSet<string> out_files = new SortedSet<string>();
         private Dictionary<string, string> input_environments = new Dictionary<string, string>();
         public IReadOnlyCollection<string> OutputFiles { get { return out_files; } }
+
+        public event Func<DirectoryInfo,Type,string> GetFilePathByType;
+
         public void SetOutExtension(string extension)
         {
             this.out_extension = extension ?? ".cs";
@@ -356,6 +359,14 @@ namespace DeepTools.CodeGen
                     foreach (var type in types.Keys)
                     {
                         string path = out_dir.FullName + Path.DirectorySeparatorChar + GenTypeName(type, null) + out_extension;
+                        if (GetFilePathByType != null)
+                        {
+                            var p = GetFilePathByType(out_dir, type);
+                            if (!string.IsNullOrWhiteSpace(p))
+                            {
+                                path = p;
+                            }
+                        }
                         try
                         {
                             var template = t_template.Clone();

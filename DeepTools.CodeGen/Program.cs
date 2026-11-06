@@ -174,6 +174,44 @@ namespace DeepTools.CodeGen
         #endregion
         //----------------------------------------------------------------------------------------------------------------------------
         #region Simple Gen
+        public static string GenCodeHASH(SortedSet<string> files)
+        {
+            var sb = new StringBuilder();
+            foreach (var file in files)
+            {
+                sb.AppendLine(CMD5.CalculateMD5(new FileInfo(file)));
+            }
+            return CMD5.CalculateMD5(sb.ToString());
+        }
+        #endregion
+        //----------------------------------------------------------------------------------------------------------------------------
+        #region Codec And ORM
+
+        public static void GenSimple_MSG_ORM(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
+        {
+            var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
+            var ifs = files.Length > 0 ? files : asms.ConvertAll(asm => new FileInfo(asm.Location)).ToArray();
+            GenSimpleORM(targetDir, outputDir.CreateSubdirectory("generated_orm"), nameSpace, ifs);
+            GenSimpleMSG(targetDir, outputDir.CreateSubdirectory("generated_msg"), nameSpace, ifs);
+        }
+        public static bool TryGenSimple_MSG_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
+        {
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            {
+                GenCode.GenSimple_MSG_ORM(targetDir, outputDir, nameSpace, files);
+                return true;
+            }
+            else
+            {
+                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
+            }
+            return false;
+        }
+        public static bool TryGenSimple_MSG_ORM(string projectName, string nameSpace, params FileInfo[] files)
+        {
+            return TryGenSimple_MSG_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, files);
+        }
+        //----------------------------------------------------------------------------------------------------------------------------
         public static void GenSimpleORM(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] inputFiles)
         {
             var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
@@ -182,8 +220,15 @@ namespace DeepTools.CodeGen
             Console.WriteLine("- GEN ORM : " + targetDir);
             Console.WriteLine("---------------------------------------------------------------------------");
             {
-                if (outputDir.Exists) outputDir.Delete(true);
-                outputDir.Create();
+                try
+                {
+                    if (outputDir.Exists) outputDir.Delete(true);
+                    outputDir.Create();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
                 Gen(Properties.ParseArgs(new string[] {
                     $"-ns:{nameSpace}",
                     $"-wd:{targetDir.FullName}",
@@ -216,6 +261,49 @@ namespace DeepTools.CodeGen
                 }, ":"));
             }
         }
+        public static void GenSimple_ORM(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
+        {
+            var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
+            var ifs = files.Length > 0 ? files : asms.ConvertAll(asm => File.Exists(asm.Location) ? new FileInfo(asm.Location) : null).ToArray();
+            GenSimpleORM(targetDir, outputDir.CreateSubdirectory("generated_orm"), nameSpace, ifs);
+        }
+        public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
+        {
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            {
+                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
+                return outputDir;
+            }
+            else
+            {
+                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
+            }
+            return null;
+        }
+        public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params string[] fileNames)
+        {
+            var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
+            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
+            {
+                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
+                return outputDir;
+            }
+            else
+            {
+                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
+            }
+            return null;
+        }
+        public static DirectoryInfo TryGenSimple_ORM(string projectName, string nameSpace, params FileInfo[] files)
+        {
+            return TryGenSimple_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, files);
+        }
+        public static DirectoryInfo TryGenSimple_ORM(string projectName, string nameSpace, params string[] fileNames)
+        {
+            return TryGenSimple_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, fileNames);
+        }
+
+        //----------------------------------------------------------------------------------------------------------------------------
         public static void GenSimpleMSG(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] inputFiles)
         {
             var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
@@ -224,8 +312,15 @@ namespace DeepTools.CodeGen
             Console.WriteLine("- GEN MSG : " + targetDir.FullName);
             Console.WriteLine("---------------------------------------------------------------------------");
             {
-                if (outputDir.Exists) outputDir.Delete(true);
-                outputDir.Create();
+                try
+                {
+                    if (outputDir.Exists) outputDir.Delete(true);
+                    outputDir.Create();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
                 var files = new SortedSet<string>();
                 {
                     var gen1 = Gen(Properties.ParseArgs(new string[] {
@@ -273,97 +368,6 @@ namespace DeepTools.CodeGen
                 }
             }
         }
-        public static void GenSimpleMETA(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, string temp_xml_name, params FileInfo[] inputFiles)
-        {
-            var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
-            ifs = ifs.ArrayExcludeNull();
-            Console.WriteLine("---------------------------------------------------------------------------");
-            Console.WriteLine("- GEN META : " + targetDir.FullName);
-            Console.WriteLine("---------------------------------------------------------------------------");
-            {
-                if (outputDir.Exists) outputDir.Delete(true);
-                outputDir.Create();
-                var gen2 = Gen(Properties.ParseArgs(new string[] {
-                    $"-ns:{nameSpace}",
-                    $"-wd:{targetDir.FullName}",
-                    $"-if:{ifs.ArrayToString(";")}",
-                    $"-od:{outputDir.FullName}",
-                    $"-t:{temp_xml_name}",
-                    $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}meta.cs",
-                }, ":"));
-            }
-        }
-        public static void GenSimpleREF(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] inputFiles)
-        {
-            var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
-            Console.WriteLine("---------------------------------------------------------------------------");
-            Console.WriteLine("- GEN REF : " + targetDir.FullName);
-            Console.WriteLine("---------------------------------------------------------------------------");
-            {
-                if (outputDir.Exists) outputDir.Delete(true);
-                outputDir.Create();
-                var gen2 = Begin(Properties.ParseArgs(new string[] {
-                    $"-ns:{nameSpace}",
-                    $"-wd:{targetDir.FullName}",
-                    $"-if:{ifs.ArrayToString(";")}",
-                    $"-od:{outputDir.FullName}",
-                    $"-t:csharp-ref.xml",
-                    $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}reflectible.cs",
-                }, ":"));
-                //                 var types = gen2.AssembyTypes(t =>
-                //                 {
-                //                     if (t.TryGetAttribute<ReflectibleAttribute>(out var r, true))
-                //                     {
-                //                         if (!t.IsAbstract)
-                //                         {
-                //                             return true;
-                //                         }
-                //                     }
-                //                     return false;   
-                //                 });
-                //                 gen2.AddTypes(types);
-                gen2.Execute();
-            }
-        }
-        public static string GenCodeHASH(SortedSet<string> files)
-        {
-            var sb = new StringBuilder();
-            foreach (var file in files)
-            {
-                sb.AppendLine(CMD5.CalculateMD5(new FileInfo(file)));
-            }
-            return CMD5.CalculateMD5(sb.ToString());
-        }
-        #endregion
-        //----------------------------------------------------------------------------------------------------------------------------
-        #region Codec And ORM
-
-        //----------------------------------------------------------------------------------------------------------------------------
-        public static void GenSimple_MSG_ORM(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
-        {
-            var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
-            var ifs = files.Length > 0 ? files : asms.ConvertAll(asm => new FileInfo(asm.Location)).ToArray();
-            GenSimpleORM(targetDir, outputDir.CreateSubdirectory("generated_orm"), nameSpace, ifs);
-            GenSimpleMSG(targetDir, outputDir.CreateSubdirectory("generated_msg"), nameSpace, ifs);
-        }
-        public static bool TryGenSimple_MSG_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
-        {
-            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
-            {
-                GenCode.GenSimple_MSG_ORM(targetDir, outputDir, nameSpace, files);
-                return true;
-            }
-            else
-            {
-                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
-            }
-            return false;
-        }
-        public static bool TryGenSimple_MSG_ORM(string projectName, string nameSpace, params FileInfo[] files)
-        {
-            return TryGenSimple_MSG_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, files);
-        }
-        //----------------------------------------------------------------------------------------------------------------------------
         public static void GenSimple_MSG(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
         {
             var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
@@ -406,51 +410,36 @@ namespace DeepTools.CodeGen
             return TryGenSimple_MSG(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, fileNames);
         }
         //----------------------------------------------------------------------------------------------------------------------------
-        public static void GenSimple_ORM(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
-        {
-            var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
-            var ifs = files.Length > 0 ? files : asms.ConvertAll(asm => File.Exists(asm.Location) ? new FileInfo(asm.Location) : null).ToArray();
-            GenSimpleORM(targetDir, outputDir.CreateSubdirectory("generated_orm"), nameSpace, ifs);
-        }
-        public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params FileInfo[] files)
-        {
-            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
-            {
-                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
-                return outputDir;
-            }
-            else
-            {
-                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
-            }
-            return null;
-        }
-        public static DirectoryInfo TryGenSimple_ORM(DirectoryInfo targetDir, string projectName, string nameSpace, params string[] fileNames)
-        {
-            var files = CFiles.ListAllFiles(targetDir, fileNames: fileNames).ToArray();
-            if (GenCode.TryFindSolutionProjectDir(targetDir, projectName, out var outputDir))
-            {
-                GenCode.GenSimple_ORM(targetDir, outputDir, nameSpace, files);
-                return outputDir;
-            }
-            else
-            {
-                Console.WriteLine($"Can Not Find Project \"{projectName}\"!!!");
-            }
-            return null;
-        }
-        public static DirectoryInfo TryGenSimple_ORM(string projectName, string nameSpace, params FileInfo[] files)
-        {
-            return TryGenSimple_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, files);
-        }
-        public static DirectoryInfo TryGenSimple_ORM(string projectName, string nameSpace, params string[] fileNames)
-        {
-            return TryGenSimple_ORM(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, fileNames);
-        }
-
         //----------------------------------------------------------------------------------------------------------------------------
 
         //----------------------------------------------------------------------------------------------------------------------------
+        public static void GenSimpleMETA(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, string temp_xml_name, params FileInfo[] inputFiles)
+        {
+            var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
+            ifs = ifs.ArrayExcludeNull();
+            Console.WriteLine("---------------------------------------------------------------------------");
+            Console.WriteLine("- GEN META : " + targetDir.FullName);
+            Console.WriteLine("---------------------------------------------------------------------------");
+            {
+                try
+                {
+                    if (outputDir.Exists) outputDir.Delete(true);
+                    outputDir.Create();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
+                var gen2 = Gen(Properties.ParseArgs(new string[] {
+                    $"-ns:{nameSpace}",
+                    $"-wd:{targetDir.FullName}",
+                    $"-if:{ifs.ArrayToString(";")}",
+                    $"-od:{outputDir.FullName}",
+                    $"-t:{temp_xml_name}",
+                    $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}meta.cs",
+                }, ":"));
+            }
+        }
         public static void GenSimple_META(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, string temp_xml_name, params FileInfo[] files)
         {
             var asms = ReflectionUtil.LoadDlls(targetDir, file => file.Extension.ToLower().Equals(".dll"));
@@ -493,6 +482,45 @@ namespace DeepTools.CodeGen
             return TryGenSimple_META(new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory), projectName, nameSpace, temp_xml_name, fileNames);
         }
         //----------------------------------------------------------------------------------------------------------------------------
+        public static void GenSimpleREF(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] inputFiles)
+        {
+            var ifs = inputFiles.Convert1D((i, file) => file?.FullName);
+            Console.WriteLine("---------------------------------------------------------------------------");
+            Console.WriteLine("- GEN REF : " + targetDir.FullName);
+            Console.WriteLine("---------------------------------------------------------------------------");
+            {
+                try
+                {
+                    if (outputDir.Exists) outputDir.Delete(true);
+                    outputDir.Create();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
+                var gen2 = Begin(Properties.ParseArgs(new string[] {
+                    $"-ns:{nameSpace}",
+                    $"-wd:{targetDir.FullName}",
+                    $"-if:{ifs.ArrayToString(";")}",
+                    $"-od:{outputDir.FullName}",
+                    $"-t:csharp-ref.xml",
+                    $"-of:{outputDir.FullName}{Path.DirectorySeparatorChar}reflectible.cs",
+                }, ":"));
+                //                 var types = gen2.AssembyTypes(t =>
+                //                 {
+                //                     if (t.TryGetAttribute<ReflectibleAttribute>(out var r, true))
+                //                     {
+                //                         if (!t.IsAbstract)
+                //                         {
+                //                             return true;
+                //                         }
+                //                     }
+                //                     return false;   
+                //                 });
+                //                 gen2.AddTypes(types);
+                gen2.Execute();
+            }
+        }
         public static void GenSimple_REF(DirectoryInfo targetDir, DirectoryInfo outputDir, string nameSpace, params FileInfo[] files)
         {
             GenSimpleREF(targetDir, outputDir.CreateSubdirectory("generated_ref"), nameSpace, files);
@@ -536,8 +564,15 @@ namespace DeepTools.CodeGen
             Console.WriteLine("- GEN TEMP : " + targetDir);
             Console.WriteLine("---------------------------------------------------------------------------");
             {
-                if (outputDir.Exists) outputDir.Delete(true);
-                outputDir.Create();
+                try
+                {
+                    if (outputDir.Exists) outputDir.Delete(true);
+                    outputDir.Create();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
                 action(targetDir, outputDir, nameSpace, inputFiles, ifs);
                 //                 Gen(Properties.ParseArgs(new string[] {
                 //                     $"-ns:{nameSpace}",
