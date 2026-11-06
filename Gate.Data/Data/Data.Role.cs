@@ -673,7 +673,7 @@ namespace Gate.Data
         public string ServerID;
         public string ServerGroupID;
 
-        public string OS;
+        public string OperatingSystem;
         public string OSVersion;
         public string Network;
         public string AppVersion;
