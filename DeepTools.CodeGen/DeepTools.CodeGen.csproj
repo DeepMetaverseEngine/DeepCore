@@ -9,6 +9,7 @@
     <Configurations>Debug;Release;Source</Configurations>
 	  <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
+	
   <PropertyGroup>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageId>DeepMeta.DeepTools.CodeGen</PackageId>
@@ -25,6 +26,7 @@
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <Optimize>true</Optimize>
   </PropertyGroup>
+	
   <ItemGroup>
     <None Remove="codegen-csharp-build.bat" />
     <None Remove="csharp-codec-hash.xml" />
