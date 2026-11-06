@@ -39,7 +39,7 @@ namespace DeepCore.Meta.Channel.Host
         {
             Channel.QueueChannelMessage(post);
         }
-        public void PostSessionS2C(ISerializable update)
+        public void PostSessionS2C(object update)
         {
             this.Session?.PostS2C(update);
         }
@@ -48,7 +48,7 @@ namespace DeepCore.Meta.Channel.Host
             this.Session = session;
             this.Session.HandleC2S += HandleSessionC2S;
         }
-        protected virtual void HandleSessionC2S(ISerializable post)
+        protected virtual void HandleSessionC2S(object post)
         {
             if (post is SessionPostChannelC2S c2s)
             {

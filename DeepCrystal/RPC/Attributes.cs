@@ -23,19 +23,19 @@ namespace DeepCrystal.RPC
         {
             this.Route = route;
             this.Return = ret;
-            this.IsHandleAny = (route == typeof(ISerializable));
+            this.IsHandleAny = (route == typeof(object));
             this.IsBinary = isBinary;
         }
         public RpcHandlerAttribute(Type route, bool isBinary)
         {
             this.Route = route;
             this.Return = null;
-            this.IsHandleAny = (route == typeof(ISerializable));
+            this.IsHandleAny = (route == typeof(object));
             this.IsBinary = isBinary;
         }
         public RpcHandlerAttribute(bool isBinary)
         {
-            this.Route = typeof(ISerializable);
+            this.Route = typeof(object);
             this.Return = null;
             this.IsHandleAny = true;
             this.IsBinary = isBinary;
@@ -44,14 +44,14 @@ namespace DeepCrystal.RPC
         {
             this.Route = route;
             this.Return = ret;
-            this.IsHandleAny = (route == typeof(ISerializable));
+            this.IsHandleAny = (route == typeof(object));
             this.IsBinary = false;
         }
         public RpcHandlerAttribute(Type route)
         {
             this.Route = route;
             this.Return = null;
-            this.IsHandleAny = (route == typeof(ISerializable));
+            this.IsHandleAny = (route == typeof(object));
             this.IsBinary = false;
         }
         public RpcHandlerAttribute()

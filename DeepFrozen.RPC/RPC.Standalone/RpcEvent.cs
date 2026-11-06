@@ -32,9 +32,9 @@ namespace DeepCrystal.RpcTest
         public bool AutoRelease { get; private set; }
 
         public BinaryMessage bin;
-        public ISerializable obj;
+        public object obj;
         public OnRpcBinaryReturn callback_bin;
-        public OnRpcReturn<ISerializable> callback_obj;
+        public OnRpcReturn<object> callback_obj;
         private List<Exception> err_stack;
 
         public object state;

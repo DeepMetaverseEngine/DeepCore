@@ -10,6 +10,7 @@ namespace DeepCrystal.NetServer
 {
     /// <summary>
     /// 描述一个链接
+    /// 消息对象及验证数据的类型由具体传输实现和编码器决定。
     /// </summary>
 
     [Reflectible]
@@ -22,21 +23,21 @@ namespace DeepCrystal.NetServer
         object UserTag { get; set; }
 
         void Disconnect(string reason);
-        void Send(ISerializable message);
+        void Send(object message);
         void Send(BinaryMessage message);
-        void SendResponse(ISerializable response, uint sendID);
+        void SendResponse(object response, uint sendID);
         void SendResponse(BinaryMessage response, uint sendID);
 
         Task<bool> DisconnectAsync(string reason);
-        Task<bool> SendAsync(ISerializable message);
+        Task<bool> SendAsync(object message);
         Task<bool> SendAsync(BinaryMessage message);
-        Task<bool> SendResponseAsync(ISerializable response, uint sendID);
+        Task<bool> SendResponseAsync(object response, uint sendID);
         Task<bool> SendResponseAsync(BinaryMessage response, uint sendID);
 
-        Task<T> SendRequestAsync<T>(ISerializable request) where T : ISerializable;
+        Task<T> SendRequestAsync<T>(object request);
         Task<BinaryMessage> SendRequestAsync(BinaryMessage request);
 
-        IMessageHandler HandleMessage<T>(int route, Action<T, uint> action) where T : ISerializable;
+        IMessageHandler HandleMessage<T>(int route, Action<T, uint> action);
         IMessageHandler HandleBinary(int route, Action<BinaryMessage, uint> action);
 
         void AppendDataFilter(ISessionDataFilter filter);
@@ -64,8 +65,8 @@ namespace DeepCrystal.NetServer
     public class ValidateResult
     {
         public bool IsValidate;
-        public ISerializable Token;
-        public ValidateResult(bool isValidate, ISerializable token)
+        public object Token;
+        public ValidateResult(bool isValidate, object token)
         {
             IsValidate = isValidate;
             Token = token;
@@ -75,13 +76,13 @@ namespace DeepCrystal.NetServer
     /// <summary>
     /// 验证Session合法性
     /// </summary>
-    public delegate Task<ValidateResult> SessionValidateAsyncHandler(ISession session, ISerializable user);
-    public delegate Task<ISerializable> SessionReceivedRequestMessageHandler(ISession session, ISerializable message);
+    public delegate Task<ValidateResult> SessionValidateAsyncHandler(ISession session, object user);
+    public delegate Task<object> SessionReceivedRequestMessageHandler(ISession session, object message);
     public delegate Task<BinaryMessage> SessionReceivedRequestBinaryHandler(ISession session, BinaryMessage message);
 
     public delegate void SessionClosedHandler(ISession session, string reason);
     public delegate void SessionErrorHandler(ISession session, Exception err);
-    public delegate void SessionReceivedMessageHandler(ISession session, ISerializable message, uint sendID);
+    public delegate void SessionReceivedMessageHandler(ISession session, object message, uint sendID);
     public delegate void SessionReceivedBinaryHandler(ISession session, BinaryMessage message, uint sendID);
     public delegate void SessionSentHandler(ISession session, object msg);
 

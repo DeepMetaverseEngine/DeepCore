@@ -104,7 +104,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
         {
             base.OnUpdate(deltaSEC);
         }
-        protected override void Session_Validate(ISerializable state)
+        protected override void Session_Validate(object state)
         {
             if (state is PreviewState ovstate)
             {
@@ -299,7 +299,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
         }
         //-------------------------------------------------------------------------------------------------------
         private float lastSpeed = 1f;
-        private ISerializable lastData;
+        private object lastData;
         private PreviewObject lastFocus;
         private UnitInfo lastUnit;
         private SkillTemplate lastSkill;
@@ -307,7 +307,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
         //private string lastJson;
         //-------------------------------------------------------------------------------------------------------
 
-        protected virtual void OnMsgReceived(ISerializable data)
+        protected virtual void OnMsgReceived(object data)
         {
 
             try
@@ -364,7 +364,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
             }
         }
 
-        private PreviewObject Show(ISerializable data)
+        private PreviewObject Show(object data)
         {
             PLog($"Show {data}");
             if (data is PreviewUpdate preview)

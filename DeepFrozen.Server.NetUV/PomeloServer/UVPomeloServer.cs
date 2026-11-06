@@ -86,7 +86,7 @@ namespace PomeloServer.NetUV
         }
         //---------------------------------------------------------------------------------
         #region Sessions
-        public void Broadcast(ISerializable message)
+        public void Broadcast(object message)
         {
             var list = new List<UVAbstractSession>(sessions.Values);
             {
@@ -191,7 +191,7 @@ namespace PomeloServer.NetUV
         internal void smain_cb_SessionReceived(UVPomeloSession session, IRecvMessage recv)
         {
             BinaryMessage bin = BinaryMessage.NULL;
-            ISerializable ser = null;
+            object ser = null;
             uint sendID = recv.MsgSendID;
             if (event_OnSessionReceivedBinary != null || event_OnSessionRequestBinaryAsync != null)
             {

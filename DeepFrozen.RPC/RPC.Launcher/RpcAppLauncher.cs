@@ -512,7 +512,7 @@ namespace DeepFrozen.RPC.Launcher
             }
         }
 
-        public virtual bool Broadcast(ISerializable msg)
+        public virtual bool Broadcast(object msg)
         {
             if (nameServer != null)
             {

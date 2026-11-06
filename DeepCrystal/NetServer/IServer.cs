@@ -1,5 +1,4 @@
-﻿using DeepCore.IO;
-using DeepCore.NetClient;
+﻿using DeepCore.NetClient;
 using DeepCore.Reflection;
 using System;
 using System.Collections.Generic;
@@ -15,7 +14,7 @@ namespace DeepCrystal.NetServer
         int ListenPort { get; }
         Task<bool> StartAsync();
         Task<bool> StopAsync(string reason);
-        void Broadcast(ISerializable message);
+        void Broadcast(object message);
         bool HasSession(ISession session);
         int GetSessions(IList<ISession> ret);
         ISession GetSessionByID(string sessionID);

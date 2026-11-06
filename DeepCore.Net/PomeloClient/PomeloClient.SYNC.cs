@@ -26,8 +26,8 @@ namespace DeepCore.PomeloClient
         private DateTime last_connect_time;
         private string host;
         private TcpClient tcp;
-        private ISerializable connecting_user;
-        private Action<Exception, ISerializable> connecting_callback;
+        private object connecting_user;
+        private Action<Exception, object> connecting_callback;
 
         public PomeloSYN(INetClient client)
         {
@@ -51,9 +51,9 @@ namespace DeepCore.PomeloClient
         public event Action<ISendMessage> OnSentMessage;
         public event Action<Exception> OnError;
         public event Action<CloseReason, string> OnDisconnected;
-        public event Action<SystemHandshakeAck, ISerializable> OnConnected;
+        public event Action<SystemHandshakeAck, object> OnConnected;
 
-        public virtual bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback)
+        public virtual bool Connect(string address, int timeout, object user, Action<Exception, object> callback)
         {
             this.host = address;
             AddressFamily family;
@@ -156,9 +156,9 @@ namespace DeepCore.PomeloClient
             }
             return true;
         }
-        public virtual Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user)
+        public virtual Task<object> ConnectAsync(string address, int timeout, object user)
         {
-            var tcs = new TaskCompletionSource<ISerializable>();
+            var tcs = new TaskCompletionSource<object>();
             Connect(address, timeout, user, (err, rsp) =>
             {
                 if (err != null)
@@ -187,7 +187,7 @@ namespace DeepCore.PomeloClient
             }
         }
 
-        public virtual bool Send(ISerializable msg, MessageType msgType, uint send_id)
+        public virtual bool Send(object msg, MessageType msgType, uint send_id)
         {
             var so = GetSocket();
             if (so != null && so.Connected)
@@ -392,7 +392,7 @@ namespace DeepCore.PomeloClient
             return false;
         }
 
-        private void _send_handshake(ISerializable user)
+        private void _send_handshake(object user)
         {
             log.Info("send handshake!");
             var send_object = msg_pool.AllocSend();

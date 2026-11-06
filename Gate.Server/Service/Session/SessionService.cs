@@ -117,7 +117,7 @@ namespace Gate.Server.Service.Session
             }
         }
 
-        public void SocketSend(ISerializable msg)
+        public void SocketSend(object msg)
         {
             var session = this.session;
             if (session != null)
@@ -191,7 +191,7 @@ namespace Gate.Server.Service.Session
                 {
                     session.socket.Send(bin);
                 }
-                else if (message is ISerializable ser)
+                else if (message is object ser)
                 {
                     session.socket.Send(ser);
                 }

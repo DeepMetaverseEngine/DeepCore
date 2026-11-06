@@ -61,7 +61,7 @@ namespace DeepCore.Net.WS
             _check_heartbeat();
         }
         //-------------------------------------------------------------------------------------------------------------------------------
-        public bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback)
+        public bool Connect(string address, int timeout, object user, Action<Exception, object> callback)
         {
             if (websocket == null)
             {
@@ -95,7 +95,7 @@ namespace DeepCore.Net.WS
             return false;
         }
 
-        public async Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user)
+        public async Task<object> ConnectAsync(string address, int timeout, object user)
         {
             if (websocket == null)
             {
@@ -107,7 +107,7 @@ namespace DeepCore.Net.WS
             }
             return default;
         }
-        public bool Send(ISerializable msg, MessageType msgType, uint send_id)
+        public bool Send(object msg, MessageType msgType, uint send_id)
         {
             if (!IsConnected) return false;
             _start_send(msg, msgType, send_id).Forget();
@@ -123,7 +123,7 @@ namespace DeepCore.Net.WS
         public event Action<ISendMessage> OnSentMessage;
         public event Action<Exception> OnError;
         public event Action<CloseReason, string> OnDisconnected;
-        public event Action<SystemHandshakeAck, ISerializable> OnConnected;
+        public event Action<SystemHandshakeAck, object> OnConnected;
         //-------------------------------------------------------------------------------------------------------------------------------
         private void Websocket_OnOpen()
         {
@@ -174,13 +174,13 @@ namespace DeepCore.Net.WS
             }
         }
         //-------------------------------------------------------------------------------------------------------------------------------
-        private TaskCompletionSource<ISerializable> connect_complete_tcs;
-        private ISerializable connect_user;
+        private TaskCompletionSource<object> connect_complete_tcs;
+        private object connect_user;
 
-        private async Task<ISerializable> _connect_async(ISerializable user)
+        private async Task<object> _connect_async(object user)
         {
             this.connect_user = user;
-            this.connect_complete_tcs = new TaskCompletionSource<ISerializable>();
+            this.connect_complete_tcs = new TaskCompletionSource<object>();
             try
             {
                 var task = this.connect_complete_tcs.Task;
@@ -339,7 +339,7 @@ namespace DeepCore.Net.WS
             return false;
         }
 
-        private async Task _start_send(ISerializable msg, MessageType msgType, uint send_id)
+        private async Task _start_send(object msg, MessageType msgType, uint send_id)
         {
             var send_object = msg_pool.AllocSend();
             try
@@ -404,7 +404,7 @@ namespace DeepCore.Net.WS
         private double last_heartbeat_c2r = CUtils.TickTimeMS;
         private double last_heartbeat_chk = CUtils.TickTimeMS;
         private int heartbeat_interval_ms = 3000;
-        private async Task _send_handshake(ISerializable user)
+        private async Task _send_handshake(object user)
         {
             log.Info("send handshake!");
             var send_object = msg_pool.AllocSend();

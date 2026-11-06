@@ -126,7 +126,7 @@ namespace PomeloServer.NetUV
         //---------------------------------------------------------------------------------
         #region Send
 
-        internal void InternalSend(ISerializable msg, MessageType msgType, uint sendID, Action<bool> done = null)
+        internal void InternalSend(object msg, MessageType msgType, uint sendID, Action<bool> done = null)
         {
             if (Closing)
             {
@@ -197,7 +197,7 @@ namespace PomeloServer.NetUV
 
         //---------------------------------------------------------------------------------
 
-        private void SendHandshake(ISerializable token = null, Action<bool> cb = null)
+        private void SendHandshake(object token = null, Action<bool> cb = null)
         {
             var rsp = new SystemHandshakeAck();
             rsp.token = token;
@@ -686,7 +686,7 @@ namespace PomeloServer.NetUV
 
         private int request_indexer = 0;
         private ConcurrentDictionary<int, List<MessageHandler>> listening = new ConcurrentDictionary<int, List<MessageHandler>>();
-        private ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>>();
+        private ConcurrentDictionary<uint, TaskCompletionSource<object>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<object>>();
         private ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>> request_bin = new ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>>();
 
         private void main_InvokeListening(IRecvMessage recv)
@@ -773,7 +773,7 @@ namespace PomeloServer.NetUV
         //---------------------------------------------------------------------------------
         #region Implements
 
-        public void Send(ISerializable message)
+        public void Send(object message)
         {
             this.InternalSend(message, MessageType.MSG_NOTIFY, 0);
         }
@@ -781,7 +781,7 @@ namespace PomeloServer.NetUV
         {
             this.InternalSend(message, MessageType.MSG_NOTIFY, 0);
         }
-        public void SendResponse(ISerializable response, uint sendID)
+        public void SendResponse(object response, uint sendID)
         {
             this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID);
         }
@@ -790,7 +790,7 @@ namespace PomeloServer.NetUV
             this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID);
         }
 
-        public Task<bool> SendAsync(ISerializable message)
+        public Task<bool> SendAsync(object message)
         {
             var tcs = new TaskCompletionSource<bool>();
             this.InternalSend(message, MessageType.MSG_NOTIFY, 0, (rst) =>
@@ -808,7 +808,7 @@ namespace PomeloServer.NetUV
             });
             return tcs.Task;
         }
-        public Task<bool> SendResponseAsync(ISerializable response, uint sendID)
+        public Task<bool> SendResponseAsync(object response, uint sendID)
         {
             var tcs = new TaskCompletionSource<bool>();
             this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID, (rst) =>
@@ -827,12 +827,12 @@ namespace PomeloServer.NetUV
             return tcs.Task;
         }
 
-        public Task<T> SendRequestAsync<T>(ISerializable request) where T : ISerializable
+        public Task<T> SendRequestAsync<T>(object request)
         {
             if (!Server.EnableRequest) throw new NotImplementedException();
             var sendID = (uint)Interlocked.Increment(ref request_indexer);
             var timeout = TimeSpan.FromMilliseconds(Server.RequestTimeoutMS);
-            var tcs = Server.TcsPool.CreateTaskCompletionSource<ISerializable>(request + " : SendRequestAsync(ISerializable)", null, timeout);
+            var tcs = Server.TcsPool.CreateTaskCompletionSource<object>(request + " : SendRequestAsync(object)", null, timeout);
             request_msg.TryAdd(sendID, tcs);
             this.InternalSend(request, MessageType.MSG_RPC_REQUEST_S2C, sendID, (r) =>
             {
@@ -855,7 +855,7 @@ namespace PomeloServer.NetUV
         }
 
 
-        public IMessageHandler HandleMessage<T>(int route, Action<T, uint> action) where T : ISerializable
+        public IMessageHandler HandleMessage<T>(int route, Action<T, uint> action)
         {
             var handler = new MessageHandler(route, this, (msg, sid) => { action((T)msg, sid); }, null);
             AddListening(handler);

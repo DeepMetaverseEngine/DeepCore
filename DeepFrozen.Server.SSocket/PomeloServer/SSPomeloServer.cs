@@ -269,7 +269,7 @@ namespace FuckPomeloServer.SSocket
                 this.disposing_events();
             }
         }
-        void IServer.Broadcast(ISerializable message)
+        void IServer.Broadcast(object message)
         {
             foreach (var s in base.GetAllSessions())
             {
@@ -417,7 +417,7 @@ namespace FuckPomeloServer.SSocket
 
         private int request_indexer = 0;
         private ConcurrentDictionary<int, List<MessageHandler>> listening = new ConcurrentDictionary<int, List<MessageHandler>>();
-        private ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>>();
+        private ConcurrentDictionary<uint, TaskCompletionSource<object>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<object>>();
         private ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>> request_bin = new ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>>();
 
         private void ClearListening()
@@ -506,7 +506,7 @@ namespace FuckPomeloServer.SSocket
 
         private long total_sent_bytes;
 
-        internal void SendInternal(ISerializable msg, MessageType msgType, uint sendID)
+        internal void SendInternal(object msg, MessageType msgType, uint sendID)
         {
             try
             {
@@ -639,7 +639,7 @@ namespace FuckPomeloServer.SSocket
                 bin.Dispose();
             }
         }
-        private void SendHandshake(ISerializable token)
+        private void SendHandshake(object token)
         {
             var rsp = new SystemHandshakeAck();
             rsp.token = token;
@@ -752,7 +752,7 @@ namespace FuckPomeloServer.SSocket
             this.SendInternal(send);
             base.Close(CloseReason.ServerClosing);
         }
-        void ISession.Send(ISerializable message)
+        void ISession.Send(object message)
         {
             this.SendInternal(message, MessageType.MSG_NOTIFY, 0);
         }
@@ -760,7 +760,7 @@ namespace FuckPomeloServer.SSocket
         {
             this.SendInternal(message, MessageType.MSG_NOTIFY, 0);
         }
-        void ISession.SendResponse(ISerializable response, uint sendID)
+        void ISession.SendResponse(object response, uint sendID)
         {
             this.SendInternal(response, MessageType.MSG_RESPONSE_S2C, sendID);
         }
@@ -776,7 +776,7 @@ namespace FuckPomeloServer.SSocket
             base.Close(CloseReason.ServerClosing);
             return Task.FromResult(true);
         }
-        Task<bool> ISession.SendAsync(ISerializable message)
+        Task<bool> ISession.SendAsync(object message)
         {
             ((ISession)this).Send(message);
             return Task.FromResult(true);
@@ -786,7 +786,7 @@ namespace FuckPomeloServer.SSocket
             ((ISession)this).Send(message);
             return Task.FromResult(true);
         }
-        Task<bool> ISession.SendResponseAsync(ISerializable response, uint sendID)
+        Task<bool> ISession.SendResponseAsync(object response, uint sendID)
         {
             ((ISession)this).SendResponse(response, sendID);
             return Task.FromResult(true);
@@ -797,18 +797,18 @@ namespace FuckPomeloServer.SSocket
             return Task.FromResult(true);
         }
 
-        async Task<T> ISession.SendRequestAsync<T>(ISerializable request)
+        async Task<T> ISession.SendRequestAsync<T>(object request)
         {
             var sendID = (uint)Interlocked.Increment(ref request_indexer);
             var timeout = (Config.SendTimeOut + Config.SendTimeOut) * 1000;
-            var tcs = ssServer.CreateAsyncCompletionSource<ISerializable>(request + " : SendRequestAsync(ISerializable)", timeout);
-            //             var tcs = new TaskCompletionSource<ISerializable>();
+            var tcs = ssServer.CreateAsyncCompletionSource<object>(request + " : SendRequestAsync(object)", timeout);
+            //             var tcs = new TaskCompletionSource<object>();
             //             var ct = new CancellationTokenSource();
             //             ct.Token.Register(() =>
             //             {
             //                 if (tcs.TrySetCanceled())
             //                 {
-            //                     Logger.Warn(request + " : SendRequestAsync(ISerializable) Task Timeout, Canceled!!!");
+            //                     Logger.Warn(request + " : SendRequestAsync(object) Task Timeout, Canceled!!!");
             //                 }
             //             }, useSynchronizationContext: false);
             request_msg.TryAdd(sendID, tcs);

@@ -331,7 +331,7 @@ namespace DeepMetaGame.Unity.Preview
             {
                 UnityHWND = CurrentHWND
             });
-            if (message is ISerializable ser)
+            if (message is object ser)
             {
                 if (message is MsgUnityToken init)
                 {
@@ -353,13 +353,13 @@ namespace DeepMetaGame.Unity.Preview
             CheckParentWND();
         }
 
-        protected virtual void Session_Validate(ISerializable state)
+        protected virtual void Session_Validate(object state)
         {
 
         }
         protected virtual void Session_MainHandleNotify(object message)
         {
-            if (message is ISerializable ser)
+            if (message is object ser)
             {
                 try
                 {
@@ -369,14 +369,14 @@ namespace DeepMetaGame.Unity.Preview
             }
         }
 
-        public event Action<ISerializable> HandleFromSession;
-        public void SendToSession(ISerializable data)
+        public event Action<object> HandleFromSession;
+        public void SendToSession(object data)
         {
             //PLog($"< {data}");
             if (Session != null && Session.IsConnected)
                 Session.Notify(data);
         }
-        public void SendToSession(ISerializable data, Action<ISerializable> callback)
+        public void SendToSession(object data, Action<object> callback)
         {
             //PLog($"< {data}");
             if (Session != null && Session.IsConnected)
@@ -384,7 +384,7 @@ namespace DeepMetaGame.Unity.Preview
             else
                 callback(null);
         }
-        public void SendToSession<RSP>(ISerializable data, Action<RSP> callback) where RSP : class, ISerializable
+        public void SendToSession<RSP>(object data, Action<RSP> callback) where RSP : class
         {
             //PLog($"< {data}");
             if (Session != null && Session.IsConnected)

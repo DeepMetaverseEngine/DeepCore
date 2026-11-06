@@ -8,8 +8,8 @@ namespace DeepCore.Meta.Channel.Host
 {
     public interface ISession
     {
-        event Action<ISerializable> HandleC2S;
-        void PostS2C(ISerializable msg);
+        event Action<object> HandleC2S;
+        void PostS2C(object msg);
         void Flush();
     }
 }

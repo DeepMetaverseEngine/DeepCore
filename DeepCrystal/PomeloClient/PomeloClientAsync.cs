@@ -42,18 +42,18 @@ namespace DeepCore.PomeloClient
             base.net_process_message(msg); 
             taskqueue.Post(this.Update);
         }
-        public virtual Task<RSP> ConnectAsync<RSP>(string address, TimeSpan timeout, ISerializable user = null) where RSP : ISerializable
+        public virtual Task<RSP> ConnectAsync<RSP>(string address, TimeSpan timeout, object user = null)
         {
             string[] kvs = address.Split(':');
             return ConnectAsync<RSP>(kvs[0], Parser.ParseInt(kvs[1]), timeout, user);
         }
-        public virtual Task<RSP> ConnectAsync<RSP>(string host, int port, TimeSpan timeout, ISerializable user = null) where RSP : ISerializable
+        public virtual Task<RSP> ConnectAsync<RSP>(string host, int port, TimeSpan timeout, object user = null)
         {
             var tcs = tcsPool.CreateTaskCompletionSource<RSP>(string.Format("ConnectAsync:{0}:{1}", host, port), new StackTrace(),
                 TaskCreationOptions.AttachedToParent,
                 TimeSpan.FromMilliseconds(this.RequestTimerTickMS + timeout.TotalMilliseconds));
             this.Connect(host, port, timeout, user, callback);
-            void callback(Exception err, ISerializable rsp)
+            void callback(Exception err, object rsp)
             {
                 if (err != null)
                 {
@@ -99,13 +99,13 @@ namespace DeepCore.PomeloClient
 //             }
 //             return tcs.Task;
 //         }
-//         public override Task<ISerializable> RequestAsync(ISerializable req, object state = null)
+//         public override Task<object> RequestAsync(object req, object state = null)
 //         {
 //             var timeout = TimeSpan.FromMilliseconds(this.RequestTimeoutMS + this.RequestTimerTickMS);
-//             var tcs = tcsPool.CreateTaskCompletionSource<ISerializable>(string.Format("RequestAsync:{0}", req.GetType().Name), new StackTrace(),
+//             var tcs = tcsPool.CreateTaskCompletionSource<object>(string.Format("RequestAsync:{0}", req.GetType().Name), new StackTrace(),
 //                 TaskCreationOptions.AttachedToParent, timeout);
 //             this.Request(req, callback, state);
-//             void callback(PomeloException err, ISerializable rsp)
+//             void callback(PomeloException err, object rsp)
 //             {
 //                 if (err != null)
 //                 {
@@ -118,7 +118,7 @@ namespace DeepCore.PomeloClient
 //             }
 //             return tcs.Task;
 //         }
-//         public override Task<RSP> RequestAsync<RSP>(ISerializable req, object state = null)
+//         public override Task<RSP> RequestAsync<RSP>(object req, object state = null)
 //         {
 //             var timeout = TimeSpan.FromMilliseconds(this.RequestTimeoutMS + this.RequestTimerTickMS);
 //             var tcs = tcsPool.CreateTaskCompletionSource<RSP>(string.Format("RequestAsync<{1}>:{0}", req.GetType().Name, typeof(RSP).Name), new StackTrace(),
@@ -138,7 +138,7 @@ namespace DeepCore.PomeloClient
 //             return tcs.Task;
 //         }
 
-        public IRpcRequestHandler HandleRpcAsync<REQ, RSP>(Func<REQ, Task<RSP>> handle) where REQ : ISerializable where RSP : ISerializable
+        public IRpcRequestHandler HandleRpcAsync<REQ, RSP>(Func<REQ, Task<RSP>> handle)
         {
             return base.HandleRpcRequest((req, cb) =>
             {

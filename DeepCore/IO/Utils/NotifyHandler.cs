@@ -14,11 +14,11 @@ namespace DeepCore.IO.Utils
         {
             this.codec = codec;
         }
-        protected virtual NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
+        protected virtual NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
         {
             return new NotifyHandler(this, route_type, route_id, cb, cbb, recursion_base_type);
         }
-        public NotifyHandler ListenPush(Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
+        public NotifyHandler ListenPush(Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
         {
             if (route_type != null)
             {
@@ -53,8 +53,13 @@ namespace DeepCore.IO.Utils
             }
             return ret;
         }
-        public void Notify(ISerializable msg)
+        public void Notify(object msg)
         {
+            if (msg is BinaryMessage binary)
+            {
+                Notify(binary);
+                return;
+            }
             if (msg != null)
             {
                 TypeCodec codec = this.codec.Factory.GetCodec(msg.GetType());
@@ -115,24 +120,24 @@ namespace DeepCore.IO.Utils
                         var handler = all[i];
                         if (handler.IsBinary)
                         {
-                            if (msg is ISerializable)
+                            if (msg is BinaryMessage binary)
+                            {
+                                handler.InvokeBin(binary);
+                            }
+                            else
                             {
                                 handler.InvokeBin(this.codec.EncodeBinary(msg, codec));
-                            }
-                            else if (msg is BinaryMessage)
-                            {
-                                handler.InvokeBin((BinaryMessage)msg);
                             }
                         }
                         else
                         {
                             if (msg is BinaryMessage)
                             {
-                                handler.Invoke((ISerializable)this.codec.DecodeBinary((BinaryMessage)msg));
+                                handler.Invoke(this.codec.DecodeBinary((BinaryMessage)msg));
                             }
-                            else if (msg is ISerializable)
+                            else
                             {
-                                handler.Invoke((ISerializable)msg);
+                                handler.Invoke(msg);
                             }
                         }
                     }
@@ -179,10 +184,10 @@ namespace DeepCore.IO.Utils
             internal readonly Type route_type;
             internal readonly bool recursion;
             private bool is_disposed;
-            private Action<ISerializable> callback;
+            private Action<object> callback;
             private Action<BinaryMessage> callback_bin;
 
-            public NotifyHandler(NotifyInvokers client, Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion)
+            public NotifyHandler(NotifyInvokers client, Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion)
             {
                 this.client = client;
                 this.route_type = route_type;
@@ -192,7 +197,7 @@ namespace DeepCore.IO.Utils
                 this.callback = cb;
                 this.callback_bin = cbb;
             }
-            internal void Invoke(ISerializable data)
+            internal void Invoke(object data)
             {
                 if (!is_disposed) callback(data);
             }

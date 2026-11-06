@@ -170,7 +170,7 @@ namespace DeepMetaGame.Unity.Preview.SceneEditor
             base.Session_Connected(err, message);
             RTG.IsDebug = false;
         }
-        virtual public void OnMsgReceived(ISerializable data)
+        virtual public void OnMsgReceived(object data)
         {
             //PLog($"> {data}");
             try

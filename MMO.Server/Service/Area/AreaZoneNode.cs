@@ -54,18 +54,18 @@ namespace Gate.Server.Service.Area
         {
             Alloc.RecordDestructor(GetType().ToVisibleName() + ":" + map_temp.ID);
         }
-        public virtual void rpc_Handle(ISerializable msg, OnRpcReturn<ISerializable> cb)
+        public virtual void rpc_Handle(object msg, OnRpcReturn<object> cb)
         {
-            zone_rpc_call_handler?.Invoke(msg, (rsp, err) => { cb(rsp as ISerializable, err); });
+            zone_rpc_call_handler?.Invoke(msg, (rsp, err) => { cb(rsp, err); });
         }
-        public virtual void rpc_Handle(ISerializable msg)
+        public virtual void rpc_Handle(object msg)
         {
             zone_rpc_invoke_handler?.Invoke(msg);
         }
-        public virtual void rpc_Call(ISerializable msg, OnRpcReturn<ISerializable> cb)
+        public virtual void rpc_Call(object msg, OnRpcReturn<object> cb)
         {
         }
-        public virtual void rpc_Invoke(ISerializable msg)
+        public virtual void rpc_Invoke(object msg)
         {
         }
 
@@ -538,11 +538,11 @@ namespace Gate.Server.Service.Area
         private GameServerMessageHandler zone_rpc_invoke_handler;
         void IZoneNodeServer.PostToGameServer(object msg)
         {
-            this.rpc_Invoke(msg as ISerializable);
+            this.rpc_Invoke(msg);
         }
         void IZoneNodeServer.PostToGameServer(object msg, Action<object, Exception> callback)
         {
-            this.rpc_Call(msg as ISerializable, (rsp, err) => { callback(rsp, err); });
+            this.rpc_Call(msg, (rsp, err) => { callback(rsp, err); });
         }
         event GameServerMessageHandler IZoneNodeServer.HandleGameServerInvoke
         {

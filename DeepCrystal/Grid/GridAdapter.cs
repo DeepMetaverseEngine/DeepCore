@@ -41,18 +41,18 @@ namespace DeepCrystal.Grid
         object UserTag { get; set; }
 
         void Send(BinaryMessage msg);
-        void Send(ISerializable msg);
+        void Send(object msg);
 
         Task<bool> SendAsync(BinaryMessage msg);
-        Task<bool> SendAsync(ISerializable msg);
+        Task<bool> SendAsync(object msg);
 
         Task<BinaryMessage> SendRequestAsync(BinaryMessage msg);
-        Task<ISerializable> SendRequestAsync(ISerializable msg);
+        Task<object> SendRequestAsync(object msg);
     }
     //-----------------------------------------------------------------------------------------------------------------------------
     public delegate void HandleBinary(IGridProxy proxy, BinaryMessage bin);
-    public delegate void HandleMessage(IGridProxy proxy, ISerializable msg);
+    public delegate void HandleMessage(IGridProxy proxy, object msg);
     public delegate Task<BinaryMessage> HandleBinaryAsync(IGridProxy proxy, BinaryMessage bin);
-    public delegate Task<ISerializable> HandleMessageAsync(IGridProxy proxy, ISerializable msg);
+    public delegate Task<object> HandleMessageAsync(IGridProxy proxy, object msg);
     //-----------------------------------------------------------------------------------------------------------------------------
 }

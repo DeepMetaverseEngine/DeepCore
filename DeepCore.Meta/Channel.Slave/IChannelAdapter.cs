@@ -7,7 +7,7 @@ namespace DeepCore.Meta.Channel.Slave
 {
     public interface IClientAdapter
     {
-        void Listen<T>(Action<T> action, bool recursion_base_type = true) where T : ISerializable;
+        void Listen<T>(Action<T> action, bool recursion_base_type = true);
         void Send(Notify msg);
         void SendRequest(Request req, Action<Response> callback);
         Task<Response> SendRequestAsync(Request req);

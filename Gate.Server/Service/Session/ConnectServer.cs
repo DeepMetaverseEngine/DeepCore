@@ -109,7 +109,7 @@ namespace Gate.Server.Service.Session
                     socket.Send(binary);
                 }
             }
-            else if (message is ISerializable toall)
+            else if (message is object toall)
             {
                 acceptor.Broadcast(toall);
             }
@@ -403,7 +403,7 @@ namespace Gate.Server.Service.Session
                     prx.Invoke(new SessionDisconnectNotify() { socketID = socket.ID });
                 }
             }
-            protected virtual Task<ValidateResult> Session_OnValidateAsync(ISession socket, ISerializable user)
+            protected virtual Task<ValidateResult> Session_OnValidateAsync(ISession socket, object user)
             {
                 if (user is ClientEnterServerRequest enter)
                 {
@@ -571,14 +571,14 @@ namespace Gate.Server.Service.Session
                     socket.Send(bin);
                 });
             }
-            public void SocketSend(ISerializable bin, uint sendID)
+            public void SocketSend(object bin, uint sendID)
             {
                 connect.Execute(() =>
                 {
                     socket.SendResponse(bin, sendID);
                 });
             }
-            public void SocketSend(ISerializable bin)
+            public void SocketSend(object bin)
             {
                 connect.Execute(() =>
                 {
@@ -599,7 +599,7 @@ namespace Gate.Server.Service.Session
                 }
             }
 
-            public void Trace(string message, ISerializable msg, uint sendID)
+            public void Trace(string message, object msg, uint sendID)
             {
                 if (TraceRoute)
                 {

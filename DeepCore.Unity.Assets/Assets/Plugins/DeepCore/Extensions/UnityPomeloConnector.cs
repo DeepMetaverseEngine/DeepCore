@@ -16,9 +16,9 @@ namespace DeepCore.PomeloClient
             });
             return tcs.Task;
         }
-        public static UniTask<ISerializable> RequestUniAsync(this INetClient conn, ISerializable req, object state = null)
+        public static UniTask<object> RequestUniAsync(this INetClient conn, object req, object state = null)
         {
-            var tcs = new UniTaskCompletionSource<ISerializable>();
+            var tcs = new UniTaskCompletionSource<object>();
             conn.Request(req, (err, rsp) =>
             {
                 if (err != null) { tcs.TrySetException(err); }
@@ -26,7 +26,7 @@ namespace DeepCore.PomeloClient
             }, state);
             return tcs.Task;
         }
-        public static UniTask<RSP> RequestUniAsync<RSP>(this INetClient conn, ISerializable req, object state = null) where RSP : ISerializable
+        public static UniTask<RSP> RequestUniAsync<RSP>(this INetClient conn, object req, object state = null)
         {
             var tcs = new UniTaskCompletionSource<RSP>();
             conn.Request<RSP>(req, (err, rsp) =>

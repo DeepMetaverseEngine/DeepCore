@@ -20,20 +20,20 @@ namespace DeepCore.Net.Http
         public event Action<ISendMessage> OnSentMessage;
         public event Action<Exception> OnError;
         public event Action<CloseReason, string> OnDisconnected;
-        public event Action<SystemHandshakeAck, ISerializable> OnConnected;
+        public event Action<SystemHandshakeAck, object> OnConnected;
 
         public HttpClientAdapter(INetClient client)
         {
 
         }
-        public bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback)
+        public bool Connect(string address, int timeout, object user, Action<Exception, object> callback)
         {
             return false;
         }
 
-        public Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user)
+        public Task<object> ConnectAsync(string address, int timeout, object user)
         {
-            return Task.FromResult((ISerializable)null);
+            return Task.FromResult((object)null);
         }
 
         public bool Disconnect(Action callback)
@@ -41,7 +41,7 @@ namespace DeepCore.Net.Http
             return false;
         }
 
-        public bool Send(ISerializable msg, MessageType msgType, uint send_id)
+        public bool Send(object msg, MessageType msgType, uint send_id)
         {
             return false;
         }

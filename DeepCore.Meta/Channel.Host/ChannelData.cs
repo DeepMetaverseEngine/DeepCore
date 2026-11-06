@@ -7,7 +7,7 @@ namespace DeepCore.Meta.Channel.Host
     public class AddChannelObject
     {
         public string uuid;
-        public ISerializable from;
+        public object from;
         public ISession session;
     }
 

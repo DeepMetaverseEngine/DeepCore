@@ -113,7 +113,7 @@ namespace DeepCore.IO
                 return null;
             }
         }
-        public T DecodeBinary<T>(BinaryMessage bin) where T : ISerializable
+        public T DecodeBinary<T>(BinaryMessage bin)
         {
             var codec = Factory.GetCodec(bin.Route);
             if (codec != null)
@@ -156,30 +156,22 @@ namespace DeepCore.IO
             }
         }
 
-        public T CloneSerializable<T>(T msg) where T : ISerializable
+        public T CloneSerializable<T>(T msg)
         {
             if (msg == null) return default(T);
+            if (msg is BinaryMessage) return msg;
             if (msg is IRpcNoneSerializable) { return msg; }
-            //             var codec = Factory.GetCodec(msg.GetType());
-            //             if (codec != null)
-            //             {
-            //                 return (T)codec.DoClone(Factory, msg);
-            //             }
-            return msg.Clone<T>(Factory);
+            return Factory.TryClone(msg, out var clone) ? (T)clone : default(T);
         }
-        public ISerializable CloneSerializable(ISerializable msg)
+        public object CloneSerializable(object msg)
         {
             if (msg == null) return null;
+            if (msg is BinaryMessage) return msg;
             if (msg is IRpcNoneSerializable) { return msg; }
-            //             var codec = Factory.GetCodec(msg.GetType());
-            //             if (codec != null)
-            //             {
-            //                 return (ISerializable)codec.DoClone(Factory, msg);
-            //             }
-            return msg.Clone<ISerializable>(Factory);
+            return Factory.TryClone(msg, out var clone) ? clone : null;
         }
 
-        public T ToSerializable<T>(BinaryMessage bin) where T : ISerializable
+        public T ToSerializable<T>(BinaryMessage bin)
         {
             if (TryDecodeBinary<T>(bin, out var message))
             {
@@ -187,16 +179,17 @@ namespace DeepCore.IO
             }
             return default(T);
         }
-        public ISerializable ToSerializable(BinaryMessage bin)
+        public object ToSerializable(BinaryMessage bin)
         {
-            if (TryDecodeBinary<ISerializable>(bin, out var message))
+            if (TryDecodeBinary<object>(bin, out var message))
             {
                 return message;
             }
             return null;
         }
-        public BinaryMessage ToBinary(ISerializable msg)
+        public BinaryMessage ToBinary(object msg)
         {
+            if (msg is BinaryMessage message) return message;
             if (TryEncodeBinary(msg, out var binary))
             {
                 return binary;

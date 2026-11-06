@@ -50,7 +50,7 @@ namespace DeepCrystal.RpcTest
             get { return remote_config; }
         }
         //-------------------------------------------------------------------------------------------------
-        public void Call<RSP>(ISerializable req, OnRpcReturn<RSP> callback)
+        public void Call<RSP>(object req, OnRpcReturn<RSP> callback)
         {
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_OBJ, local_address, remote_address);
             {
@@ -66,7 +66,7 @@ namespace DeepCrystal.RpcTest
                 callback(default(RSP), err);
                 evt.Dispose();
             }
-            void cb_Call(ISerializable rsp, Exception err)
+            void cb_Call(object rsp, Exception err)
             {
                 callback((RSP)rsp, err);
             }
@@ -92,7 +92,7 @@ namespace DeepCrystal.RpcTest
                 callback(rsp, err);
             }
         }
-        public void Invoke(ISerializable msg)
+        public void Invoke(object msg)
         {
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.NOTIFY, local_address, remote_address);
             {
@@ -143,7 +143,7 @@ namespace DeepCrystal.RpcTest
             }
         }
         //-------------------------------------------------------------------------------------------------
-        public Task<RSP> CallAsync<RSP>(ISerializable req, int timeout = Timeout.Infinite)
+        public Task<RSP> CallAsync<RSP>(object req, int timeout = Timeout.Infinite)
         {
             var target = rpc.GetService(remote_address);
             if (target != null)

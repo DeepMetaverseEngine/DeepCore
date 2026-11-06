@@ -253,7 +253,7 @@ namespace DeepCrystal.RPC
         /// <param name="action">监听回调</param>
         /// <param name="recursion_base_type">一并监听所有子类型</param>
         /// <returns></returns>
-        IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true) where T : ISerializable;
+        IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true);
         /// <summary>
         /// 注册监听事件回调
         /// </summary>
@@ -261,13 +261,13 @@ namespace DeepCrystal.RPC
         /// <param name="action">监听回调</param>
         /// <param name="recursion_base_type">一并监听所有子类型</param>
         /// <returns></returns>
-        IPushHandler Listen(Type type, Action<ISerializable> action, bool recursion_base_type = true);
+        IPushHandler Listen(Type type, Action<object> action, bool recursion_base_type = true);
         /// <summary>
         /// 注册监听所有事件回调
         /// </summary>
         /// <param name="action"></param>
         /// <returns></returns>
-        IPushHandler Listen(Action<ISerializable> action);
+        IPushHandler Listen(Action<object> action);
         /// <summary>
         /// 注册监听事件回调
         /// </summary>
@@ -281,11 +281,11 @@ namespace DeepCrystal.RPC
         //-----------------------------------------------------------
         #region Broadcast
 
-        void Broadcast(ISerializable notify);
-        void BroadcastWithName(ICollection<string> servicesName, ISerializable notify);
-        void BroadcastWithNode(string serviceNode, ISerializable notify);
-        void BroadcastWithType(string serviceType, ISerializable notify);
-        void BroadcastWithNodeAndType(string serviceNode, string serviceType, ISerializable notify);
+        void Broadcast(object notify);
+        void BroadcastWithName(ICollection<string> servicesName, object notify);
+        void BroadcastWithNode(string serviceNode, object notify);
+        void BroadcastWithType(string serviceType, object notify);
+        void BroadcastWithNodeAndType(string serviceNode, string serviceType, object notify);
 
         void WormholeBroadcastWithNode(string serviceNode, object message);
         void WormholeBroadcastWithType(string serviceType, object message);
@@ -298,7 +298,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 直接根据服务名调用RPC（带返回值）
         /// </summary>
-        void RemoteCall<RSP>(string serviceName, ISerializable req, OnRpcReturn<RSP> callback) where RSP : ISerializable;
+        void RemoteCall<RSP>(string serviceName, object req, OnRpcReturn<RSP> callback);
         /// <summary>
         /// 直接根据服务名调用RPC（带返回值）
         /// </summary>
@@ -306,7 +306,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 直接根据服务名调用RPC（无返回值）
         /// </summary>
-        void RemoteInvoke(string serviceName, ISerializable msg);
+        void RemoteInvoke(string serviceName, object msg);
         /// <summary>
         /// 直接根据服务名调用RPC（无返回值）
         /// </summary>
@@ -314,7 +314,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 直接根据服务名一次批量调用RPC（无返回值）
         /// </summary>
-        void RemoteBatchInvoke(string serviceName, ICollection<ISerializable> batch);
+        void RemoteBatchInvoke(string serviceName, ICollection<object> batch);
         /// <summary>
         /// 直接根据服务名一次批量调用RPC（无返回值）
         /// </summary>
@@ -326,7 +326,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 直接根据服务名调用RPC（带返回值）
         /// </summary>
-        Task<RSP> RemoteCallAsync<RSP>(string serviceName, ISerializable req) where RSP : ISerializable;
+        Task<RSP> RemoteCallAsync<RSP>(string serviceName, object req);
         /// <summary>
         /// 直接根据服务名调用RPC（带返回值）
         /// </summary>

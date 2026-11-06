@@ -74,7 +74,7 @@ namespace DeepFrozen.RPC.Invoker
             {
                 lock (this) { this.sendCount++; }
             }
-            internal void LogTime(ref OnRpcReturn<ISerializable> callback)
+            internal void LogTime(ref OnRpcReturn<object> callback)
             {
                 s_req_count++;
                 var watch = CUtils.TickTimeMS;
@@ -83,7 +83,7 @@ namespace DeepFrozen.RPC.Invoker
                 {
                     this.sendCount++;
                     //var waitting = waittingRequests.AddLast(src_callback);
-                    callback = new OnRpcReturn<ISerializable>((rsp, err) =>
+                    callback = new OnRpcReturn<object>((rsp, err) =>
                     {
                         s_rsp_count++;
                         //lock (this) waittingRequests.Remove(waitting);
@@ -223,7 +223,7 @@ namespace DeepFrozen.RPC.Invoker
                 }
             }
         }
-        internal static void LogRpcNotify(ICollection<ISerializable> list)
+        internal static void LogRpcNotify(ICollection<object> list)
         {
             if (Enable)
             {
@@ -238,7 +238,7 @@ namespace DeepFrozen.RPC.Invoker
             }
         }
         //--------------------------------------------------------------------------------------------------------
-        internal static void LogRpcRequest(Type msgType, ref OnRpcReturn<ISerializable> callback)
+        internal static void LogRpcRequest(Type msgType, ref OnRpcReturn<object> callback)
         {
             if (Enable)
             {

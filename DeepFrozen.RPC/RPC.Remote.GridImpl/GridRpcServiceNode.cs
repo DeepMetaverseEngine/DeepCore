@@ -92,7 +92,7 @@ namespace DeepFrozen.RPC.Remote.GridImpl
         }
         //----------------------------------------------------------------------------------
 
-        internal async Task<ISerializable> Grid_OnHandleMessageAsync(IGridProxy proxy, ISerializable req)
+        internal async Task<object> Grid_OnHandleMessageAsync(IGridProxy proxy, object req)
         {
             switch (req)
             {
@@ -108,7 +108,7 @@ namespace DeepFrozen.RPC.Remote.GridImpl
                     return null;
             }
         }
-        internal void Grid_OnHandleMessage(IGridProxy proxy, ISerializable msg)
+        internal void Grid_OnHandleMessage(IGridProxy proxy, object msg)
         {
             switch (msg)
             {
