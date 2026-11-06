@@ -48,7 +48,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             return this.node.s2r_RpcWormholeTransportAsync(local.Address, this, message);
         }
-        internal void RemoteInvoke(object msg)
+        internal void RemoteInvoke(ISerializable msg)
         {
             this.node.s2r_RpcNotify(local.Address, this, msg);
         }
@@ -56,7 +56,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             this.node.s2r_RpcNotify(local.Address, this, msg);
         }
-        internal void RemoteBatchInvoke(ICollection<object> msg)
+        internal void RemoteBatchInvoke(ICollection<ISerializable> msg)
         {
             this.node.s2r_RpcBatchNotify(local.Address, this, msg);
         }
@@ -65,7 +65,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             this.node.s2r_RpcBatchNotify(local.Address, this, msg);
         }
         //----------------------------------------------------------------------------------------------------
-        void DeepCrystal.RPC.IRemoteService.Call<RSP>(object req, OnRpcReturn<RSP> callback)
+        void DeepCrystal.RPC.IRemoteService.Call<RSP>(ISerializable req, OnRpcReturn<RSP> callback)
         {
             var trace = RpcStatistics.AllocTrace();
             this.local.s2r_RemoteCall<RSP>(this, req, callback, trace);
@@ -75,7 +75,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             var trace = RpcStatistics.AllocTrace();
             this.local.s2r_RemoteCall(this, req, callback, trace);
         }
-        Task<RSP> DeepCrystal.RPC.IRemoteService.CallAsync<RSP>(object req)
+        Task<RSP> DeepCrystal.RPC.IRemoteService.CallAsync<RSP>(ISerializable req)
         {
             var trace = RpcStatistics.AllocTrace();
             var tcs = local.CreateTaskCompletionSource<RSP>(
@@ -115,7 +115,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }, trace);
             return tcs.Task;
         }
-        Task DeepCrystal.RPC.IRemoteService.InvokeAsync(object msg)
+        Task DeepCrystal.RPC.IRemoteService.InvokeAsync(ISerializable msg)
         {
             var trace = RpcStatistics.AllocTrace();
             var tcs = local.CreateTaskCompletionSource<int>(
@@ -155,7 +155,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }, trace);
             return tcs.Task;
         }
-        void DeepCrystal.RPC.IRemoteService.Invoke(object msg)
+        void DeepCrystal.RPC.IRemoteService.Invoke(ISerializable msg)
         {
             this.RemoteInvoke(msg);
         }
@@ -163,7 +163,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             this.RemoteInvoke(msg);
         }
-        void DeepCrystal.RPC.IRemoteService.BatchInvoke(ICollection<object> batch)
+        void DeepCrystal.RPC.IRemoteService.BatchInvoke(ICollection<ISerializable> batch)
         {
             this.RemoteBatchInvoke(batch);
         }

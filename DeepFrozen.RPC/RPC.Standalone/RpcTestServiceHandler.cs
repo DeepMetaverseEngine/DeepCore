@@ -186,11 +186,11 @@ namespace DeepCrystal.RpcTest
             return local.ExecuteAsync<TResult>(task);
         }
         //-------------------------------------------------------------------------------------------------------------------------
-        public IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true)
+        public IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true) where T : ISerializable
         {
             return local.PushHander.ListenPush(typeof(T), 0, (push) => { action((T)push); }, null, recursion_base_type) as IPushHandler;
         }
-        public IPushHandler Listen(Type type, Action<object> action, bool recursion_base_type = true)
+        public IPushHandler Listen(Type type, Action<ISerializable> action, bool recursion_base_type = true)
         {
             return local.PushHander.ListenPush(type, 0, action, null, recursion_base_type) as IPushHandler;
         }
@@ -198,7 +198,7 @@ namespace DeepCrystal.RpcTest
         {
             return local.PushHander.ListenPush(null, route, null, action, recursion_base_type) as IPushHandlerBinary;
         }
-        public IPushHandler Listen(Action<object> action)
+        public IPushHandler Listen(Action<ISerializable> action)
         {
             return local.PushHander.ListenPush(null, IOStream.INVALID_MESSAGE_CODE, action, null, false) as IPushHandler;
         }

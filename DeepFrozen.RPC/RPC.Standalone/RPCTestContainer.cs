@@ -148,7 +148,7 @@ namespace DeepCrystal.RpcTest
             }
             return taskCompletion.Task;
         }
-        internal Task<RSP> CallAsync<RSP>(RemoteAddress from, object req, int timeout)
+        internal Task<RSP> CallAsync<RSP>(RemoteAddress from, ISerializable req, int timeout)
         {
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_OBJ, from, info.Address);
             var taskCompletion = rpc.CreateAsyncCompletionSource<RSP>(evt.ToString(), timeout);
@@ -165,7 +165,7 @@ namespace DeepCrystal.RpcTest
                 log.Error(err.Message, err);
                 taskCompletion.TrySetException(err);
             }
-            void cb_Call(object rsp, Exception err)
+            void cb_Call(ISerializable rsp, Exception err)
             {
                 if (err != null)
                 {
@@ -637,7 +637,7 @@ namespace DeepCrystal.RpcTest
             {
                 push_handler.Notify(msg.obj);
                 invokes.Invoke(msg.from.ServiceType, service, msg.obj, cb_Notify);
-                void cb_Notify(object ret, Exception err)
+                void cb_Notify(ISerializable ret, Exception err)
                 {
                     if (err != null) log.Error(err.Message, err);
                 }
@@ -661,7 +661,7 @@ namespace DeepCrystal.RpcTest
                 var _from = msg.from;
                 var _to = msg.to;
                 invokes.Invoke(msg.from.ServiceType, service, msg.obj, cb_Request);
-                void cb_Request(object ret, Exception err)
+                void cb_Request(ISerializable ret, Exception err)
                 {
                     if (err != null) log.Error(err.Message, err);
                     if (_callback_async)
@@ -744,7 +744,7 @@ namespace DeepCrystal.RpcTest
         }
         internal class PushHandler : NotifyInvokers.NotifyHandler, IPushHandler, IPushHandlerBinary
         {
-            internal protected PushHandler(NotifyInvokers client, Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion)
+            internal protected PushHandler(NotifyInvokers client, Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion)
                 : base(client, route_type, route_id, cb, cbb, recursion)
             {
             }
@@ -756,7 +756,7 @@ namespace DeepCrystal.RpcTest
             public PushInvokers(IOStreamPool codec) : base(codec)
             {
             }
-            protected override NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
+            protected override NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
             {
                 return new PushHandler(this, route_type, route_id, cb, cbb, recursion_base_type);
             }

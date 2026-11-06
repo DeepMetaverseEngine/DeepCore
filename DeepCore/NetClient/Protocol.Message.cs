@@ -59,7 +59,7 @@ namespace DeepCore.NetClient
     {
         //-----------------------------------------------------------
         private readonly MemoryOutputStream buffer_stream;
-        private object sending_msg;
+        private ISerializable sending_msg;
         private SystemMessage sending_sys;
         private BinaryMessage sending_bin;
         public object SendingObject { get; private set; }
@@ -127,10 +127,8 @@ namespace DeepCore.NetClient
             }
             return BufferLength;
         }
-        public int InitWithMessage(MessageType msg_type, uint send_id, object msg)
+        public int InitWithMessage(MessageType msg_type, uint send_id, ISerializable msg)
         {
-            if (msg is BinaryMessage binary)
-                return this.InitWithMessage(msg_type, send_id, binary);
             this.InitWithMessage(msg_type, send_id);
             this.sending_msg = msg;
             this.SendingObject = msg;
@@ -211,7 +209,7 @@ namespace DeepCore.NetClient
     {
         //-----------------------------------------------------------
         private readonly MemoryInputStream buffer_stream;
-        private object readed_msg;
+        private ISerializable readed_msg;
         private SystemMessage readed_sys;
         private BinaryMessage readed_bin;
         private Type bodyType;
@@ -268,7 +266,7 @@ namespace DeepCore.NetClient
             }
             finally { buffer.Position = p; }
         }
-        public object ReadBody()
+        public ISerializable ReadBody()
         {
             if (readed_msg == null)
             {
@@ -285,7 +283,7 @@ namespace DeepCore.NetClient
                     {
                         this.bodyType = codec.MessageType;
                         buffer.Position = this.BodyStartPistion;
-                        readed_msg = codec.DoCreate(codec.MessageType);
+                        readed_msg = (ISerializable)codec.DoCreate(codec.MessageType);
                         buffer_stream.DecodeSerializable(codec, in readed_msg);
                         ReceivedObject = readed_msg;
                     }

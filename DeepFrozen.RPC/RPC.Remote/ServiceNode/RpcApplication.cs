@@ -15,7 +15,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
 
         private RpcServiceNode node;
         private Func<string, Task<string>> event_OnHandleAppCommand;
-        private Action<object> event_OnHandleAppMessage;
+        private Action<ISerializable> event_OnHandleAppMessage;
 
         //-------------------------------------------------------------------------------------------
         internal void Bind(RpcServiceNode node)
@@ -47,7 +47,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             return node.Adapter.s2n_BroadcastAppCommandAsync(bin);
         }
-        public void BroadcastAppMessage(object msg)
+        public void BroadcastAppMessage(ISerializable msg)
         {
             node.Adapter.s2n_BroadcastAppMessage(node.RpcCodec.ToBinary(msg));
         }
@@ -57,7 +57,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             add { event_OnHandleAppCommand += value; }
             remove { event_OnHandleAppCommand -= value; }
         }
-        public event Action<object> OnAppMessage
+        public event Action<ISerializable> OnAppMessage
         {
             add { event_OnHandleAppMessage += value; }
             remove { event_OnHandleAppMessage -= value; }

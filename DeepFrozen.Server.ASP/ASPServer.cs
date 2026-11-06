@@ -20,7 +20,7 @@ namespace DeepFrozen.Server.ASP
         public event SessionReceivedRequestMessageHandler OnSessionRequestMessageAsync;
         public event SessionReceivedRequestBinaryHandler OnSessionRequestBinaryAsync;
 
-        public void Broadcast(object message)
+        public void Broadcast(ISerializable message)
         {
             throw new NotImplementedException();
         }

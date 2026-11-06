@@ -33,17 +33,17 @@ namespace DeepCore.PomeloClient
             public readonly PomeloTCP adapter;
             public readonly IPAddress[] _addrs;
             public readonly int _port;
-            public readonly object _user;
+            public readonly ISerializable _user;
             public readonly TcpClient _tcp;
-            private readonly AtomicReference<Action<Exception, object>> _callback;
+            private readonly AtomicReference<Action<Exception, ISerializable>> _callback;
 
             public ConnectingInfo(
                 PomeloTCP adapter,
                 IPAddress[] addrs,
                 int port,
-                object user,
+                ISerializable user,
                 TcpClient tcp,
-                Action<Exception, object> callback)
+                Action<Exception, ISerializable> callback)
             {
                 this.adapter = adapter;
                 this._addrs = addrs;
@@ -74,7 +74,7 @@ namespace DeepCore.PomeloClient
                     });
                 }
             }
-            public void on_finish(object token)
+            public void on_finish(ISerializable token)
             {
                 var cb = this._callback.GetAndSet(null);
                 if (cb != null)
@@ -136,15 +136,15 @@ namespace DeepCore.PomeloClient
         private Action<ISendMessage> event_OnSentMessage;
         private Action<Exception> event_OnError;
         private Action<CloseReason, string> event_OnDisconnected;
-        private Action<SystemHandshakeAck, object> event_OnConnected;
+        private Action<SystemHandshakeAck, ISerializable> event_OnConnected;
 
         public event Action<IRecvMessage> OnReceivedMessage { add { event_OnReceivedMessage += value; } remove { event_OnReceivedMessage -= value; } }
         public event Action<ISendMessage> OnSentMessage { add { event_OnSentMessage += value; } remove { event_OnSentMessage -= value; } }
         public event Action<Exception> OnError { add { event_OnError += value; } remove { event_OnError -= value; } }
         public event Action<CloseReason, string> OnDisconnected { add { event_OnDisconnected += value; } remove { event_OnDisconnected -= value; } }
-        public event Action<SystemHandshakeAck, object> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
+        public event Action<SystemHandshakeAck, ISerializable> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
 
-        public virtual bool Connect(string address, int timeout, object user, Action<Exception, object> callback)
+        public virtual bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback)
         {
             this.host = address;
             AddressFamily family;
@@ -172,9 +172,9 @@ namespace DeepCore.PomeloClient
             this._start_connect(conn, timeout);
             return true;
         }
-        public virtual Task<object> ConnectAsync(string address, int timeout, object user)
+        public virtual Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user)
         {
-            var tcs = new TaskCompletionSource<object>();
+            var tcs = new TaskCompletionSource<ISerializable>();
             Connect(address, timeout, user, (err, rsp) =>
             {
                 if (err != null)
@@ -203,7 +203,7 @@ namespace DeepCore.PomeloClient
             }
         }
 
-        public virtual bool Send(object msg, MessageType msgType, uint send_id)
+        public virtual bool Send(ISerializable msg, MessageType msgType, uint send_id)
         {
             var so = GetSocket();
             if (so != null && so.Connected)
@@ -957,7 +957,7 @@ namespace DeepCore.PomeloClient
         private double last_heartbeat_chk = CUtils.TickTimeMS;
         private int heartbeat_interval_ms = 3000;
 
-        private void _send_handshake(TcpClient so, object user, Action<SendMessage> cb = null)
+        private void _send_handshake(TcpClient so, ISerializable user, Action<SendMessage> cb = null)
         {
             log.Info("send handshake!");
             var send_object = msg_pool.AllocSend();

@@ -52,10 +52,10 @@ namespace DeepCore.NetClient
         long TotalSentBytes { get; }
         int Ping { get; }
         DateTime ConnectTime { get; }
-        bool Connect(string address, int timeout, object user, Action<Exception, object> callback);
-        Task<object> ConnectAsync(string address, int timeout, object user);
+        bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback);
+        Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user);
         bool Disconnect(Action callback);
-        bool Send(object msg, MessageType msgType, uint send_id);
+        bool Send(ISerializable msg, MessageType msgType, uint send_id);
         bool Send(BinaryMessage msg, MessageType msgType, uint send_id);
         void Update();
 
@@ -63,7 +63,7 @@ namespace DeepCore.NetClient
         event Action<ISendMessage> OnSentMessage;
         event Action<Exception> OnError;
         event Action<CloseReason, string> OnDisconnected;
-        event Action<SystemHandshakeAck, object> OnConnected;
+        event Action<SystemHandshakeAck, ISerializable> OnConnected;
     }
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ namespace DeepCore.NetClient
         bool IsClear { get; }
         void Clear();
     }
-    public struct TResponse<T>
+    public struct TResponse<T> where T : ISerializable
     {
         public T rsp;
         public Exception err;

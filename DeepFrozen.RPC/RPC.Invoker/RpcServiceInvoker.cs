@@ -100,7 +100,7 @@ namespace DeepFrozen.RPC.Invoker
                             }
                             else
                             {
-                                local_call_map.Add(type_route, invoker);
+                                local_call_map.Add(attr_msg.Route, invoker);
                             }
                         }
                         else
@@ -113,9 +113,8 @@ namespace DeepFrozen.RPC.Invoker
                         if (ValidateWormhole(attr_wormhole, method, out var type_route, out var type_return))
                         {
                             var invoker = new WormholeInvoker(iostream, attr_msg, method, type_route, type_return);
-                            if (invoker.codec_route != null)
-                                wormhole_call_map_is.Add(invoker.codec_route.MessageID, invoker);
-                            wormhole_call_map_ts.Add(type_route, invoker);
+                            wormhole_call_map_is.Add(invoker.codec_route.MessageID, invoker);
+                            wormhole_call_map_ts.Add(invoker.codec_route.MessageType, invoker);
                         }
                         else
                         {
@@ -163,12 +162,8 @@ namespace DeepFrozen.RPC.Invoker
                 Statistics.LogTime($"Route={bin.Route} From={from} To={svc.GetType().Name}", CUtils.TickTimeMS - watch);
             }
         }
-        public bool RpcInvoke(in RemoteAddress from, object svc, object data, Action<object, Exception> callback)
+        public bool RpcInvoke(in RemoteAddress from, object svc, ISerializable data, Action<ISerializable, Exception> callback)
         {
-            if (data is BinaryMessage binary)
-            {
-                return RpcInvoke(in from, svc, binary, (rsp, err) => callback(rsp, err));
-            }
             var watch = CUtils.TickTimeMS;
             try
             {
@@ -219,8 +214,6 @@ namespace DeepFrozen.RPC.Invoker
             public readonly bool IsReturnVoid;
             public readonly bool IsBinary;
             public readonly bool IsHandleAny;
-            private readonly Func<Action<object, Exception>, Delegate> createCallback;
-            private readonly PropertyInfo taskResult;
             public RpcInvoker(IOStreamPool codec, RpcHandlerAttribute attr, MethodInfo method, Type type_route, Type type_return)
             {
                 this.codec = codec;
@@ -230,37 +223,19 @@ namespace DeepFrozen.RPC.Invoker
                 this.IsFromArgument = IsFromMethod(method);
                 this.IsReturnVoid = (type_return == null || type_return == typeof(void));
                 this.IsBinary = attr.IsBinary || type_route == typeof(BinaryMessage);
-                this.IsHandleAny = attr.IsHandleAny || type_route == typeof(object);
+                this.IsHandleAny = attr.IsHandleAny || type_route == typeof(ISerializable);
 
                 this.invokerMethod = DynamicMethodHelper.GetMethodInvoker(method);
                 this.codec_route = IsHandleAny ? null : codec.Factory.GetCodec(type_route);
                 this.codec_return = !IsReturnVoid ? codec.Factory.GetCodec(type_return) : null;
-                this.taskResult = IsAsync && !IsReturnVoid ? method.ReturnType.GetProperty("Result") : null;
-                if (!IsAsync && !IsReturnVoid && !IsBinary)
-                {
-                    createCallback = (Func<Action<object, Exception>, Delegate>)typeof(RpcInvoker)
-                        .GetMethod(nameof(CreateCallback), BindingFlags.Static | BindingFlags.NonPublic)
-                        .MakeGenericMethod(type_return)
-                        .CreateDelegate(typeof(Func<Action<object, Exception>, Delegate>));
-                }
             }
 
-            private static Delegate CreateCallback<T>(Action<object, Exception> callback)
-            {
-                return new OnRpcReturn<T>((rsp, err) => callback(rsp, err));
-            }
-
-            private bool TryEncodeBin(object msg, TypeCodec c, out BinaryMessage ret, out Exception err)
+            private bool TryEncodeBin(ISerializable msg, TypeCodec c, out BinaryMessage ret, out Exception err)
             {
                 err = null;
                 ret = BinaryMessage.NULL;
                 try
                 {
-                    if (msg is BinaryMessage binary)
-                    {
-                        ret = binary;
-                        return true;
-                    }
                     if (msg == null)
                     {
                         return false;
@@ -279,7 +254,7 @@ namespace DeepFrozen.RPC.Invoker
                     return false;
                 }
             }
-            private bool TryDecodeBin(BinaryMessage bin, TypeCodec c, out object ret, out Exception err)
+            private bool TryDecodeBin(BinaryMessage bin, TypeCodec c, out ISerializable ret, out Exception err)
             {
                 err = null;
                 ret = null;
@@ -294,7 +269,7 @@ namespace DeepFrozen.RPC.Invoker
                         c = codec.Factory.GetCodec(bin.Route);
                         if (c == null) throw new Exception("Cant Find Codec : " + bin.Route);
                     }
-                    ret = codec.DecodeBinary(bin, c);
+                    ret = (ISerializable)codec.DecodeBinary(bin, c);
                     return true;
                 }
                 catch (Exception ex)
@@ -315,7 +290,7 @@ namespace DeepFrozen.RPC.Invoker
                     InvokeSync(svc, bin, callback, from);
                 }
             }
-            internal void Invoke(object svc, object msg, Action<object, Exception> callback, in RemoteAddress from)
+            internal void Invoke(object svc, ISerializable msg, Action<ISerializable, Exception> callback, in RemoteAddress from)
             {
                 if (IsAsync)
                 {
@@ -350,7 +325,7 @@ namespace DeepFrozen.RPC.Invoker
                         }
                         else
                         {
-                            var handler = createCallback((rsp, err) =>
+                            var handler = new OnRpcReturn<ISerializable>((rsp, err) =>
                             {
                                 if (err != null)
                                 {
@@ -371,7 +346,7 @@ namespace DeepFrozen.RPC.Invoker
                     }
                 }
             }
-            private void InvokeSync(object svc, object msg, Action<object, Exception> callback, in RemoteAddress from)
+            private void InvokeSync(object svc, ISerializable msg, Action<ISerializable, Exception> callback, in RemoteAddress from)
             {
                 if (IsBinary)
                 {
@@ -411,7 +386,7 @@ namespace DeepFrozen.RPC.Invoker
                     }
                     else
                     {
-                        invoker(svc, from, msg, createCallback(callback));
+                        invoker(svc, from, msg, new OnRpcReturn<ISerializable>((rsp, err) => { callback(rsp, err); }));
                     }
                 }
             }
@@ -448,7 +423,7 @@ namespace DeepFrozen.RPC.Invoker
                     }
                 }
             }
-            private void InvokeAsync(object svc, object msg, Action<object, Exception> callback, in RemoteAddress from)
+            private void InvokeAsync(object svc, ISerializable msg, Action<ISerializable, Exception> callback, in RemoteAddress from)
             {
                 if (IsBinary)
                 {
@@ -524,7 +499,8 @@ namespace DeepFrozen.RPC.Invoker
                     Exception bin_err;
                     try
                     {
-                        object rsp = taskResult.GetValue(task);
+                        dynamic r_task = task;
+                        ISerializable rsp = r_task.Result;
                         TryEncodeBin(rsp, this.codec_return, out bin_rsp, out bin_err);
                     }
                     catch (Exception err)
@@ -535,7 +511,7 @@ namespace DeepFrozen.RPC.Invoker
                     callback(bin_rsp, bin_err);
                 }
             }
-            private void ContinueWith(Task task, Action<object, Exception> callback)
+            private void ContinueWith(Task task, Action<ISerializable, Exception> callback)
             {
                 if (task.Exception != null)
                 {
@@ -547,10 +523,11 @@ namespace DeepFrozen.RPC.Invoker
                 }
                 else
                 {
-                    object rsp;
+                    ISerializable rsp;
                     try
                     {
-                        rsp = taskResult.GetValue(task);
+                        dynamic r_task = task;
+                        rsp = r_task.Result;
                     }
                     catch (Exception err)
                     {
@@ -560,7 +537,7 @@ namespace DeepFrozen.RPC.Invoker
                     callback(rsp, null);
                 }
             }
-            private void ContinueWith(Task<BinaryMessage> task, Action<object, Exception> callback)
+            private void ContinueWith(Task<BinaryMessage> task, Action<ISerializable, Exception> callback)
             {
                 if (task.Exception != null)
                 {
@@ -572,7 +549,7 @@ namespace DeepFrozen.RPC.Invoker
                 }
                 else
                 {
-                    object rsp;
+                    ISerializable rsp;
                     Exception rsp_err;
                     try
                     {
@@ -617,7 +594,7 @@ namespace DeepFrozen.RPC.Invoker
                     callback(BinaryMessage.NULL, null);
                 }
             }
-            private void ContinueWithVoid(Task task, Action<object, Exception> callback)
+            private void ContinueWithVoid(Task task, Action<ISerializable, Exception> callback)
             {
                 if (task.Exception != null)
                 {
@@ -651,7 +628,7 @@ namespace DeepFrozen.RPC.Invoker
                 }
                 return false;
             }
-            else if (data is object msg)
+            else if (data is ISerializable msg)
             {
                 var wormhole_call = wormhole_call_map_ts.Get(msg.GetType());
                 if (wormhole_call != null)
@@ -674,7 +651,7 @@ namespace DeepFrozen.RPC.Invoker
                     return ret;
                 }
             }
-            else if (data is object msg)
+            else if (data is ISerializable msg)
             {
                 var wormhole_call = wormhole_call_map_ts.Get(msg.GetType());
                 if (wormhole_call != null)
@@ -708,17 +685,17 @@ namespace DeepFrozen.RPC.Invoker
             }
             internal void Invoke(object svc, BinaryMessage bin, in RemoteAddress from)
             {
-                var msg = codec.DecodeBinary(bin, codec_route);
+                var msg = (ISerializable)codec.DecodeBinary(bin, codec_route);
                 Invoke(svc, msg, in from);
             }
-            internal void Invoke(object svc, object msg, in RemoteAddress from)
+            internal void Invoke(object svc, ISerializable msg, in RemoteAddress from)
             {
                 var args = IsFromArgument ? new object[] { from, msg } : new object[] { msg };
                 invokerMethod.Invoke(svc, args);
             }
             internal Task<BinaryMessage> InvokeAsync(object svc, BinaryMessage bin, in RemoteAddress from)
             {
-                var msg = codec.DecodeBinary(bin, codec_route);
+                var msg = (ISerializable)codec.DecodeBinary(bin, codec_route);
                 var task = InvokeAsync(svc, msg, in from);
                 return task.ContinueWith(task =>
                 {
@@ -730,7 +707,7 @@ namespace DeepFrozen.RPC.Invoker
                     return codec.EncodeBinary(rsp, codec_return);
                 });
             }
-            internal Task<object> InvokeAsync(object svc, object msg, in RemoteAddress from)
+            internal Task<ISerializable> InvokeAsync(object svc, ISerializable msg, in RemoteAddress from)
             {
                 var args = IsFromArgument ? new object[] { from, msg } : new object[] { msg };
                 return ((Task)invokerMethod.Invoke(svc, args)).ContinueWith(task =>
@@ -739,7 +716,10 @@ namespace DeepFrozen.RPC.Invoker
                     {
                         return null;
                     }
-                    return method.ReturnType.GetProperty("Result").GetValue(task);
+                    ISerializable rsp;
+                    dynamic r_task = task;
+                    rsp = r_task.Result;
+                    return rsp;
                 });
             }
 
@@ -756,7 +736,7 @@ namespace DeepFrozen.RPC.Invoker
         public static bool IsAsyncMethod(MethodInfo method)
         {
             if (method.ReturnType == typeof(void)) return false;
-            if (method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)) return true;
+            if (method.ReturnType.GUID == typeof(Task<>).GUID) return true;
             if (method.ReturnType == typeof(Task)) return true;
             return false;
         }
@@ -768,89 +748,359 @@ namespace DeepFrozen.RPC.Invoker
             return false;
         }
 
-        private static bool IsMessageType(Type type)
-        {
-            return type != typeof(void) && !type.IsByRef && !type.IsPointer && !type.IsByRefLike && !type.ContainsGenericParameters;
-        }
-
-        private static ParameterInfo[] GetMessageParameters(MethodInfo method)
-        {
-            if (method.ContainsGenericParameters)
-                throw new Exception($"Generic Rpc Method Not Supported : {method}");
-            var args = method.GetParameters();
-            if (IsFromMethod(method))
-                args = CUtils.SubArray(args, 1);
-            if (args.Length == 0 || !IsMessageType(args[0].ParameterType))
-                throw new Exception($"Parameter Type Not Validate : {method}");
-            return args;
-        }
-
-        private static Type ValidateReturn(MethodInfo method, ParameterInfo[] args, bool binary)
-        {
-            if (method.ReturnType == typeof(void))
-            {
-                if (HasAttribute<AsyncStateMachineAttribute>(method))
-                    throw new Exception($"Async Void Rpc Method Not Supported : {method}");
-                if (args.Length == 1) return null;
-                if (args.Length != 2)
-                    throw new Exception($"Parameter Count Not Validate : {method}");
-                var callback = args[1].ParameterType;
-                if (binary)
-                {
-                    if (callback != typeof(OnRpcReturnBinary))
-                        throw new Exception($"Return Type Not Validate : {method}");
-                    return typeof(BinaryMessage);
-                }
-                if (!callback.IsGenericType || callback.GetGenericTypeDefinition() != typeof(OnRpcReturn<>))
-                    throw new Exception($"Return Type Not Validate : {method}");
-                var result = callback.GenericTypeArguments[0];
-                if (!IsMessageType(result))
-                    throw new Exception($"Return Type Not Validate : {method}");
-                return result;
-            }
-            if (args.Length != 1)
-                throw new Exception($"Parameter Count Not Validate : {method}");
-            if (method.ReturnType == typeof(Task)) return null;
-            if (!method.ReturnType.IsGenericType || method.ReturnType.GetGenericTypeDefinition() != typeof(Task<>))
-                throw new Exception($"Method Not Validate : {method}");
-            var returnType = method.ReturnType.GenericTypeArguments[0];
-            if (!IsMessageType(returnType) || (binary && returnType != typeof(BinaryMessage)))
-                throw new Exception($"Return Type Not Validate : {method}");
-            return returnType;
-        }
-
         private static bool ValidateMethod(RpcHandlerAttribute attr, MethodInfo method, out Type type_route, out Type type_return)
         {
-            var args = GetMessageParameters(method);
-            var binary = attr.IsBinary || (attr.Route == null && args[0].ParameterType == typeof(BinaryMessage));
-            var actualReturn = ValidateReturn(method, args, binary);
-            type_route = attr.Route ?? args[0].ParameterType;
-            type_return = actualReturn;
-            if (attr.Route != null)
+            var args = method.GetParameters();
+            if (args.Length > 0)
             {
-                var parameterType = binary ? typeof(BinaryMessage) : attr.Route;
-                if (args[0].ParameterType != parameterType || !IsMessageType(attr.Route))
-                    throw new Exception($"Parameter Type Not Validate : {method}");
-                if (attr.IsReturnVoid != (actualReturn == null))
-                    throw new Exception($"Return Type Not Validate : {method}");
-                if (!binary && !attr.IsReturnVoid && attr.Return != actualReturn)
-                    throw new Exception($"Return Type Not Validate : {method}");
-                // Binary handlers declare the logical wire types in the attribute.
-                type_return = attr.Return;
+                if (args[0].ParameterType == typeof(RemoteAddress))
+                {
+                    args = CUtils.SubArray(args, 1);
+                }
+                if (attr.Route != null)
+                {
+                    type_route = attr.Route;
+                    type_return = attr.Return;
+                    if (attr.IsBinary)
+                    {
+                        if (method.ReturnType == typeof(void))
+                            ValidateBinaryMethod_Sync(attr, method, args);
+                        else
+                            ValidateBinaryMethod_Async(attr, method, args);
+                        return true;
+                    }
+                    else
+                    {
+                        if (method.ReturnType == typeof(void))
+                            ValidateMethod_Sync(attr, method, args);
+                        else
+                            ValidateMethod_Async(attr, method, args);
+                        return true;
+                    }
+                }
+                else if (args.Length > 0)
+                {
+                    type_route = args[0].ParameterType;
+                    if (type_route == typeof(BinaryMessage))
+                    {
+                        if (method.ReturnType == typeof(void))
+                            ValidateBinaryMethod_Sync(out type_return, method, args);
+                        else
+                            ValidateBinaryMethod_Async(out type_return, method, args);
+                        return true;
+                    }
+                    else if (typeof(ISerializable).IsAssignableFrom(type_route))
+                    {
+                        if (method.ReturnType == typeof(void))
+                            ValidateMethod_Sync(out type_return, method, args);
+                        else
+                            ValidateMethod_Async(out type_return, method, args);
+                        return true;
+                    }
+                    else
+                    {
+                        throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                    }
+                }
             }
-            return true;
+            type_route = null;
+            type_return = null;
+            return false;
         }
-
         private static bool ValidateWormhole(WormholeHandlerAttribute attr, MethodInfo method, out Type type_route, out Type type_return)
         {
-            var args = GetMessageParameters(method);
-            if (args.Length != 1)
-                throw new Exception($"Parameter Count Not Validate : {method}");
-            type_route = args[0].ParameterType;
-            type_return = ValidateReturn(method, args, false);
-            // Wormhole requests either notify synchronously or return Task<T>.
-            return method.ReturnType == typeof(void) || type_return != null;
+            var args = method.GetParameters();
+            if (args.Length > 0)
+            {
+                if (args[0].ParameterType == typeof(RemoteAddress))
+                {
+                    args = CUtils.SubArray(args, 1);
+                }
+                if (args.Length > 0)
+                {
+                    type_route = args[0].ParameterType;
+                    if (typeof(ISerializable).IsAssignableFrom(type_route))
+                    {
+                        if (method.ReturnType == typeof(void))
+                        {
+                            type_return = null;
+                            return true;
+                        }
+                        else
+                        {
+                            if (method.ReturnType.GUID == typeof(Task<>).GUID)
+                            {
+                                var ret_gargs = method.ReturnType.GetGenericArguments();
+                                if (ret_gargs == null || ret_gargs.Length != 1)
+                                    throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                                if (typeof(ISerializable).IsAssignableFrom(ret_gargs[0]))
+                                {
+                                    type_return = ret_gargs[0];
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            type_route = null;
+            type_return = null;
+            return false;
         }
+
+        private static void ValidateMethod_Sync(RpcHandlerAttribute attr, MethodInfo method, ParameterInfo[] args)
+        {
+            if (method.ReturnType != typeof(void))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            if (HasAttribute<AsyncStateMachineAttribute>(method))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+
+            // check route //
+            if (attr.IsHandleAny)
+            {
+                if (args[0].ParameterType != typeof(ISerializable))
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                if (args[0].ParameterType != attr.Route)
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            // check return //
+            if (attr.IsReturnVoid)
+            {
+                if (args.Length != 1)
+                    throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                if (args.Length != 2)
+                    throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                // check return type //
+                {
+                    if (args[1].ParameterType.BaseType != typeof(MulticastDelegate) || args[1].ParameterType.GenericTypeArguments.Length != 1)
+                        throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                    if (args[1].ParameterType.Name != (typeof(OnRpcReturn<ISerializable>).Name))
+                        throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                    if (attr.IsHandleAny)
+                    {
+                        if (args[1].ParameterType.GenericTypeArguments[0] != typeof(ISerializable))
+                            throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                    }
+                    else
+                    {
+                        if (args[1].ParameterType.GenericTypeArguments[0] != attr.Return)
+                            throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                    }
+                    //if (args[1].ParameterType.ge)
+                }
+            }
+        }
+        private static void ValidateMethod_Async(RpcHandlerAttribute attr, MethodInfo method, ParameterInfo[] args)
+        {
+            var ret_gargs = method.ReturnType.GetGenericArguments();
+            if (method.ReturnType == typeof(Task))
+            {
+
+            }
+            else if (method.ReturnType.GUID == typeof(Task<>).GUID)
+            {
+                if (ret_gargs == null || ret_gargs.Length != 1)
+                    throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            if (args.Length != 1)
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check route //
+            if (attr.IsHandleAny)
+            {
+                if (args[0].ParameterType != typeof(ISerializable))
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                if (args[0].ParameterType != attr.Route)
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            // check return type //
+            if (ret_gargs != null && ret_gargs.Length == 1)
+            {
+                var ret_result_type = ret_gargs[0];
+                if (attr.IsHandleAny)
+                {
+                    if (ret_result_type != typeof(ISerializable))
+                        throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                }
+                else
+                {
+                    if (ret_result_type != attr.Return)
+                        throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                }
+                //if (args[1].ParameterType.ge)
+            }
+        }
+        private static void ValidateBinaryMethod_Sync(RpcHandlerAttribute attr, MethodInfo method, ParameterInfo[] args)
+        {
+            if (method.ReturnType != typeof(void))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+
+            // check route //
+            {
+                if (args[0].ParameterType != typeof(BinaryMessage))
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            // check return //
+            if (attr.IsReturnVoid)
+            {
+                if (args.Length != 1)
+                    throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                if (args.Length != 2)
+                    throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                // check return type //
+
+                {
+                    if (args[1].ParameterType != typeof(OnRpcReturnBinary))
+                        throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                }
+            }
+        }
+        private static void ValidateBinaryMethod_Async(RpcHandlerAttribute attr, MethodInfo method, ParameterInfo[] args)
+        {
+            var ret_gargs = method.ReturnType.GetGenericArguments();
+            if (method.ReturnType == typeof(Task))
+            {
+
+            }
+            else if (method.ReturnType.GUID == typeof(Task<>).GUID)
+            {
+                if (ret_gargs == null || ret_gargs.Length != 1)
+                    throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                if (ret_gargs[0] != typeof(BinaryMessage))
+                    throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            else
+            {
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            if (args.Length != 1)
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check route //
+            if (args[0].ParameterType != typeof(BinaryMessage))
+                throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+        }
+
+
+        private static void ValidateMethod_Sync(out Type type_return, MethodInfo method, ParameterInfo[] args)
+        {
+            if (method.ReturnType != typeof(void))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            if (HasAttribute<AsyncStateMachineAttribute>(method))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check route //
+            if (!typeof(ISerializable).IsAssignableFrom(args[0].ParameterType))
+                throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check return //
+            if (args.Length == 1)
+            {
+                type_return = null;
+            }
+            else if (args.Length == 2)
+            {
+                if (args[1].ParameterType.BaseType != typeof(MulticastDelegate) || args[1].ParameterType.GenericTypeArguments.Length != 1)
+                    throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                if (args[1].ParameterType.Name != (typeof(OnRpcReturn<>).Name))
+                    throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                if (!typeof(ISerializable).IsAssignableFrom(args[1].ParameterType.GenericTypeArguments[0]))
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                type_return = args[1].ParameterType.GenericTypeArguments[0];
+            }
+            else
+            {
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+        }
+        private static void ValidateMethod_Async(out Type type_return, MethodInfo method, ParameterInfo[] args)
+        {
+            var ret_gargs = method.ReturnType.GetGenericArguments();
+            if (method.ReturnType == typeof(Task))
+            {
+                type_return = null;
+            }
+            else if (method.ReturnType.GUID == typeof(Task<>).GUID)
+            {
+                if (ret_gargs == null || ret_gargs.Length != 1)
+                    throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                if (!typeof(ISerializable).IsAssignableFrom(ret_gargs[0]))
+                    throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                type_return = ret_gargs[0];
+            }
+            else
+            {
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            // check route //
+            if (args.Length != 1)
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            if (!typeof(ISerializable).IsAssignableFrom(args[0].ParameterType))
+                throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+        }
+        private static void ValidateBinaryMethod_Sync(out Type type_return, MethodInfo method, ParameterInfo[] args)
+        {
+            if (method.ReturnType != typeof(void))
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check route //
+            if (args[0].ParameterType != typeof(BinaryMessage))
+                throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            // check return //
+            if (args.Length == 1)
+            {
+                type_return = null;
+            }
+            else if (args.Length == 2)
+            {
+                if (args[1].ParameterType != typeof(OnRpcReturnBinary))
+                    throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                type_return = typeof(BinaryMessage);
+            }
+            else
+            {
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+
+        }
+        private static void ValidateBinaryMethod_Async(out Type type_return, MethodInfo method, ParameterInfo[] args)
+        {
+            var ret_gargs = method.ReturnType.GetGenericArguments();
+            if (method.ReturnType == typeof(Task))
+            {
+                type_return = null;
+            }
+            else if (method.ReturnType.GUID == typeof(Task<>).GUID)
+            {
+                if (ret_gargs == null || ret_gargs.Length != 1)
+                    throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                if (ret_gargs[0] != typeof(BinaryMessage))
+                    throw new Exception(string.Format("Return Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+                type_return = ret_gargs[0];
+            }
+            else
+            {
+                throw new Exception(string.Format("Method Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            }
+            // check route //
+            if (args.Length != 1)
+                throw new Exception(string.Format("Parameter Count Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+            if (args[0].ParameterType != typeof(BinaryMessage))
+                throw new Exception(string.Format("Parameter Type Not Validate : {0} : {1}", method.DeclaringType.FullName, method));
+        }
+
+
         #endregion
     }
 

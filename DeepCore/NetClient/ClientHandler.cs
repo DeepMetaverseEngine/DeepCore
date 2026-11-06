@@ -82,7 +82,7 @@ namespace DeepCore.NetClient
             {
                 pushHandler.Clear();
             }
-            public void Invoke(object notify)
+            public void Invoke(ISerializable notify)
             {
                 invokerMethod.Invoke(owner, notify);
             }

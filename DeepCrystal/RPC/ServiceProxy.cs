@@ -23,7 +23,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 调用RPC（带返回值）
         /// </summary>
-        void Call<RSP>(object req, OnRpcReturn<RSP> callback);
+        void Call<RSP>(ISerializable req, OnRpcReturn<RSP> callback) where RSP : ISerializable;
         /// <summary>
         /// 调用RPC（带返回值）
         /// </summary>
@@ -31,7 +31,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 调用RPC（无返回值）
         /// </summary>
-        void Invoke(object msg);
+        void Invoke(ISerializable msg);
         /// <summary>
         /// 调用RPC（无返回值）
         /// </summary>
@@ -40,7 +40,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 一次批量调用RPC（无返回值）
         /// </summary>
-        void BatchInvoke(ICollection<object> batch);
+        void BatchInvoke(ICollection<ISerializable> batch);
         /// <summary>
         /// 一次批量调用RPC（无返回值）
         /// </summary>
@@ -58,7 +58,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 调用RPC（带返回值）
         /// </summary>
-        Task<RSP> CallAsync<RSP>(object req);
+        Task<RSP> CallAsync<RSP>(ISerializable req) where RSP : ISerializable;
         /// <summary>
         /// 调用RPC（带返回值）
         /// </summary>
@@ -67,7 +67,7 @@ namespace DeepCrystal.RPC
         /// <summary>
         /// 调用RPC（无返回值，需等待对方RPC执行完毕）
         /// </summary>
-        Task InvokeAsync(object msg);
+        Task InvokeAsync(ISerializable msg);
         /// <summary>
         /// 调用RPC（无返回值，需等待对方RPC执行完毕）
         /// </summary>
@@ -290,7 +290,7 @@ namespace DeepCrystal.RPC
 
     //--------------------------------------------------------------------------------------------------------------------------------------
 
-    public delegate void OnRpcReturn<in T>(T message, Exception error = null);
+    public delegate void OnRpcReturn<in T>(T message, Exception error = null) where T : ISerializable;
     public delegate void OnRpcReturnBinary(BinaryMessage message, Exception error = null);
     public delegate void OnRpcReturnVoid(Exception error = null);
 

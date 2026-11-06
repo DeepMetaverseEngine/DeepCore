@@ -124,7 +124,7 @@ namespace Gate.Client
             //                 response.EndRead();
             //             }
         }
-        private void game_session_OnRequestEndRead(string route, Exception error, object response, object option)
+        private void game_session_OnRequestEndRead(string route, Exception error, ISerializable response, object option)
         {
             if (response is Response rsp)
             {
@@ -459,7 +459,7 @@ namespace Gate.Client
                 callback(err, response as ClientEnterServerResponse);
             });
         }
-        private void game_session_OnConnected(object token)
+        private void game_session_OnConnected(ISerializable token)
         {
             this.last_EnterServerResponse = token as ClientEnterServerResponse;
             if (this.OnGameConnected != null) this.OnGameConnected(game_session, last_EnterServerResponse);
@@ -469,7 +469,7 @@ namespace Gate.Client
             modules_OnGameClientDisconnected(reason, err);
             if (this.OnGameDisconnected != null) this.OnGameDisconnected(game_session, reason);
         }
-        private void game_session_OnRequestEnd(string route, Exception error, object response, object option)
+        private void game_session_OnRequestEnd(string route, Exception error, ISerializable response, object option)
         {
             if (response is ClientEnterGameResponse enter && enter.IsSuccess)
             {

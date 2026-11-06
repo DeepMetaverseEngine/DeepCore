@@ -177,9 +177,9 @@ namespace DeepCore.Pomelo
         }
         public abstract object BodyObject { get; }
         public abstract Type BodyType { get; }
-        public abstract object GetBody();
+        public abstract ISerializable GetBody();
         //--------------------------------------------------------------------------------------------------------------------
-        protected void BeginEncodeBody(IOutputStream stream, object msg, out TypeCodec codec)
+        protected void BeginEncodeBody(IOutputStream stream, ISerializable msg, out TypeCodec codec)
         {
             codec = stream.Factory.GetCodec(msg.GetType());
             if (codec != null)
@@ -229,7 +229,7 @@ namespace DeepCore.Pomelo
         //--------------------------------------------------------------------------------------------------------------------
 
         // 
-        //         protected void DoEncodeBody(IOutputStream stream, object msg)
+        //         protected void DoEncodeBody(IOutputStream stream, ISerializable msg)
         //         {
         //             var codec = stream.Factory.GetCodec(msg.GetType());
         //             if (codec != null)
@@ -242,12 +242,12 @@ namespace DeepCore.Pomelo
         //             }
         // 
         //         }
-        //         protected void DoDecodeBody(IInputStream stream, out object msg)
+        //         protected void DoDecodeBody(IInputStream stream, out ISerializable msg)
         //         {
         //             var codec = stream.Factory.GetCodec(this.MsgRoute);
         //             if (codec != null)
         //             {
-        //                 msg = (object)DeepActivator.CreateInstance(codec.MessageType);
+        //                 msg = (ISerializable)DeepActivator.CreateInstance(codec.MessageType);
         //                 codec.DoRead(stream, msg);
         //             }
         //             else
@@ -303,7 +303,7 @@ namespace DeepCore.Pomelo
     }
     public class SystemHandshake : SystemMessage
     {
-        public object user;
+        public ISerializable user;
         public string local_info;
         public override string ToString()
         {
@@ -311,7 +311,7 @@ namespace DeepCore.Pomelo
         }
         public override void DoDecode(IInputStream stream)
         {
-            this.user = stream.GetObjAny();
+            this.user = stream.GetObjAs<ISerializable>();
             this.local_info = stream.GetUTF();
         }
         public override void DoEncode(IOutputStream stream)
@@ -322,7 +322,7 @@ namespace DeepCore.Pomelo
     }
     public class SystemHandshakeAck : SystemMessage
     {
-        public object token;
+        public ISerializable token;
         public string remote_info;
         public int heartbeat_interval_ms;
         public override string ToString()
@@ -331,7 +331,7 @@ namespace DeepCore.Pomelo
         }
         public override void DoDecode(IInputStream stream)
         {
-            this.token = stream.GetObjAny();
+            this.token = stream.GetObjAs<ISerializable>();
             this.remote_info = stream.GetUTF();
             this.heartbeat_interval_ms = stream.GetVS32();
         }

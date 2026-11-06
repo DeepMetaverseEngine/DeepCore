@@ -41,7 +41,7 @@ namespace DeepCore.Event.Debug
             Server.Dispose();
         }
 
-        private Task<ValidateResult> Server_OnSessionValidateAsync(ISession session, object user)
+        private Task<ValidateResult> Server_OnSessionValidateAsync(ISession session, IO.ISerializable user)
         {
             var all = new List<EventCollectionData>(Runtime.AllEvents.ConvertAll<IEventExecutorCollection, EventCollectionData>(e => ToData(e)));
             var total = new EventRuntimeState()

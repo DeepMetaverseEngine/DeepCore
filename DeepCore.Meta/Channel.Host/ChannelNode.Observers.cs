@@ -54,7 +54,7 @@ namespace DeepCore.Meta.Channel.Host
             return null;
         }
 
-        public void Broadcast(object msg)
+        public void Broadcast(ISerializable msg)
         {
             _observers.ForEachChildren(obj => obj.PostSessionS2C(msg));
         }

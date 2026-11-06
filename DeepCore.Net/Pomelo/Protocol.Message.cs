@@ -47,7 +47,7 @@ namespace DeepCore.Pomelo
     {
         //-----------------------------------------------------------
         private readonly MemoryOutputStream buffer_stream;
-        private object sending_msg;
+        private ISerializable sending_msg;
         private SystemMessage sending_sys;
         private BinaryMessage sending_bin;
         public object SendingObject { get; private set; }
@@ -61,7 +61,7 @@ namespace DeepCore.Pomelo
         }
         public override object BodyObject => SendingObject;
         public override Type BodyType => SendingObject?.GetType();
-        public override object GetBody() => sending_msg;
+        public override ISerializable GetBody() => sending_msg;
         protected override void Disposing()
         {
             this.BufferLength = FIXED_HEAD_SIZE;
@@ -107,10 +107,8 @@ namespace DeepCore.Pomelo
             }
             return BufferLength;
         }
-        public int InitWithMessage(MessageType msg_type, uint send_id, object msg)
+        public int InitWithMessage(MessageType msg_type, uint send_id, ISerializable msg)
         {
-            if (msg is BinaryMessage binary)
-                return InitWithMessage(msg_type, send_id, binary);
             this.InitWithMessage(msg_type, send_id);
             this.sending_msg = msg;
             this.SendingObject = msg;
@@ -191,7 +189,7 @@ namespace DeepCore.Pomelo
     {
         //-----------------------------------------------------------
         private readonly MemoryInputStream buffer_stream;
-        private object readed_msg;
+        private ISerializable readed_msg;
         private SystemMessage readed_sys;
         private BinaryMessage readed_bin;
         public object ReceivedObject { get; private set; }
@@ -237,8 +235,8 @@ namespace DeepCore.Pomelo
             }
             finally { buffer.Position = p; }
         }
-        public override object GetBody() => ReadBody();
-        public object ReadBody()
+        public override ISerializable GetBody() => ReadBody();
+        public ISerializable ReadBody()
         {
             if (readed_msg == null)
             {
@@ -254,7 +252,7 @@ namespace DeepCore.Pomelo
                     if (codec != null)
                     {
                         buffer.Position = this.BodyStartPistion;
-                        readed_msg = codec.DoCreate(codec.MessageType);
+                        readed_msg = (ISerializable)codec.DoCreate(codec.MessageType);
                         buffer_stream.DecodeSerializable(codec, in readed_msg);
                         ReceivedObject = readed_msg;
                     }

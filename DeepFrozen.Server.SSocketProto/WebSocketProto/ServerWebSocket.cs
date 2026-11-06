@@ -231,7 +231,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             return false;
         }
         //------------------------------------------------------------------------------
-        public void Broadcast(object message)
+        public void Broadcast(ISerializable message)
         {
             var list = new List<WSNetSession>(sessions.Values);
             {
@@ -345,7 +345,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
         internal async Task cb_SessionReceived(WSNetSession session, IRecvMessage recv)
         {
             BinaryMessage bin = BinaryMessage.NULL;
-            object ser = null;
+            ISerializable ser = null;
             uint sendID = recv.MsgSendID;
             if (event_OnSessionReceivedBinary != null || event_OnSessionRequestBinaryAsync != null)
             {
@@ -700,7 +700,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
 
             private int request_indexer = 0;
             private ConcurrentDictionary<int, List<MessageHandler>> listening = new ConcurrentDictionary<int, List<MessageHandler>>();
-            private ConcurrentDictionary<uint, TaskCompletionSource<object>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<object>>();
+            private ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>>();
             private ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>> request_bin = new ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>>();
 
             private void recv_InvokeListening(IRecvMessage recv)
@@ -816,7 +816,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
                 return false;
             }
 
-            internal async Task<bool> InternalSend(object msg, MessageType msgType, uint sendID)
+            internal async Task<bool> InternalSend(ISerializable msg, MessageType msgType, uint sendID)
             {
                 using (var send = WSServer.MessagePool.AllocSend())
                 {
@@ -832,7 +832,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
                     return await this.InternalSend(send);
                 }
             }
-            private async Task<bool> SendHandshake(object token = null)
+            private async Task<bool> SendHandshake(ISerializable token = null)
             {
                 using (var send = WSServer.MessagePool.AllocSend())
                 {
@@ -903,7 +903,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             //------------------------------------------------------------------------------
             #region Implements Send
 
-            public void Send(object message)
+            public void Send(ISerializable message)
             {
                 this.InternalSend(message, MessageType.MSG_NOTIFY, 0).Forget();
             }
@@ -911,7 +911,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             {
                 this.InternalSend(message, MessageType.MSG_NOTIFY, 0).Forget();
             }
-            public void SendResponse(object response, uint sendID)
+            public void SendResponse(ISerializable response, uint sendID)
             {
                 this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID).Forget();
             }
@@ -919,7 +919,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             {
                 this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID).Forget();
             }
-            public async Task<bool> SendAsync(object message)
+            public async Task<bool> SendAsync(ISerializable message)
             {
                 return await this.InternalSend(message, MessageType.MSG_NOTIFY, 0);
             }
@@ -927,7 +927,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             {
                 return await this.InternalSend(message, MessageType.MSG_NOTIFY, 0);
             }
-            public async Task<bool> SendResponseAsync(object response, uint sendID)
+            public async Task<bool> SendResponseAsync(ISerializable response, uint sendID)
             {
                 return await this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID);
             }
@@ -935,12 +935,12 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
             {
                 return await this.InternalSend(response, MessageType.MSG_RESPONSE_S2C, sendID);
             }
-            public async Task<T> SendRequestAsync<T>(object request)
+            public async Task<T> SendRequestAsync<T>(ISerializable request) where T : ISerializable
             {
                 if (!WSServer.EnableRequest) throw new NotImplementedException();
                 var sendID = (uint)Interlocked.Increment(ref request_indexer);
                 var timeout = TimeSpan.FromMilliseconds(WSServer.RequestTimeoutMS);
-                var tcs = WSServer.TcsPool.CreateTaskCompletionSource<object>(request + " : SendRequestAsync(object)", null, timeout);
+                var tcs = WSServer.TcsPool.CreateTaskCompletionSource<ISerializable>(request + " : SendRequestAsync(ISerializable)", null, timeout);
                 request_msg.TryAdd(sendID, tcs);
                 if (!await this.InternalSend(request, MessageType.MSG_RPC_REQUEST_S2C, sendID))
                 {
@@ -964,7 +964,7 @@ namespace DeepFrozen.Server.SSocketProto.WebSocketProto
                 }
                 return await tcs.Task;
             }
-            public IMessageHandler HandleMessage<T>(int route, Action<T, uint> action)
+            public IMessageHandler HandleMessage<T>(int route, Action<T, uint> action) where T : ISerializable
             {
                 var handler = new MessageHandler(route, this, (msg, sid) => { action((T)msg, sid); }, null);
                 AddListening(handler);

@@ -23,10 +23,10 @@ namespace DeepCrystal.RPC
         /// 发送进程级别广播
         /// </summary>
         /// <param name="msg"></param>
-        void BroadcastAppMessage(object msg);
+        void BroadcastAppMessage(ISerializable msg);
         /// <summary>
         /// 接收进程级别广播
         /// </summary>
-        event Action<object> OnAppMessage;
+        event Action<ISerializable> OnAppMessage;
     }
 }

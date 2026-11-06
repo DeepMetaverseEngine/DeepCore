@@ -38,8 +38,8 @@ namespace DeepCore.NetClient
         public Logger Log { get { return log; } }
         public string ConnectAddress { get; protected set; }
         public TimeSpan ConnectTimeout { get; protected set; }
-        public object ConnectUser { get; protected set; }
-        public object ConnectedToken { get; protected set; }
+        public ISerializable ConnectUser { get; protected set; }
+        public ISerializable ConnectedToken { get; protected set; }
         public bool Connected { get; protected set; }
         public object UserTag { get; set; }
         bool INetSession.IsConnected => adapter == null ? false : adapter.IsConnected;
@@ -86,7 +86,7 @@ namespace DeepCore.NetClient
             tasks.ProcessMessages(this);
         }
         //---------------------------------------------------------------------------------------------------------------------
-        public virtual bool Connect(string address, TimeSpan timeout, object user = null, Action<Exception, object> callback = null)
+        public virtual bool Connect(string address, TimeSpan timeout, ISerializable user = null, Action<Exception, ISerializable> callback = null)
         {
             NetClientFactory.TryAddressMapping(address, out address);
             this.adapter = InitAdapter(address);
@@ -96,7 +96,7 @@ namespace DeepCore.NetClient
             this.ConnectUser = user;
             return this.adapter.Connect(address, (int)timeout.TotalMilliseconds, user, callback);
         }
-        public virtual Task<object> ConnectAsync(string address, TimeSpan timeout, object user = null)
+        public virtual Task<ISerializable> ConnectAsync(string address, TimeSpan timeout, ISerializable user = null)
         {
             NetClientFactory.TryAddressMapping(address, out address);
             this.adapter = InitAdapter(address);
@@ -115,7 +115,7 @@ namespace DeepCore.NetClient
         /// <param name="timeout"></param>
         /// <param name="user"></param>
         /// <param name="callback"></param>
-        public bool Connect(string host, int port, TimeSpan timeout, object user = null, Action<Exception, object> callback = null)
+        public bool Connect(string host, int port, TimeSpan timeout, ISerializable user = null, Action<Exception, ISerializable> callback = null)
         {
             return Connect($"{host}:{port}", timeout, user, callback);
         }
@@ -126,7 +126,7 @@ namespace DeepCore.NetClient
         /// <param name="port"></param>
         /// <param name="timeout"></param>
         /// <param name="user"></param>
-        public Task<object> ConnectAsync(string host, int port, TimeSpan timeout, object user = null)
+        public Task<ISerializable> ConnectAsync(string host, int port, TimeSpan timeout, ISerializable user = null)
         {
             return ConnectAsync($"{host}:{port}", timeout, user);
         }
@@ -210,7 +210,7 @@ namespace DeepCore.NetClient
         /// <param name="req">发送的请求</param>
         /// <param name="cb">监听返回</param>
         /// <param name="state">监听状态</param>
-        protected bool InternalRequest(object req, Action<Exception, object> cb, bool infinity, object state)
+        protected bool InternalRequest(ISerializable req, Action<Exception, ISerializable> cb, bool infinity, object state)
         {
             var c = codec.GetCodec(req.GetType());
             if (c == null)
@@ -250,20 +250,20 @@ namespace DeepCore.NetClient
             return InternalRequestBinary(data, action, false);
         }
         //-----------------------------------------------------------------------------------------------------------------
-        public bool Request(object req, Action<Exception, object> cb, object state = null)
+        public bool Request(ISerializable req, Action<Exception, ISerializable> cb, object state = null)
         {
             return this.InternalRequest(req, cb, false, state);
         }
-        public bool Request<RSP>(object req, Action<Exception, RSP> cb, object state = null)
+        public bool Request<RSP>(ISerializable req, Action<Exception, RSP> cb, object state = null) where RSP : ISerializable
         {
-            return this.InternalRequest(req, (err, rsp) => { cb(err, err == null ? (RSP)rsp : default); }, false, state);
+            return this.InternalRequest(req, (err, rsp) => { cb(err, (RSP)rsp); }, false, state);
         }
         //-----------------------------------------------------------------------------------------------------------------
-        public bool Request(object req, Action<TResponse<object>> cb, object state = null)
+        public bool Request(ISerializable req, Action<TResponse<ISerializable>> cb, object state = null)
         {
-            return this.InternalRequest(req, (err, rsp) => { cb(new TResponse<object>() { err = err, rsp = rsp, state = state }); }, false, state);
+            return this.InternalRequest(req, (err, rsp) => { cb(new TResponse<ISerializable>() { err = err, rsp = rsp, state = state }); }, false, state);
         }
-        public bool Request<RSP>(object req, Action<TResponse<RSP>> cb, object state = null)
+        public bool Request<RSP>(ISerializable req, Action<TResponse<RSP>> cb, object state = null) where RSP : ISerializable
         {
             return this.Request<RSP>(req, (err, rsp) => { cb(new TResponse<RSP>() { err = err, rsp = rsp, state = state }); }, state);
         }
@@ -275,28 +275,28 @@ namespace DeepCore.NetClient
         {
             return InternalRequestBinary(data, action, true);
         }
-        public bool Demand(object req, Action<Exception, object> cb, object state = null)
+        public bool Demand(ISerializable req, Action<Exception, ISerializable> cb, object state = null)
         {
             return this.InternalRequest(req, cb, true, state);
         }
         /// <summary>
         /// 永久等待返回
         /// </summary>
-        public bool Demand<RSP>(object req, Action<Exception, RSP> cb, object state = null)
+        public bool Demand<RSP>(ISerializable req, Action<Exception, RSP> cb, object state = null) where RSP : ISerializable
         {
-            return this.InternalRequest(req, (err, rsp) => { cb(err, err == null ? (RSP)rsp : default); }, true, state);
+            return this.InternalRequest(req, (err, rsp) => { cb(err, (RSP)rsp); }, true, state);
         }
         /// <summary>
         /// 永久等待返回
         /// </summary>
-        public bool Demand(object req, Action<TResponse<object>> cb, object state = null)
+        public bool Demand(ISerializable req, Action<TResponse<ISerializable>> cb, object state = null)
         {
-            return this.InternalRequest(req, (err, rsp) => { cb(new TResponse<object>() { err = err, rsp = rsp, state = state }); }, true, state);
+            return this.InternalRequest(req, (err, rsp) => { cb(new TResponse<ISerializable>() { err = err, rsp = rsp, state = state }); }, true, state);
         }
         /// <summary>
         /// 永久等待返回
         /// </summary>
-        public bool Demand<RSP>(object req, Action<TResponse<RSP>> cb, object state = null)
+        public bool Demand<RSP>(ISerializable req, Action<TResponse<RSP>> cb, object state = null) where RSP : ISerializable
         {
             return this.Demand<RSP>(req, (err, rsp) => { cb(new TResponse<RSP>() { err = err, rsp = rsp, state = state }); }, state);
         }
@@ -311,9 +311,9 @@ namespace DeepCore.NetClient
             }, false);
             return tcs.Task;
         }
-        public Task<object> RequestAsync(object req, object state = null)
+        public Task<ISerializable> RequestAsync(ISerializable req, object state = null)
         {
-            var tcs = CreateTCS<object>("RequestAsync", false);
+            var tcs = CreateTCS<ISerializable>("RequestAsync", false);
             this.InternalRequest(req, (err, rsp) =>
             {
                 if (err != null) { tcs.TrySetException(err); }
@@ -321,7 +321,7 @@ namespace DeepCore.NetClient
             }, false, state);
             return tcs.Task;
         }
-        public Task<RSP> RequestAsync<RSP>(object req, object state = null)
+        public Task<RSP> RequestAsync<RSP>(ISerializable req, object state = null) where RSP : ISerializable
         {
             var tcs = CreateTCS<RSP>("RequestAsync", false);
             this.Request<RSP>(req, (err, rsp) =>
@@ -348,9 +348,9 @@ namespace DeepCore.NetClient
         /// <summary>
         /// 永久等待返回
         /// </summary>
-        public Task<object> DemandAsync(object req, object state = null)
+        public Task<ISerializable> DemandAsync(ISerializable req, object state = null)
         {
-            var tcs = CreateTCS<object>("DemandAsync", true);
+            var tcs = CreateTCS<ISerializable>("DemandAsync", true);
             this.InternalRequest(req, (err, rsp) =>
             {
                 if (err != null) { tcs.TrySetException(err); }
@@ -361,7 +361,7 @@ namespace DeepCore.NetClient
         /// <summary>
         /// 永久等待返回
         /// </summary>
-        public Task<RSP> DemandAsync<RSP>(object req, object state = null)
+        public Task<RSP> DemandAsync<RSP>(ISerializable req, object state = null) where RSP : ISerializable
         {
             var tcs = CreateTCS<RSP>("DemandAsync", true);
             this.Demand<RSP>(req, (err, rsp) =>
@@ -376,7 +376,7 @@ namespace DeepCore.NetClient
         /// <summary>
         /// 发送通知消息
         /// </summary>
-        public void Notify(object msg)
+        public void Notify(ISerializable msg)
         {
             this.send(msg, MessageType.MSG_NOTIFY, 0);
         }
@@ -390,7 +390,7 @@ namespace DeepCore.NetClient
         }
 
         //-----------------------------------------------------------------------------------------------------------------
-        public IPushHandler Listen<T>(Action<IPushHandler, T> action, bool recursion_base_type = true)
+        public IPushHandler Listen<T>(Action<IPushHandler, T> action, bool recursion_base_type = true) where T : ISerializable
         {
             var c = codec.GetCodec(typeof(T));
             if (c != null)
@@ -402,7 +402,7 @@ namespace DeepCore.NetClient
                 throw new Exception($"Can not found type '{typeof(T)}' in codec!!!");
             }
         }
-        public IPushHandler Listen(Type type, Action<IPushHandler, object> action, bool recursion_base_type = true)
+        public IPushHandler Listen(Type type, Action<IPushHandler, ISerializable> action, bool recursion_base_type = true)
         {
             var c = codec.GetCodec(type);
             if (c != null)
@@ -426,7 +426,7 @@ namespace DeepCore.NetClient
         /// <param name="action">监听回调</param>
         /// <param name="recursion_base_type">一并监听所有子类型</param>
         /// <returns></returns>
-        public IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true)
+        public IPushHandler Listen<T>(Action<T> action, bool recursion_base_type = true) where T : ISerializable
         {
             var c = codec.GetCodec(typeof(T));
             if (c != null)
@@ -445,7 +445,7 @@ namespace DeepCore.NetClient
         /// <param name="action">监听回调</param>
         /// <param name="recursion_base_type">一并监听所有子类型</param>
         /// <returns></returns>
-        public IPushHandler Listen(Type type, Action<object> action, bool recursion_base_type = true)
+        public IPushHandler Listen(Type type, Action<ISerializable> action, bool recursion_base_type = true)
         {
             var c = codec.GetCodec(type);
             if (c != null)
@@ -469,14 +469,14 @@ namespace DeepCore.NetClient
             return listen_push(route, null, (handler, push) => { action(push); }, recursion_base_type);
         }
 
-        public void ListenOnce<T>(Action<T> action, bool recursion_base_type = true)
+        public void ListenOnce<T>(Action<T> action, bool recursion_base_type = true) where T : ISerializable
         {
             var func = new Action<IPushHandler, T>((handler, evt) => handler.Dispose());
             Listen<T>(func, recursion_base_type);
         }
-        public void ListenOnce(Type type, Action<object> action, bool recursion_base_type = true)
+        public void ListenOnce(Type type, Action<ISerializable> action, bool recursion_base_type = true)
         {
-            var func = new Action<IPushHandler, object>((handler, evt) => handler.Dispose());
+            var func = new Action<IPushHandler, ISerializable>((handler, evt) => handler.Dispose());
             Listen(type, func, recursion_base_type);
         }
         public void ListenBinaryOnce(int route, Action<BinaryMessage> action, bool recursion_base_type = true)
@@ -486,11 +486,11 @@ namespace DeepCore.NetClient
         }
 
         //-----------------------------------------------------------------------------------------------------------------
-        public IRpcRequestHandler HandleRpcRequest(Func<object, Action<object>, bool> handle)
+        public IRpcRequestHandler HandleRpcRequest(Func<ISerializable, Action<ISerializable>, bool> handle)
         {
             return this.listen_request(handle, null);
         }
-        public IRpcRequestHandler HandleRpcRequest<REQ>(Func<REQ, Action<object>, bool> handle)
+        public IRpcRequestHandler HandleRpcRequest<REQ>(Func<REQ, Action<ISerializable>, bool> handle) where REQ : ISerializable
         {
             return this.listen_request((req, cb) =>
             {
@@ -507,7 +507,7 @@ namespace DeepCore.NetClient
         #region ProcessMessages
 
 
-        protected internal bool send(object msg, MessageType msgType, uint send_id)
+        protected internal bool send(ISerializable msg, MessageType msgType, uint send_id)
         {
             try
             {
@@ -663,7 +663,7 @@ namespace DeepCore.NetClient
                 }
             }
         }
-        private void listen_response(string route, uint send_id, bool infinity, Action<NetException, object> cb)
+        private void listen_response(string route, uint send_id, bool infinity, Action<NetException, ISerializable> cb)
         {
             if (send_id > 0 && cb != null)
             {
@@ -684,7 +684,7 @@ namespace DeepCore.NetClient
             }
         }
 
-        private void process_Response(object rsp, RequestHandler cb)
+        private void process_Response(ISerializable rsp, RequestHandler cb)
         {
 
             cb.Invoke(rsp);
@@ -722,10 +722,10 @@ namespace DeepCore.NetClient
                     else
                     {
                         object response = msg.ReadBody();
-                        if (response != null)
+                        if (response is ISerializable rsp)
                         {
-                            this.addLastResponse(response);
-                            TaskQueue.Enqueue((this, cb, rsp: response), static (st) =>
+                            this.addLastResponse(rsp);
+                            TaskQueue.Enqueue((this, cb, rsp), static (st) =>
                             {
                                 st.Item1.process_Response(st.rsp, st.cb);
                             });
@@ -755,7 +755,7 @@ namespace DeepCore.NetClient
         public event MainHandleNotifyHandler MainHandleNotify;
 
         private HashMap<int, List<PushHandler>> push_handler = new HashMap<int, List<PushHandler>>();
-        private PushHandler listen_push(int route, Action<IPushHandler, object> cb, Action<IPushHandler, BinaryMessage> cbb, bool recursion_base_type)
+        private PushHandler listen_push(int route, Action<IPushHandler, ISerializable> cb, Action<IPushHandler, BinaryMessage> cbb, bool recursion_base_type)
         {
             var ret = new PushHandler(this, route, cb, cbb, recursion_base_type);
             lock (push_handler)
@@ -824,7 +824,7 @@ namespace DeepCore.NetClient
 
         private List<PushHandler> invoking_PushHandler = new List<PushHandler>();
 
-        private void process_MainHandleNotify(object push, MainHandleNotifyHandler handler)
+        private void process_MainHandleNotify(ISerializable push, MainHandleNotifyHandler handler)
         {
             try
             {
@@ -835,7 +835,7 @@ namespace DeepCore.NetClient
                 log.Error($"process_MainHandleNotify Error : MsgType={push?.GetType()}", e);
             }
         }
-        private void process_PushHandler(object push, PushHandler handler)
+        private void process_PushHandler(ISerializable push, PushHandler handler)
         {
             handler.Invoke(push);
         }
@@ -881,10 +881,10 @@ namespace DeepCore.NetClient
                                 else
                                 {
                                     var push = msg.ReadBody();
-                                    if (push != null)
+                                    if (push is ISerializable ntf)
                                     {
-                                        this.addLastResponse(push);
-                                        TaskQueue.Enqueue((this, ntf: push, handler), static (st) =>
+                                        this.addLastResponse(ntf);
+                                        TaskQueue.Enqueue((this, ntf, handler), static (st) =>
                                         {
                                             st.Item1.process_PushHandler(st.ntf, st.handler);
                                         });
@@ -917,7 +917,7 @@ namespace DeepCore.NetClient
         #region process_rpc_request S->C
 
         private readonly List<RpcRequestHandler> rpc_request_handler = new List<RpcRequestHandler>();
-        private RpcRequestHandler listen_request(Func<object, Action<object>, bool> cb, Func<BinaryMessage, Action<BinaryMessage>, bool> cbb)
+        private RpcRequestHandler listen_request(Func<ISerializable, Action<ISerializable>, bool> cb, Func<BinaryMessage, Action<BinaryMessage>, bool> cbb)
         {
             var ret = new RpcRequestHandler(this, cb, cbb);
             lock (push_handler)
@@ -941,7 +941,7 @@ namespace DeepCore.NetClient
             }
         }
 
-        private void process_Request(List<RpcRequestHandler> invoking, BinaryMessage req_bin, object req_msg, uint sendID)
+        private void process_Request(List<RpcRequestHandler> invoking, BinaryMessage req_bin, ISerializable req_msg, uint sendID)
         {
             foreach (var handler in invoking)
             {
@@ -957,7 +957,7 @@ namespace DeepCore.NetClient
         }
         protected virtual void net_process_request(IRecvMessage msg)
         {
-            object req_msg = null;
+            ISerializable req_msg = null;
             BinaryMessage req_bin = BinaryMessage.NULL;
             uint sendID = msg.MsgSendID;
             List<RpcRequestHandler> invoking = null;
@@ -1068,7 +1068,7 @@ namespace DeepCore.NetClient
         {
             if (async_event_OnError != null) { async_event_OnError.Invoke(err); }
         }
-        private bool onBeforeRequest(string route, object req, object option)
+        private bool onBeforeRequest(string route, ISerializable req, object option)
         {
             if (event_OnBeforeRequest != null)
             {
@@ -1084,15 +1084,15 @@ namespace DeepCore.NetClient
             }
             return true;
         }
-        private void onRequestStart(string route, object req, object option)
+        private void onRequestStart(string route, ISerializable req, object option)
         {
             event_RequestStartEvent?.Invoke(route, req, option);
         }
-        private void onRequestEnd(string route, NetException excep, object response, object option)
+        private void onRequestEnd(string route, NetException excep, ISerializable response, object option)
         {
             event_RequestEndEvent?.Invoke(route, excep, response, option);
         }
-        private void adapter_OnConnected(SystemHandshakeAck ack, object token)
+        private void adapter_OnConnected(SystemHandshakeAck ack, ISerializable token)
         {
             this.Connected = true;
             this.ConnectedToken = token;
@@ -1124,8 +1124,7 @@ namespace DeepCore.NetClient
         private void adapter_OnSentMessage(ISendMessage obj)
         {
             var sent = OnMessageSent;
-            var msg = obj.BodyObject;
-            if (sent != null && obj.PkgType == PackageType.PKG_MESSAGE && msg != null && !(msg is BinaryMessage))
+            if (sent != null && obj.BodyObject is ISerializable msg)
             {
                 this.TaskQueue.Enqueue((sent, msg), static (t, st) =>
                 {
@@ -1198,7 +1197,7 @@ namespace DeepCore.NetClient
         /// <summary>
         /// 已连线
         /// </summary>
-        public event Action<object> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
+        public event Action<ISerializable> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
         /// <summary>
         /// 已断线
         /// </summary>
@@ -1214,7 +1213,7 @@ namespace DeepCore.NetClient
         private BeforeRequestHandler event_OnBeforeRequest;
         private RequestStartHandler event_RequestStartEvent;
         private RequestEndHandler event_RequestEndEvent;
-        private Action<object> event_OnConnected;
+        private Action<ISerializable> event_OnConnected;
         private Action<CloseReason, string> event_OnDisconnected;
         //-----------------------------------------------------------------------------------------------------------------
         protected virtual void disposing_events()
@@ -1239,7 +1238,7 @@ namespace DeepCore.NetClient
     }
 
 
-    public delegate void MainHandleNotifyHandler(object ntf);
+    public delegate void MainHandleNotifyHandler(ISerializable ntf);
 
     /// <summary>
     /// 网络线程立即回调收到消息，返回True拦截消息
@@ -1252,9 +1251,9 @@ namespace DeepCore.NetClient
     public delegate void HandleBodyImmediately(object message);
 
 
-    public delegate void MessageSentHandler(INetClient sender, object msg);
-    public delegate bool BeforeRequestHandler(string route, object request, object option);
-    public delegate void RequestStartHandler(string route, object request, object option);
-    public delegate void RequestEndHandler(string route, Exception error, object response, object option);
+    public delegate void MessageSentHandler(INetClient sender, ISerializable msg);
+    public delegate bool BeforeRequestHandler(string route, ISerializable request, object option);
+    public delegate void RequestStartHandler(string route, ISerializable request, object option);
+    public delegate void RequestEndHandler(string route, Exception error, ISerializable response, object option);
 
 }

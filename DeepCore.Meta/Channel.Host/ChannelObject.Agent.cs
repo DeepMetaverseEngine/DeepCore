@@ -21,7 +21,7 @@ namespace DeepCore.Meta.Channel.Host
                 HandleSessionC2S(new SessionPostChannelC2S() { messages = Add.update?.messages });
             }
         }
-        protected override void HandleSessionC2S(object post)
+        protected override void HandleSessionC2S(ISerializable post)
         {
             if (post is ClientPostChannelC2S a2s)
             {

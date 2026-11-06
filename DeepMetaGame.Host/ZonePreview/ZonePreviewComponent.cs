@@ -143,7 +143,7 @@ namespace DeepCore.Game3D.Host.ZonePreview
         /// </summary>
         /// <param name="data"></param>
         /// <returns></returns>
-        public virtual bool TryProcessPreviewMessage(object data)
+        public virtual bool TryProcessPreviewMessage(ISerializable data)
         {
             if (data is PreviewUpdate preview)
             {

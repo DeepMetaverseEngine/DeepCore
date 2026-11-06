@@ -100,10 +100,10 @@ namespace DeepCore.NetClient
         public int Route { get { return route; } }
         public readonly INetClient client;
         public readonly int route;
-        private Action<IPushHandler, object> callback;
+        private Action<IPushHandler, ISerializable> callback;
         private Action<IPushHandler, BinaryMessage> callback_bin;
 
-        public PushHandler(INetClient client, int route, Action<IPushHandler, object> cb, Action<IPushHandler, BinaryMessage> cbb, bool recursion)
+        public PushHandler(INetClient client, int route, Action<IPushHandler, ISerializable> cb, Action<IPushHandler, BinaryMessage> cbb, bool recursion)
         {
             this.client = client;
             this.route = route;
@@ -112,7 +112,7 @@ namespace DeepCore.NetClient
             this.IsClear = false;
             this.IsRecursion = recursion;
         }
-        internal void Invoke(object data)
+        internal void Invoke(ISerializable data)
         {
             try
             {
@@ -158,10 +158,10 @@ namespace DeepCore.NetClient
         public bool IsBinary { get { return callback_bin != null; } }
         public bool IsClear { get; private set; }
         internal readonly INetClient client;
-        private Func<object, Action<object>, bool> callback;
+        private Func<ISerializable, Action<ISerializable>, bool> callback;
         private Func<BinaryMessage, Action<BinaryMessage>, bool> callback_bin;
 
-        internal RpcRequestHandler(INetClient client, Func<object, Action<object>, bool> cb, Func<BinaryMessage, Action<BinaryMessage>, bool> cbb)
+        internal RpcRequestHandler(INetClient client, Func<ISerializable, Action<ISerializable>, bool> cb, Func<BinaryMessage, Action<BinaryMessage>, bool> cbb)
         {
             this.client = client;
             this.callback = cb;
@@ -174,7 +174,7 @@ namespace DeepCore.NetClient
             this.callback = null;
             this.callback_bin = null;
         }
-        internal bool Invoke(object data, uint sendID)
+        internal bool Invoke(ISerializable data, uint sendID)
         {
             try
             {
@@ -232,11 +232,11 @@ namespace DeepCore.NetClient
         public readonly string Route;
         private readonly INetClient client;
         private readonly uint send_id;
-        private readonly Action<NetException, object> callback;
+        private readonly Action<NetException, ISerializable> callback;
         private readonly Action<NetException, BinaryMessage> callback_bin;
         private readonly double start_time_ms;
         private readonly bool infinity;
-        internal RequestHandler(INetClient client, string route, uint send_id, bool infinity, Action<NetException, object> callback, Action<NetException, BinaryMessage> callback_bin)
+        internal RequestHandler(INetClient client, string route, uint send_id, bool infinity, Action<NetException, ISerializable> callback, Action<NetException, BinaryMessage> callback_bin)
         {
             this.client = client;
             this.Route = route;
@@ -247,7 +247,7 @@ namespace DeepCore.NetClient
             this.start_time_ms = CUtils.TickTimeMS;
         }
 
-        internal void Invoke(object data)
+        internal void Invoke(ISerializable data)
         {
             try
             {
@@ -293,7 +293,7 @@ namespace DeepCore.NetClient
             return false;
         }
     }
-    //     public struct TResponse<T>
+    //     public struct TResponse<T> where T : ISerializable
     //     {
     //         public T rsp;
     //         public PomeloException err;

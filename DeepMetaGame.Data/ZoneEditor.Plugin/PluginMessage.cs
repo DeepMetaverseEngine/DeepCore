@@ -25,7 +25,7 @@ namespace DeepMetaGame.Data.ZoneEditor
     public class MsgUnityToken : Notify
     {
         public IntPtr KeepHWND;
-        public object State;
+        public ISerializable State;
     }
     public class MsgUnityIsReady : Notify
     {

@@ -521,7 +521,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 bin = (BinaryMessage)message;
                 return true;
             }
-            if (message is object req)
+            if (message is ISerializable req)
             {
                 bin = rpcCodec.ToBinary(req);
                 return true;
@@ -554,7 +554,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 this.ForEachLocalServicesByType(serviceType, svc => svc.r2s_PushWormhole(from, message));
             }
         }
-        protected void local_HandleRpcNotifyWithType(RemoteAddress from, string serviceType, object msg)
+        protected void local_HandleRpcNotifyWithType(RemoteAddress from, string serviceType, ISerializable msg)
         {
             if (string.IsNullOrEmpty(serviceType))
             {
@@ -726,7 +726,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 {
                     return rbin;
                 }
-                else if (ret is object ntf)
+                else if (ret is ISerializable ntf)
                 {
                     return rpcCodec.ToBinary(ntf);
                 }
@@ -775,7 +775,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
 
         //-------------------------------------------------------------------------------------------------------------------
         #region Rpc : Local -> Remote
-        protected internal virtual void s2r_RpcNotify(RemoteAddress from, IRemoteService proxy, object req)
+        protected internal virtual void s2r_RpcNotify(RemoteAddress from, IRemoteService proxy, ISerializable req)
         {
             RpcStatistics.LogRpcNotify(req.GetType());
             if (proxy is RpcLocalProxy to_local)
@@ -867,7 +867,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }
         }
 
-        protected internal virtual void s2r_RpcBatchNotify(RemoteAddress from, IRemoteService proxy, ICollection<object> req)
+        protected internal virtual void s2r_RpcBatchNotify(RemoteAddress from, IRemoteService proxy, ICollection<ISerializable> req)
         {
             RpcStatistics.LogRpcNotify(req);
             if (proxy is RpcLocalProxy to_local)
@@ -875,7 +875,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_BATCH_NOTIFY_OBJ, from, proxy.Address);
                 try
                 {
-                    var array = new object[req.Count];
+                    var array = new ISerializable[req.Count];
                     req.CopyTo(array, 0);
                     for (int i = array.Length - 1; i >= 0; --i)
                     {
@@ -896,7 +896,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_BATCH_NOTIFY_OBJ, from, proxy.Address);
                 try
                 {
-                    var array = new object[req.Count];
+                    var array = new ISerializable[req.Count];
                     req.CopyTo(array, 0);
                     for (int i = array.Length - 1; i >= 0; --i)
                     {
@@ -977,13 +977,8 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }
         }
 
-        protected internal virtual void s2r_RpcRequest(RemoteAddress from, IRemoteService proxy, object req, OnRpcReturn<object> callback)
+        protected internal virtual void s2r_RpcRequest(RemoteAddress from, IRemoteService proxy, ISerializable req, OnRpcReturn<ISerializable> callback)
         {
-            if (req is BinaryMessage binary)
-            {
-                s2r_RpcRequest(from, proxy, binary, (rsp, err) => callback(rsp, err));
-                return;
-            }
             RpcStatistics.LogRpcRequest(req.GetType(), ref callback);
             try
             {
@@ -993,7 +988,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 {
                     callback_msg(null, new Exception("A Task Timeout Exception!"));
                 }
-                void callback_msg(object rsp, Exception rsp_err)
+                void callback_msg(ISerializable rsp, Exception rsp_err)
                 {
                     timeout.Dispose();
                     if (!responsed)
@@ -1009,7 +1004,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                     try
                     {
                         evt.State = rpcCodec.CloneSerializable(req);
-                        evt.SetCallbackRsp<object>(callback_msg);
+                        evt.SetCallbackRsp<ISerializable>(callback_msg);
                         to_local.PostRequest(evt);
                     }
                     catch (Exception err)
@@ -1026,7 +1021,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                     try
                     {
                         evt.State = rpcCodec.CloneSerializable(req);
-                        evt.SetCallbackRsp<object>(callback_msg);
+                        evt.SetCallbackRsp<ISerializable>(callback_msg);
                         to.PostRequest(evt);
                     }
                     catch (Exception err)
@@ -1052,7 +1047,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                             {
                                 if (rsp_bin.HasRoute)
                                 {
-                                    object rsp;
+                                    ISerializable rsp;
                                     try
                                     {
                                         rsp = rpcCodec.ToSerializable(rsp_bin);
@@ -1154,7 +1149,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }
         }
 
-        protected internal virtual void s2r_RpcRequest(RemoteAddress from, IRemoteService proxy, object req, OnRpcReturnVoid callback)
+        protected internal virtual void s2r_RpcRequest(RemoteAddress from, IRemoteService proxy, ISerializable req, OnRpcReturnVoid callback)
         {
             try
             {
@@ -1306,7 +1301,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             {
                 RpcStatistics.LogRpcNotify(bin.Route);
             }
-            else if (message is object req)
+            else if (message is ISerializable req)
             {
                 RpcStatistics.LogRpcNotify(req.GetType());
             }
@@ -1340,7 +1335,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             {
                 RpcStatistics.LogRpcNotify(bin.Route);
             }
-            else if (message is object req)
+            else if (message is ISerializable req)
             {
                 RpcStatistics.LogRpcNotify(req.GetType());
             }
@@ -1383,7 +1378,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             return Task.FromResult<object>(null);
         }
         //-------------------------------------------------------------------------------------------------------------------
-        protected internal void s2r_RpcBroadcast(RemoteAddress from, object notify)
+        protected internal void s2r_RpcBroadcast(RemoteAddress from, ISerializable notify)
         {
             RpcStatistics.LogRpcNotify(notify.GetType());
             try
@@ -1396,7 +1391,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 log.Warn(err.Message, err);
             }
         }
-        protected internal void s2r_RpcBroadcastWithName(RemoteAddress from, ICollection<string> servicesName, object notify)
+        protected internal void s2r_RpcBroadcastWithName(RemoteAddress from, ICollection<string> servicesName, ISerializable notify)
         {
             RpcStatistics.LogRpcNotify(notify.GetType());
             try
@@ -1433,7 +1428,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 log.Warn(err.Message, err);
             }
         }
-        protected internal void s2r_RpcBroadcastWithNodeAndType(RemoteAddress from, string serviceNode, string serviceType, object notify)
+        protected internal void s2r_RpcBroadcastWithNodeAndType(RemoteAddress from, string serviceNode, string serviceType, ISerializable notify)
         {
             RpcStatistics.LogRpcNotify(notify.GetType());
             try
@@ -1476,7 +1471,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             {
                 RpcStatistics.LogRpcNotify(bin.Route);
             }
-            else if (message is object req)
+            if (message is ISerializable req)
             {
                 RpcStatistics.LogRpcNotify(req.GetType());
             }
@@ -1514,7 +1509,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 log.Warn(err.Message, err);
             }
         }
-        protected void s2r_RpcBroadcastWithNodeAndType(RemoteAddress from, string serviceNode, string serviceType, object notify, IRemoteNodeInfo[] nodesCache)
+        protected void s2r_RpcBroadcastWithNodeAndType(RemoteAddress from, string serviceNode, string serviceType, ISerializable notify, IRemoteNodeInfo[] nodesCache)
         {
             if (nodesCache == null)
             {

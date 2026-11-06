@@ -184,7 +184,7 @@ namespace DeepFrozen.Server.NetUV.Grid
             IGridAdapter IGridProxy.Adapter => this.adapter;
             string IGridProxy.RemoteAddress => this.remoteAddress;
             object IGridProxy.UserTag { get; set; }
-            void IGridProxy.Send(object msg)
+            void IGridProxy.Send(ISerializable msg)
             {
                 var send = adapter.AllocSend();
                 send.InitWithMessage(MessageType.MSG_NOTIFY, 0, msg);
@@ -196,7 +196,7 @@ namespace DeepFrozen.Server.NetUV.Grid
                 send.InitWithMessage(MessageType.MSG_NOTIFY, 0, msg);
                 Send(send);
             }
-            Task<bool> IGridProxy.SendAsync(object msg)
+            Task<bool> IGridProxy.SendAsync(ISerializable msg)
             {
                 var send = adapter.AllocSend();
                 send.InitWithMessage(MessageType.MSG_NOTIFY, 0, msg);
@@ -226,12 +226,12 @@ namespace DeepFrozen.Server.NetUV.Grid
                 });
                 return tcs.Task;
             }
-            Task<object> IGridProxy.SendRequestAsync(object msg)
+            Task<ISerializable> IGridProxy.SendRequestAsync(ISerializable msg)
             {
                 var sendID = (uint)Interlocked.Increment(ref request_indexer);
                 var send = adapter.AllocSend();
                 send.InitWithMessage(MessageType.MSG_REQUEST_C2S, sendID, msg);
-                var tcs = new TaskCompletionSource<object>();
+                var tcs = new TaskCompletionSource<ISerializable>();
                 if (request_msg.TryAdd(sendID, tcs))
                 {
                     Send(send, (rst, err) =>
@@ -395,7 +395,7 @@ namespace DeepFrozen.Server.NetUV.Grid
                         {
                             try
                             {
-                                var rsp_msg = (object)recv.ReadBody();
+                                var rsp_msg = recv.ReadBody();
                                 tcs_msg.TrySetResult(rsp_msg);
                             }
                             catch (Exception err2)
@@ -440,7 +440,7 @@ namespace DeepFrozen.Server.NetUV.Grid
                         }
                         else if (adapter.event_OnHandleMessageAsync != null)
                         {
-                            var msg = (object)recv.ReadBody();
+                            var msg = recv.ReadBody();
                             adapter.event_OnHandleMessageAsync.Invoke(this, msg).ContinueWith(t =>
                             {
                                 if (t.Exception != null)
@@ -467,7 +467,7 @@ namespace DeepFrozen.Server.NetUV.Grid
                         }
                         if (adapter.event_OnHandleMessage != null)
                         {
-                            var msg = (object)recv.ReadBody();
+                            var msg = recv.ReadBody();
                             adapter.event_OnHandleMessage.Invoke(this, msg);
                         }
                     }
@@ -479,7 +479,7 @@ namespace DeepFrozen.Server.NetUV.Grid
             }
             //-----------------------------------------------------------------------------------------------------------------------------
             private int request_indexer = 0;
-            private ConcurrentDictionary<uint, TaskCompletionSource<object>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<object>>();
+            private ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>> request_msg = new ConcurrentDictionary<uint, TaskCompletionSource<ISerializable>>();
             private ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>> request_bin = new ConcurrentDictionary<uint, TaskCompletionSource<BinaryMessage>>();
             private void onDisposeListening()
             {

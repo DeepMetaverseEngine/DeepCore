@@ -124,7 +124,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 }
             }
         }
-        public void SetCallbackRsp<RSP>(OnRpcReturn<RSP> callback)
+        public void SetCallbackRsp<RSP>(OnRpcReturn<RSP> callback) where RSP : ISerializable
         {
             this.callback = cb_Rsp;
             void cb_Rsp(object rsp, Exception err)

@@ -146,7 +146,7 @@ namespace Gate.Server.Service.Area
             });
         }
 
-        public virtual void SendToSession(object msg)
+        public virtual void SendToSession(ISerializable msg)
         {
             this.remote_session?.Invoke(msg);
         }
@@ -261,24 +261,24 @@ namespace Gate.Server.Service.Area
             }
         }
 
-        public virtual void logic_rpc_Handle(object msg)
+        public virtual void logic_rpc_Handle(ISerializable msg)
         {
             if (mRpcHandleInvoke != null)
                 mRpcHandleInvoke(msg);
         }
-        public virtual void logic_rpc_Handle(object msg, OnRpcReturn<object> cb)
+        public virtual void logic_rpc_Handle(ISerializable msg, OnRpcReturn<ISerializable> cb)
         {
             if (mRpcHandleCall != null)
-                mRpcHandleCall(msg, (rsp, err) => { cb(rsp, err); });
+                mRpcHandleCall(msg, (rsp, err) => { cb(rsp as ISerializable, err); });
         }
-        public virtual void logic_rpc_Invoke(object msg)
+        public virtual void logic_rpc_Invoke(ISerializable msg)
         {
             if (pause_logic) return;
             lock (mLogicSendingQueue) { mLogicSendingQueue.Add(msg); }
         }
-        public virtual void logic_rpc_Call(object msg, OnRpcReturn<object> cb)
+        public virtual void logic_rpc_Call(ISerializable msg, OnRpcReturn<ISerializable> cb)
         {
-            this.remote_logic?.Call<object>(msg, cb);
+            this.remote_logic?.Call<ISerializable>(msg, cb);
         }
 
         #endregion
@@ -288,7 +288,7 @@ namespace Gate.Server.Service.Area
 
         private AtomicReference<ZoneNode.PlayerClient> mBinding = new AtomicReference<ZoneNode.PlayerClient>(null);
         private PackNotify mSendingQueue = new PackNotify();
-        private List<object> mLogicSendingQueue = new List<object>();
+        private List<ISerializable> mLogicSendingQueue = new List<ISerializable>();
 
 
         string IZoneNodeSession.PlayerUUID { get { return enter.roleUUID; } }
@@ -378,11 +378,11 @@ namespace Gate.Server.Service.Area
         }
         void IZoneNodeSession.PostToGameServer(object msg)
         {
-            this.logic_rpc_Invoke(msg);
+            this.logic_rpc_Invoke(msg as ISerializable);
         }
         void IZoneNodeSession.PostToGameServer(object msg, Action<object, Exception> callback)
         {
-            this.logic_rpc_Call(msg, (rsp, err) => { callback(rsp, err); });
+            this.logic_rpc_Call(msg as ISerializable, (rsp, err) => { callback(rsp, err); });
         }
 
         private ClientMessageHandler mHandleClientMessage;

@@ -204,10 +204,10 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
         //---------------------------------------------------------------------------------------------------------------------------------
         #region Action
-        internal void s2r_RemoteCall<RSP>(IRemoteService proxy, object req, OnRpcReturn<RSP> callback, StackTrace trace)
+        internal void s2r_RemoteCall<RSP>(IRemoteService proxy, ISerializable req, OnRpcReturn<RSP> callback, StackTrace trace) where RSP : ISerializable
         {
             currentNode.s2r_RpcRequest(this.Address, proxy, req, cb_Call);
-            void cb_Call(object rsp, Exception err)
+            void cb_Call(ISerializable rsp, Exception err)
             {
                 var evt_rsp = RpcMessage.AllocAutoRelease(RpcEvent.RESPONSE_OBJ, this.Address, this.Address);
                 try
@@ -266,7 +266,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
 
         //---------------------------------------------------------------------------------------------------------------------------------
-        internal void s2r_RemoteCall(IRemoteService proxy, object req, OnRpcReturnVoid callback, StackTrace trace)
+        internal void s2r_RemoteCall(IRemoteService proxy, ISerializable req, OnRpcReturnVoid callback, StackTrace trace)
         {
             currentNode.s2r_RpcRequest(this.Address, proxy, req, cb_Call);
             void cb_Call(Exception err)
@@ -327,7 +327,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
 
         //---------------------------------------------------------------------------------------------------------------------------------
-        internal void r2s_PushNotify(in RemoteAddress from, object req)
+        internal void r2s_PushNotify(in RemoteAddress from, ISerializable req)
         {
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_NOTIFY_OBJ, from, this.address);
             try
@@ -358,12 +358,12 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }
         }
         //---------------------------------------------------------------------------------------------------------------------------------
-        internal void r2s_PushBatchNotify(in RemoteAddress from, ICollection<object> req)
+        internal void r2s_PushBatchNotify(in RemoteAddress from, ICollection<ISerializable> req)
         {
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_BATCH_NOTIFY_OBJ, from, this.address);
             try
             {
-                evt.State = req.ToArray();
+                evt.State = req;
                 this.PostRequest(evt);
             }
             catch (Exception err)
@@ -378,7 +378,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             var evt = RpcMessage.AllocAutoRelease(RpcEvent.REQUEST_BATCH_NOTIFY_BIN, from, this.address);
             try
             {
-                evt.State = req.ToArray();
+                evt.State = req;
                 this.PostRequest(evt);
             }
             catch (Exception err)
@@ -1362,7 +1362,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             try
             {
-                var obj = msg.State;
+                var obj = (ISerializable)msg.State;
                 push_handler.Notify(obj);
                 rpc_Invoke(msg, obj, cb_Notify);
             }
@@ -1370,7 +1370,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             {
                 RpcLockRelease();
             }
-            void cb_Notify(object ret, Exception err)
+            void cb_Notify(ISerializable ret, Exception err)
             {
                 if (err != null)
                 {
@@ -1408,7 +1408,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             try
             {
-                var list = (object[])msg.State;
+                var list = (ISerializable[])msg.State;
                 foreach (var obj in list)
                 {
                     push_handler.Notify(obj);
@@ -1419,7 +1419,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             {
                 RpcLockRelease();
             }
-            void cb_Notify(object ret, Exception err)
+            void cb_Notify(ISerializable ret, Exception err)
             {
                 if (err != null)
                 {
@@ -1458,7 +1458,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
         private void rpc_RequestObj(RpcMessage msg)
         {
-            var _obj = msg.State;
+            var _obj = (ISerializable)msg.State;
             var _callback_obj = msg.GetCallback();
             try
             {
@@ -1469,7 +1469,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 RpcLockRelease();
                 _callback_obj(null, err);
             }
-            void cb_Request(object ret, Exception err)
+            void cb_Request(ISerializable ret, Exception err)
             {
                 try
                 {
@@ -1522,7 +1522,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
         private void main_ResponseObj(RpcMessage msg)
         {
-            msg.Invoke(msg.State, msg.Error);
+            msg.Invoke((ISerializable)msg.State, msg.Error);
         }
         private void main_ResponseBin(RpcMessage msg)
         {
@@ -1552,7 +1552,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         }
         internal class PushHandler : NotifyInvokers.NotifyHandler, IPushHandler, IPushHandlerBinary
         {
-            internal protected PushHandler(NotifyInvokers client, Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion)
+            internal protected PushHandler(NotifyInvokers client, Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion)
                 : base(client, route_type, route_id, cb, cbb, recursion)
             {
             }
@@ -1564,7 +1564,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             public PushInvokers(IOStreamPool codec) : base(codec)
             {
             }
-            protected override NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<object> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
+            protected override NotifyHandler CreatePushHandler(Type route_type, int route_id, Action<ISerializable> cb, Action<BinaryMessage> cbb, bool recursion_base_type)
             {
                 return new PushHandler(this, route_type, route_id, cb, cbb, recursion_base_type);
             }
@@ -1890,7 +1890,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         #endregion
         //---------------------------------------------------------------------------------------------
         #region Remote
-        void DeepCrystal.RPC.IServiceProvider.RemoteCall<RSP>(string serviceName, object req, OnRpcReturn<RSP> callback)
+        void DeepCrystal.RPC.IServiceProvider.RemoteCall<RSP>(string serviceName, ISerializable req, OnRpcReturn<RSP> callback)
         {
             if (serviceName == this.serviceName) throw new Exception("Remote Service is self : " + serviceName);
             this.currentNode.s2n_GetProxyAsync(this, new RemoteAddress(serviceName)).ContinueWithCallback((svc, err) =>
@@ -1920,7 +1920,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 }
             });
         }
-        void DeepCrystal.RPC.IServiceProvider.RemoteInvoke(string serviceName, object msg)
+        void DeepCrystal.RPC.IServiceProvider.RemoteInvoke(string serviceName, ISerializable msg)
         {
             if (serviceName == this.serviceName) throw new Exception("Remote Service is self : " + serviceName);
             this.currentNode.s2n_GetProxyAsync(this, new RemoteAddress(serviceName)).ContinueWithCallback((svc, err) =>
@@ -1942,7 +1942,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 }
             });
         }
-        void DeepCrystal.RPC.IServiceProvider.RemoteBatchInvoke(string serviceName, ICollection<object> batch)
+        void DeepCrystal.RPC.IServiceProvider.RemoteBatchInvoke(string serviceName, ICollection<ISerializable> batch)
         {
             if (serviceName == this.serviceName) throw new Exception("Remote Service is self : " + serviceName);
             this.currentNode.s2n_GetProxyAsync(this, new RemoteAddress(serviceName)).ContinueWithCallback((svc, err) =>
@@ -1975,7 +1975,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 }
             });
         }
-        async Task<RSP> DeepCrystal.RPC.IServiceProvider.RemoteCallAsync<RSP>(string serviceName, object req)
+        async Task<RSP> DeepCrystal.RPC.IServiceProvider.RemoteCallAsync<RSP>(string serviceName, ISerializable req)
         {
             if (serviceName == this.serviceName) throw new Exception("Remote Service is self : " + serviceName);
             var svc = await this.currentNode.s2n_GetProxyAsync(this, new RemoteAddress(serviceName));
@@ -1990,23 +1990,23 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         #endregion
         //---------------------------------------------------------------------------------------------
         #region Borcast
-        void DeepCrystal.RPC.IServiceProvider.BroadcastWithName(ICollection<string> servicesName, object notify)
+        void DeepCrystal.RPC.IServiceProvider.BroadcastWithName(ICollection<string> servicesName, ISerializable notify)
         {
             this.currentNode.s2r_RpcBroadcastWithName(this.address, servicesName, notify);
         }
-        void DeepCrystal.RPC.IServiceProvider.BroadcastWithNode(string serviceNode, object notify)
+        void DeepCrystal.RPC.IServiceProvider.BroadcastWithNode(string serviceNode, ISerializable notify)
         {
             this.currentNode.s2r_RpcBroadcastWithNodeAndType(this.address, serviceNode, null, notify);
         }
-        void DeepCrystal.RPC.IServiceProvider.BroadcastWithType(string serviceType, object notify)
+        void DeepCrystal.RPC.IServiceProvider.BroadcastWithType(string serviceType, ISerializable notify)
         {
             this.currentNode.s2r_RpcBroadcastWithNodeAndType(this.address, null, serviceType, notify);
         }
-        void DeepCrystal.RPC.IServiceProvider.BroadcastWithNodeAndType(string serviceNode, string serviceType, object notify)
+        void DeepCrystal.RPC.IServiceProvider.BroadcastWithNodeAndType(string serviceNode, string serviceType, ISerializable notify)
         {
             this.currentNode.s2r_RpcBroadcastWithNodeAndType(this.address, serviceNode, serviceType, notify);
         }
-        void DeepCrystal.RPC.IServiceProvider.Broadcast(object notify)
+        void DeepCrystal.RPC.IServiceProvider.Broadcast(ISerializable notify)
         {
             this.currentNode.s2r_RpcBroadcast(this.address, notify);
         }
@@ -2329,7 +2329,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             return this.PushHander.ListenPush(typeof(T), 0, (push) => { action((T)push); }, null, recursion_base_type) as IPushHandler;
         }
-        IPushHandler DeepCrystal.RPC.IServiceProvider.Listen(Type type, Action<object> action, bool recursion_base_type)
+        IPushHandler DeepCrystal.RPC.IServiceProvider.Listen(Type type, Action<ISerializable> action, bool recursion_base_type)
         {
             return this.PushHander.ListenPush(type, 0, action, null, recursion_base_type) as IPushHandler;
         }
@@ -2337,7 +2337,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
         {
             return this.PushHander.ListenPush(null, route, null, action, recursion_base_type) as IPushHandlerBinary;
         }
-        IPushHandler DeepCrystal.RPC.IServiceProvider.Listen(Action<object> action)
+        IPushHandler DeepCrystal.RPC.IServiceProvider.Listen(Action<ISerializable> action)
         {
             return this.PushHander.ListenPush(null, IOStream.INVALID_MESSAGE_CODE, action, null, false) as IPushHandler;
         }
@@ -2379,7 +2379,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 cb(BinaryMessage.NULL, null);
             }
         }
-        private void rpc_Invoke(RpcMessage msg, object ser, Action<object, Exception> cb)
+        private void rpc_Invoke(RpcMessage msg, ISerializable ser, Action<ISerializable, Exception> cb)
         {
             if (invokes.RpcInvoke(msg.From, service, ser, cb)) { return; }
             if (modules != null)

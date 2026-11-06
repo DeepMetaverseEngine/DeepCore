@@ -666,7 +666,7 @@ namespace DeepFrozen.RPC.Remote.NameServer
         /// 向所有服务广播消息
         /// </summary>
         /// <param name="notify"></param>
-        public virtual void BroadcastSystemMessage(object notify)
+        public virtual void BroadcastSystemMessage(ISerializable notify)
         {
             var bin = codec_rpc.ToBinary(notify);
             adapter.n2s_AppBroadcastMessage(bin);

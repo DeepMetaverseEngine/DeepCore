@@ -20,7 +20,7 @@ namespace PomeloClient.NetUV
         private bool is_handshake = false;
         private DateTime last_connect_time;
         private string host;
-        private Action<Exception, object> connect_callback;
+        private Action<Exception, ISerializable> connect_callback;
         //--------------------------------------------------------------------------------------------------
         public UVClientTCP(INetClient client, Properties cfg, ServerProtocolPool ppool, EventLoop eventLoop = null) : base(cfg, ppool, eventLoop)
         {
@@ -34,7 +34,7 @@ namespace PomeloClient.NetUV
             return "UVClientTCP:" + host;
         }
         //--------------------------------------------------------------------------------------------------
-        public bool Connect(string address, int timeout, object user, Action<Exception, object> callback)
+        public bool Connect(string address, int timeout, ISerializable user, Action<Exception, ISerializable> callback)
         {
             this.host = address;
             this.last_connect_time = DateTime.Now;
@@ -58,9 +58,9 @@ namespace PomeloClient.NetUV
             });
             return true;
         }
-        public virtual Task<object> ConnectAsync(string address, int timeout, object user)
+        public virtual Task<ISerializable> ConnectAsync(string address, int timeout, ISerializable user)
         {
-            var tcs = new TaskCompletionSource<object>();
+            var tcs = new TaskCompletionSource<ISerializable>();
             Connect(address, timeout, user, (err, rsp) =>
             {
                 if (err != null)
@@ -79,7 +79,7 @@ namespace PomeloClient.NetUV
             CloseAsync(CloseReason.CloseByUser).ContinueWith(t => { action(); });
             return true;
         }
-        public bool Send(object msg, MessageType msgType, uint send_id)
+        public bool Send(ISerializable msg, MessageType msgType, uint send_id)
         {
             return base.Send(msg, msgType, send_id);
         }
@@ -203,7 +203,7 @@ namespace PomeloClient.NetUV
         private double last_heartbeat_chk = CUtils.TickTimeMS;
         private int heartbeat_interval_ms = 3000;
 
-        protected virtual void SendHandshake(object user)
+        protected virtual void SendHandshake(ISerializable user)
         {
             log.Debug("send handshake!");
             base.SendSystemMessage(new SystemHandshake() { user = user });
@@ -271,13 +271,13 @@ namespace PomeloClient.NetUV
         private Action<IRecvMessage> event_OnReceivedMessage;
         private Action<Exception> event_OnError;
         private Action<DeepCore.NetClient.CloseReason, string> event_OnDisconnected;
-        private Action<SystemHandshakeAck, object> event_OnConnected;
+        private Action<SystemHandshakeAck, ISerializable> event_OnConnected;
 
         public event Action<ISendMessage> OnSentMessage { add { event_OnSentMessage += value; } remove { event_OnSentMessage -= value; } }
         public event Action<IRecvMessage> OnReceivedMessage { add { event_OnReceivedMessage += value; } remove { event_OnReceivedMessage -= value; } }
         public event Action<Exception> OnError { add { event_OnError += value; } remove { event_OnError -= value; } }
         public event Action<DeepCore.NetClient.CloseReason, string> OnDisconnected { add { event_OnDisconnected += value; } remove { event_OnDisconnected -= value; } }
-        public event Action<SystemHandshakeAck, object> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
+        public event Action<SystemHandshakeAck, ISerializable> OnConnected { add { event_OnConnected += value; } remove { event_OnConnected -= value; } }
 
         //--------------------------------------------------------------------------------------------------
         public static DeepCore.NetClient.CloseReason ToFuckReason(CloseReason reason)

@@ -74,7 +74,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
                 UpdateAttackShape();
             }
         }
-        public bool TryProcessMessage(object data)
+        public bool TryProcessMessage(ISerializable data)
         {
             if (data is SceneData sd)
             {

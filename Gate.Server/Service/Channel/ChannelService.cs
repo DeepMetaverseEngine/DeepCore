@@ -160,12 +160,12 @@ namespace Gate.Server.Service.World
                 this.session = session;
                 this.logic = logic;
             }
-            public event Action<object> HandleC2S;
-            public void rpc_Handle(object msg)
+            public event Action<ISerializable> HandleC2S;
+            public void rpc_Handle(ISerializable msg)
             {
                 HandleC2S?.Invoke(msg);
             }
-            public void PostS2C(object msg)
+            public void PostS2C(ISerializable msg)
             {
                 if (msg is IChannelLogicMessage)
                 {

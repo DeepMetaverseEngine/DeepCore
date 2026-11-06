@@ -442,7 +442,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
                 return true;
             }
 
-            return type.IsEnum || mNode.RpcCodec.Factory.GetCodec(type) != null;
+            return type.IsEnum || type.IsInterfaceOf(typeof(ISerializable));
         }
 
         private readonly ConcurrentDictionary<string, ISharedDictionary> mSharedDictionary = new ConcurrentDictionary<string, ISharedDictionary>();
@@ -520,7 +520,7 @@ namespace DeepFrozen.RPC.Remote.ServiceNode
             }
         }
 
-        internal void HandleSyncMessage(object obj)
+        internal void HandleSyncMessage(ISerializable obj)
         {
             if (obj is ManySyncShareDictMessage manySyncShareDictMessage && manySyncShareDictMessage.ServerNodeName != mNode.NodeName)
             {

@@ -806,7 +806,7 @@ namespace Gate.Server.Service.Gate
                 this.session.OnError += Session_OnError;
                 this.loginTime = DateTime.Now;
             }
-            protected virtual async Task<ValidateResult> Session_OnValidateAsync(ISession session, object user)
+            protected virtual async Task<ValidateResult> Session_OnValidateAsync(ISession session, ISerializable user)
             {
                 if (user is ClientEnterGateRequest login)
                 {

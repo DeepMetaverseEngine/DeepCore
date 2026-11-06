@@ -125,7 +125,7 @@ namespace DeepFrozen.Server.NetUV
                 return Task.FromResult(false);
             }
         }
-        protected bool Send(object msg, MessageType msgType, uint sendID, Action<bool, Exception> done = null)
+        protected bool Send(ISerializable msg, MessageType msgType, uint sendID, Action<bool, Exception> done = null)
         {
             if (!IsConnected)
             {
