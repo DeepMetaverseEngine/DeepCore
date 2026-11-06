@@ -1,6 +1,10 @@
 <doc>
 
   <DEFINE>
+	  
+	<INCLUDE_CLASS>DeepCore.IO.ISerializable</INCLUDE_CLASS>
+	<EXCLUDE_CLASS>DeepCore.IO.IExternalizable</EXCLUDE_CLASS>
+	  
     <FIELD FieldType="System.Byte">
       <GET_TYPE_NAME>byte</GET_TYPE_NAME>
     </FIELD>
@@ -55,12 +59,11 @@
       <GET_TYPE_NAME>TimeSpan</GET_TYPE_NAME>
     </FIELD>
     <FIELD FieldType="System.Byte[]">
-      <GET_TYPE_NAME>byte[]</GET_TYPE_NAME>
+      <GET_TYPE_NAME>PackedByteArray</GET_TYPE_NAME>
     </FIELD>
     <FIELD FieldType="System.Numerics.BigInteger">
 		<GET_TYPE_NAME>BigInteger</GET_TYPE_NAME>
     </FIELD>
-
 
   </DEFINE>
 

@@ -283,7 +283,6 @@ namespace DeepTools.CodeGen
         private Dictionary<string, string> input_environments = new Dictionary<string, string>();
         public IReadOnlyCollection<string> OutputFiles { get { return out_files; } }
 
-        public event Func<DirectoryInfo,Type,string> GetFilePathByType;
 
         public void SetOutExtension(string extension)
         {
@@ -302,6 +301,7 @@ namespace DeepTools.CodeGen
             input_environments.PutAll(environments);
         }
 
+        public event Func<SerializerGenerator, DirectoryInfo, Type, string> GetFilePathDelegate;
         public void Execute()
         {
             log.Info("Execute : ");
@@ -359,9 +359,9 @@ namespace DeepTools.CodeGen
                     foreach (var type in types.Keys)
                     {
                         string path = out_dir.FullName + Path.DirectorySeparatorChar + GenTypeName(type, null) + out_extension;
-                        if (GetFilePathByType != null)
+                        if (GetFilePathDelegate != null)
                         {
-                            var p = GetFilePathByType(out_dir, type);
+                            var p = GetFilePathDelegate(this, out_dir, type);
                             if (!string.IsNullOrWhiteSpace(p))
                             {
                                 path = p;
@@ -807,40 +807,55 @@ namespace DeepTools.CodeGen
             }
             return ("/* no element field define */");
         }
+        public event Func<SerializerGenerator, Type, XmlNode, string> GenTypeNameDelegate;
+        public event Func<Type, string> GetTypeNameDelegate;
 
-        protected virtual string GenTypeName(Type type, XmlNode se)
+        public virtual string GenTypeName(Type type, XmlNode se)
         {
             try
             {
-                if (se != null && se.IsAttributeEnable("IsReflection"))
+                if (GenTypeNameDelegate != null)
                 {
-                    return type.FullName;
-                }
-                if (GetTypeDefine(type, "GET_TYPE_NAME", out var t_method))
-                {
-                    var t_io = t_method.Clone();
-                    template_gen.SetChildInnerText(t_io, "F_TYPE_NAME", type.FullName.Replace('+', '.'));
-                    if (type.HasElementType)
+                    var ret = GenTypeNameDelegate(this, type, se);
+                    if (ret != null)
                     {
-                        template_gen.SetChildInnerText(t_io, "F_E_TYPE_NAME", (sse, format) => GenTypeName(type.GetElementType(), sse));
+                        return ret;
                     }
-                    else if (type.IsGenericType)
-                    {
-                        Type[] gts = type.GetGenericArguments();
-                        for (int i = 0; i < gts.Length; i++)
-                        {
-                            template_gen.SetChildInnerText(t_io, string.Format("F_G{0}_TYPE_NAME", i), (sse, format) => GenTypeName(gts[i], sse));
-                        }
-                    }
-                    return FormatInnerText(t_io).Trim();
                 }
-                return ReplaceUsingName(type, se);//type.FullName.Replace('+', '.');
+                return GenTypeNameDefault(type, se);
             }
             catch (Exception err)
             {
                 err.PrintStackTrace(("/*  gen field error : " + type.FullName + " : " + err.Message + " */"));
                 return ("/*  gen field error : " + type.FullName + " : " + err.Message + " */");
             }
+        }
+        public string GenTypeNameDefault(Type type, XmlNode se)
+        {
+            if (se != null && se.IsAttributeEnable("IsReflection"))
+            {
+                return type.FullName;
+            }
+            if (GetTypeDefine(type, "GET_TYPE_NAME", out var t_method))
+            {
+                var t_io = t_method.Clone();
+                template_gen.SetChildInnerText(t_io, "F_TYPE_NAME", type.FullName.Replace('+', '.'));
+                if (type.HasElementType)
+                {
+                    template_gen.SetChildInnerText(t_io, "F_E_TYPE_NAME", (sse, format) => GenTypeName(type.GetElementType(), sse));
+                }
+                else if (type.IsGenericType)
+                {
+                    Type[] gts = type.GetGenericArguments();
+                    for (int i = 0; i < gts.Length; i++)
+                    {
+                        template_gen.SetChildInnerText(t_io, string.Format("F_G{0}_TYPE_NAME", i), (sse, format) => GenTypeName(gts[i], sse));
+                    }
+                }
+                return FormatInnerText(t_io).Trim();
+            }
+            //type.FullName.Replace('+', '.');
+            return ReplaceUsingName(type, se);
         }
         protected virtual string ReplaceUsingName(Type type, XmlNode se)
         {

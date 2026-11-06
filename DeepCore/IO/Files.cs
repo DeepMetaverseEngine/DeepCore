@@ -713,6 +713,36 @@ namespace DeepCore.IO
             return null;
         }
         //------------------------------------------------------------------------------------------------------------------------------------------
+        public static void ShellXCopy(string src, string dst, params string[] types)
+        {
+            CFiles.CreateDir(dst);
+            if (types.Length == 0)
+            {
+                var start = new ProcessStartInfo();
+                start.WorkingDirectory = Environment.CurrentDirectory;
+                start.FileName = "xcopy";
+                start.Arguments = $"/S/Y  \"{src}\\*.*\"  \"{dst}\"";
+                start.UseShellExecute = false;
+                //start.RedirectStandardOutput = true;
+                var p = Process.Start(start);
+                p.WaitForExit();
+            }
+            else
+            {
+                foreach (var type in types)
+                {
+                    var start = new ProcessStartInfo();
+                    start.WorkingDirectory = Environment.CurrentDirectory;
+                    start.FileName = "xcopy";
+                    start.Arguments = $"/S/Y  \"{src}\\{type}\"  \"{dst}\"";
+                    //Console.WriteLine($"{start.FileName} {start.Arguments}");
+                    start.UseShellExecute = false;
+                    //start.RedirectStandardOutput = true;
+                    var p = Process.Start(start);
+                    p.WaitForExit();
+                }
+            }
+        }
         public static void ShellXCopy(DirectoryInfo workDir, string srcName, string dstName, params string[] types)
         {
             var src = new DirectoryInfo(workDir.FullName + Path.DirectorySeparatorChar + srcName);
