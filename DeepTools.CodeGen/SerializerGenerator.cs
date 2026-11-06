@@ -23,12 +23,15 @@ namespace DeepTools.CodeGen
         private readonly TypeDefineGroup t_define;
         private AssemblyLoader dlls = new AssemblyLoader(AppDomain.CurrentDomain);
         private SortedSet<Type> typesadd = new SortedSet<Type>(new ComparisonComparer<Type>((a, b) => a.FullName.CompareTo(b.FullName)));
+        private HashMap<Type, Type> allEnumTypes = new HashMap<Type, Type>();
         private ListDictionary<Type, Type> types = new ListDictionary<Type, Type>();
         private HashMap<Type, int> types_id = new HashMap<Type, int>();
         private StringFilters filter;
         private string t_code_namespace = "Codec";
         private int t_msg_id_begin = 0;
         private int t_msg_id_plus = 0;
+        public ICollection<Type> Types { get { return types.Keys; } }
+        public ICollection<Type> EnumTypes { get { return allEnumTypes.Keys; } }
         private static Logger log = new LazyLogger("GEN");
         public SerializerGenerator(XmlDocument template)
         {
@@ -214,6 +217,16 @@ namespace DeepTools.CodeGen
                 else
                 {
                     types_id.Add(type, 0);
+                }
+            }
+            foreach (var type in types.Keys)
+            {
+                foreach (var f in type.GetFields())
+                {
+                    if (f.FieldType.IsEnum)
+                    {
+                        allEnumTypes.Put(f.FieldType, f.FieldType);
+                    }       
                 }
             }
         }
@@ -665,6 +678,7 @@ namespace DeepTools.CodeGen
             template_gen.SetChildInnerText(t_field, "F_ATTR", (se, format) => GenAttribute(field, se, _at => _at.ToString()));
             if (field.IsStatic)
             {
+                template_gen.SetChildInnerText(t_field, "F_RAW_VALUE", (se, format) => field.GetRawConstantValue() + "");
                 template_gen.SetChildInnerText(t_field, "F_VALUE", (se, format) =>
                 {
                     var value = field.GetValue(null);

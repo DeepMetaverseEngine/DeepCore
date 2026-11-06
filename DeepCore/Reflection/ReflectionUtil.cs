@@ -1162,6 +1162,7 @@ namespace DeepCore.Reflection
 
         public static bool IsInterfaceOf(this Type type, Type interfaceType)
         {
+            if (type == interfaceType) return true;
             return Array.Exists(type.GetInterfaces(), t => t == interfaceType);
         }
 

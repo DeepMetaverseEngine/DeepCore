@@ -62,6 +62,10 @@
     <FIELD FieldType="System.Numerics.BigInteger">
 		<GET_TYPE_NAME>BigInteger</GET_TYPE_NAME>
     </FIELD>
+	
+	<FIELD FieldType="System.String[]">
+      <GET_TYPE_NAME>PackedStringArray</GET_TYPE_NAME>
+    </FIELD>
 	  
     <FIELD FieldType="System.Byte[]">
       <GET_TYPE_NAME>PackedByteArray</GET_TYPE_NAME>
