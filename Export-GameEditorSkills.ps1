@@ -1,0 +1,62 @@
+param([Parameter(Mandatory)][string]$EditorRoot)
+
+$ErrorActionPreference = 'Stop'
+$editor = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EditorRoot))
+$canonical = (Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath
+if ($editor.TrimEnd('\', '/') -eq $canonical) {
+    throw 'Choose an editor package directory distinct from the DeepCore checkout.'
+}
+
+$skills = @('deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
+$revision = git -C $canonical rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
+$paths = foreach ($name in $skills) { ".agents/skills/$name" }
+$agents = Join-Path $editor '.agents'
+$published = Join-Path $agents 'skills'
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('deepcore-export-' + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($scratch) | Out-Null
+try {
+    $zip = Join-Path $scratch 'skills.zip'
+    git -C $canonical archive --format=zip "--output=$zip" $revision -- AGENTS.md @paths
+    if ($LASTEXITCODE -ne 0) { throw "Cannot export skills at $revision." }
+    $snapshot = Join-Path $scratch 'snapshot'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $snapshot)
+    foreach ($path in $paths) {
+        if (!(Test-Path -LiteralPath (Join-Path $snapshot "$path/SKILL.md") -PathType Leaf)) {
+            throw "Missing skill entry at $path in $revision."
+        }
+    }
+
+    # Only the four published skill directories are mirrors. Other skills belong to the game.
+    $managed = @($editor, $agents, $published) + @($paths | ForEach-Object { Join-Path $editor $_ })
+    foreach ($directory in $managed) {
+        if ((Test-Path -LiteralPath $directory) -and
+            ((Get-Item -LiteralPath $directory -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Cannot publish through a directory link: $directory"
+        }
+    }
+    [IO.Directory]::CreateDirectory($published) | Out-Null
+    $lock = [IO.FileStream]::new((Join-Path $agents 'deepcore-export.lock'), 'OpenOrCreate', 'Write', 'None', 4096, 'DeleteOnClose')
+    try {
+        # A failed or interrupted copy must not advertise a complete release.
+        $stamp = Join-Path $agents 'deepcore-revision'
+        [IO.File]::Delete($stamp)
+        foreach ($path in $paths) {
+            robocopy (Join-Path $snapshot $path) (Join-Path $editor $path) /MIR /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "Failed to publish $path (robocopy $LASTEXITCODE)." }
+        }
+        $guide = Join-Path $editor 'AGENTS.md'
+        if (!(Test-Path -LiteralPath $guide)) {
+            [IO.File]::Copy((Join-Path $snapshot 'AGENTS.md'), $guide)
+        }
+        [IO.File]::WriteAllText($stamp, "$revision`n")
+    } finally {
+        $lock.Dispose()
+    }
+} finally {
+    if ([IO.Path]::GetDirectoryName($scratch) -eq [IO.Path]::GetTempPath().TrimEnd('\', '/')) {
+        Remove-Item -LiteralPath $scratch -Recurse -Force
+    }
+}
+Write-Output "Published DeepCore skills $revision to $editor"
