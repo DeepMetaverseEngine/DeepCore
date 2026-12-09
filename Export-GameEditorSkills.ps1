@@ -17,7 +17,7 @@ $scratch = Join-Path ([IO.Path]::GetTempPath()) ('deepcore-export-' + [guid]::Ne
 [IO.Directory]::CreateDirectory($scratch) | Out-Null
 try {
     $zip = Join-Path $scratch 'skills.zip'
-    git -C $canonical -c core.autocrlf=false archive --format=zip "--output=$zip" $revision -- AGENTS.md @paths
+    git -C $canonical -c core.autocrlf=false -c core.eol=lf archive --format=zip "--output=$zip" $revision -- AGENTS.md @paths
     if ($LASTEXITCODE -ne 0) { throw "Cannot export skills at $revision." }
     $snapshot = Join-Path $scratch 'snapshot'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -37,13 +37,14 @@ try {
         }
     }
     [IO.Directory]::CreateDirectory($published) | Out-Null
-    $lock = [IO.FileStream]::new((Join-Path $agents 'deepcore-export.lock'), 'OpenOrCreate', 'Write', 'None', 4096, [IO.FileOptions]::DeleteOnClose)
+    $lock = [IO.FileStream]::new((Join-Path $agents 'deepcore-export.lock'),
+        [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
     try {
         # A failed or interrupted copy must not advertise a complete release.
         $stamp = Join-Path $agents 'deepcore-revision'
         [IO.File]::Delete($stamp)
         foreach ($path in $paths) {
-            robocopy (Join-Path $snapshot $path) (Join-Path $editor $path) /MIR /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+            robocopy (Join-Path $snapshot $path) (Join-Path $editor $path) /MIR /IS /IT /IM /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
             if ($LASTEXITCODE -ge 8) { throw "Failed to publish $path (robocopy $LASTEXITCODE)." }
         }
         $guide = Join-Path $editor 'AGENTS.md'
