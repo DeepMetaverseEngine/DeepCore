@@ -1,0 +1,5 @@
+<data type="DeepMetaGame.Data.Template.UnitInfo">
+  <ID>1001</ID>
+  <Name>Sample Hero</Name>
+  <UType>TYPE_PLAYER</UType>
+</data>

@@ -4,6 +4,7 @@
 
 | 任务 | 入口 |
 | --- | --- |
+| 只用 DeepCore 初始化新游戏，编译解决方案、打包 GameEditor 并运行战斗和签到示例 | [初始化新工程](.agents/skills/deepcore-init/SKILL.md) |
 | 实现客户端操作、服务端处理与持久化、状态回显，或用纯 C# 客户端联调 | [C/S 全栈开发](.agents/skills/deepcore-fullstack/SKILL.md) |
 | 基于 DeepCore 开发战斗玩法，从首个可玩场景到新增规则、模式、协议和烘焙工具 | [战斗玩法开发](.agents/skills/deepcore-battle-extension/SKILL.md) |
 | 用模板、关键帧、法术和事件制作战斗 | [战斗制作](.agents/skills/deepcore-battle-authoring/SKILL.md) |

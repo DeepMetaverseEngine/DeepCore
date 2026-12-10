@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(CoreRoot)DeepTools.CodeGen/DeepTools.CodeGen.csproj" />
+    <ProjectReference Include="../__Game__.Battle/__Game__.Battle.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+  </ItemGroup>
+</Project>

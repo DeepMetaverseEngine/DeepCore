@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Client/__Game__.Client.csproj" />
+    <ProjectReference Include="../__Game__.Server.Main/__Game__.Server.Main.csproj" />
+  </ItemGroup>
+</Project>

@@ -7,7 +7,7 @@ if ($editor.TrimEnd('\', '/') -eq $canonical) {
     throw 'Choose an editor package directory distinct from the DeepCore checkout.'
 }
 
-$skills = @('deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
+$skills = @('deepcore-init', 'deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
 $revision = git -C $canonical rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
 $paths = foreach ($name in $skills) { ".agents/skills/$name" }

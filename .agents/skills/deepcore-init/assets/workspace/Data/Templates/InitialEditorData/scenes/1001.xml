@@ -1,0 +1,29 @@
+<data type="DeepMetaGame.Data.ZoneEditor.SceneData">
+  <ID>1001</ID>
+  <Name>Training Ground</Name>
+  <Terrain>
+    <XCount>4</XCount>
+    <YCount>4</YCount>
+    <GridCellW>8</GridCellW>
+    <GridCellH>8</GridCellH>
+    <TerrainTextData>
+{FF808080,FF808080,FF808080,FF808080},
+{FF808080,FF808080,FF808080,FF808080},
+{FF808080,FF808080,FF808080,FF808080},
+{FF808080,FF808080,FF808080,FF808080},
+    </TerrainTextData>
+  </Terrain>
+  <Regions element_type="DeepMetaGame.Data.ZoneEditor.RegionData">
+    <element>
+      <Name>Player Spawn</Name>
+      <X>12</X>
+      <Y>12</Y>
+      <Abilities element_type="DeepMetaGame.Data.ZoneEditor.RegionAbilityData">
+        <element type="DeepMetaGame.Data.ZoneEditor.PlayerStartAbilityData">
+          <TestActorTemplateID>1001</TestActorTemplateID>
+          <START_Force>1</START_Force>
+        </element>
+      </Abilities>
+    </element>
+  </Regions>
+</data>

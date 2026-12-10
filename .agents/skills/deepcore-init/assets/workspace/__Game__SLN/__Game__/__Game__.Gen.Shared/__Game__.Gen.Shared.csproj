@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Gen/__Game__.Gen.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="../__Game__.Battle/__Game__.Battle.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <GeneratorDir>$(MSBuildProjectDirectory)/../__Game__.Gen/bin/$(Configuration)/net10.0/</GeneratorDir>
+  </PropertyGroup>
+  <Target Name="GenerateCodec" DependsOnTargets="ResolveProjectReferences"
+          Inputs="$(GeneratorDir)__Game__.Gen.dll;@(ReferencePath);$(GeneratorDir)codegen.dll"
+          Outputs="$(IntermediateOutputPath)codec/codec.hash.cs;$(IntermediateOutputPath)codec/reflection/reflectible.cs">
+    <Exec Command="dotnet &quot;$(GeneratorDir)__Game__.Gen.dll&quot; $(Configuration)" />
+  </Target>
+  <Target Name="CompileGeneratedCodec" BeforeTargets="CoreCompile" DependsOnTargets="GenerateCodec">
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)codec/**/*.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

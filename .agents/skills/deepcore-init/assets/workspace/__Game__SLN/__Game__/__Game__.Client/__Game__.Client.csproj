@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Gen.Shared/__Game__.Gen.Shared.csproj" />
+  </ItemGroup>
+  <Target Name="StageUnityClient" AfterTargets="Build">
+    <ItemGroup>
+      <UnityAssembly Include="$(TargetPath);$(TargetDir)__Game__.*.dll;$(TargetDir)DeepCore*.dll;$(TargetDir)DeepMetaGame*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UnityAssembly->Distinct())" DestinationFolder="$(WorkspaceRoot)__Game__Unity/Assets/Plugins/Library" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
