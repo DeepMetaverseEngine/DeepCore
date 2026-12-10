@@ -7,7 +7,7 @@ if ($editor.TrimEnd('\', '/') -eq $canonical) {
     throw 'Choose an editor package directory distinct from the DeepCore checkout.'
 }
 
-$skills = @('deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
+$skills = @('deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
 $revision = git -C $canonical rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
 $paths = foreach ($name in $skills) { ".agents/skills/$name" }
@@ -28,7 +28,7 @@ try {
         }
     }
 
-    # Only the four published skill directories are mirrors. Other skills belong to the game.
+    # Only the listed public skill directories are mirrors. Other skills belong to the game.
     $managed = @($editor, $agents, $published) + @($paths | ForEach-Object { Join-Path $editor $_ })
     foreach ($directory in $managed) {
         if ((Test-Path -LiteralPath $directory) -and

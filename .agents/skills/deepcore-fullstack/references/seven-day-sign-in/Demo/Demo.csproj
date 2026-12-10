@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../Data/seven-days.json" Link="seven-days.json" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Client/Client.csproj" />
+    <ProjectReference Include="../Server/Server.csproj" />
+    <ProjectReference Include="$(DeepCoreRoot)/DeepFrozen.RPC/DeepFrozen.RPC.csproj" />
+    <ProjectReference Include="$(DeepCoreRoot)/DeepFrozen.Redis/DeepFrozen.Redis.csproj" />
+  </ItemGroup>
+</Project>
