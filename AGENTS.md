@@ -1,11 +1,11 @@
 # DeepCore 公共战斗与编辑器
 
-使用 DeepCore 或基于它发布的玩法编辑器时，按任务选择技能。
+开发或修改战斗玩法时，先从「战斗玩法开发」进入，按当前需求选择数据、运行时和工具的接入步骤。单独制作已有内容或操作编辑器时可直接使用对应技能。
 
 | 任务 | 入口 |
 | --- | --- |
+| 基于 DeepCore 开发战斗玩法，从首个可玩场景到新增规则、模式、协议和烘焙工具 | [战斗玩法开发](.agents/skills/deepcore-battle-extension/SKILL.md) |
 | 用模板、关键帧、法术和事件制作战斗 | [战斗制作](.agents/skills/deepcore-battle-authoring/SKILL.md) |
-| 添加模板字段、公式、事件或模式 | [战斗扩展](.agents/skills/deepcore-battle-extension/SKILL.md) |
 | 编辑场景与资源，保存、导出并验证加载结果 | [编辑器内容流程](.agents/skills/deepeditor-content-workflow/SKILL.md) |
 | 接入游戏插件，运行并核对指定场景和主角 | [编辑器接入与预览](.agents/skills/deepeditor-project-integration/SKILL.md) |
 
