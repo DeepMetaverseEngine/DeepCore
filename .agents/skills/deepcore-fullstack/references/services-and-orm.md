@@ -28,3 +28,13 @@
 | 服务是否可发现？ | 单进程宿主可用 `InAppRpcAppFactory` 装配服务，适合开发与单服部署。检查宿主类型表、实例创建结果和地址，然后用代理查询一次。 | 使用 `DeepFrozen.RPC.ICE` 的 ZeroC Ice 适配器时，先为 NameServer 装配 ORM，再启动注册到同一 NameServer 的节点。核对 `LocalNodeName`、`NameServerEndPoint`、`AcceptTypeMappings` 和实际创建的服务地址。 |
 | 请求到了谁？ | 从客户端发请求，依次检查入口 codec、已绑定的 Session、实际业务服务地址、处理器和回包。若项目使用 Gate 的玩家服务，可从 ConnectServer 的消息路由和 SessionService 的角色绑定处观察。 | 将调用方和处理方放在不同进程。从调用节点通过代理发送带有可核对业务键的请求，例如写入分数后分页查回。记录双方节点名、进程 ID、实际服务地址与结果。 |
 | 响应正确但重登数据不对？ | 在所有者处核对业务键、脏字段、实际提交结果，再打开新映射回读。 | 除此以外，核对两个节点的存储配置和键空间，以及重登后发现的服务实例，确认读取的是同一份权威记录。 |
+
+## 选角后进入多人场景
+
+使用库的 Gate/MMO 服务时，Gate 给出游戏连接地址，`ConnectServer` 将连接绑定到账号的 Session。选角时 Session 校验角色归属，并按角色 UUID 创建或复用 Logic。已有角色业务模块可以从这里接收请求。项目有自己的账号体系时，通过 `PassportManager` 接入验证。
+
+**首次进图。** 选角成功后，使用默认 MMO 流程的客户端在 `GameSession` 上发送 `ClientEnterZoneRequest`。角色 Logic 的 `AreaModule` 根据上次场景记录或 `DEFAULT_SCENE` 请求入场，`AreaManager` 选择实例和分线，`AreaService` 将玩家加入场景并通知 Session 绑定该 Area。绑定后，战斗输入 `ClientBattleAction` 由 `MMOSessionService` 转给当前 Area。项目已有进图入口时，沿用它选择的地图和入场时机。
+
+**新宿主的装配点。** 先查项目启用的 `MMOServerManager`、`MMOLauncherService` 及已有战斗工厂。库已有 MMO 服务类型映射和启动流程。若沿用默认战斗管理器，服务端的 `MMOServerManager.BattleManager.CreateZoneNode` 返回空，可在项目覆盖点调用现有 Host 工厂的 `CreateServerZoneNode(server, DataRoot)`。客户端的 `MMOClientManager.BattleManager.CreateBattle` 默认给 `GateBattle` 传入空的 Slave 工厂，项目可在此传入已有实例。
+
+**确认角色已入场。** 当前 Logic 的入场处理器按内部响应对象是否为空生成客户端回包，内部失败也可能有响应对象。排查时先核对 `RoleEnterZoneResponse` 的结果码，再看客户端 `ClientEnterZoneNotify.s2c_ZoneUUID` 和 `OnZoneActorEntered` 事件。验证同场同步时，让两个客户端在同一实例的可见范围内相遇，由 A 移动、B 观察位置变化。
