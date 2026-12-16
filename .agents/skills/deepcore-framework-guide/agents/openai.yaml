@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeepCore 引擎框架入门"
+  short_description: "从登录、服务调用、数据表和战斗预览理解 DeepCore 的分层与接入点"
+  default_prompt: "用 $deepcore-framework-guide 带我从一次玩家操作追到实际处理它的代码，说明状态由谁修改、怎样验证。"

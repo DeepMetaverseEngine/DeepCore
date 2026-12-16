@@ -10,6 +10,12 @@ if ($editor.TrimEnd('\', '/') -eq $canonical) {
 $skills = @('deepcore-init', 'deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
 $revision = git -C $canonical rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
+# A working copy can introduce the tutorial before the exported revision includes it.
+$guideAtRevision = git -C $canonical show "${revision}:AGENTS.md"
+if ($LASTEXITCODE -ne 0) { throw "Cannot read the public skill index at $revision." }
+if ($guideAtRevision -match '\.agents/skills/deepcore-framework-guide/SKILL\.md') {
+    $skills += 'deepcore-framework-guide'
+}
 $paths = foreach ($name in $skills) { ".agents/skills/$name" }
 $agents = Join-Path $editor '.agents'
 $published = Join-Path $agents 'skills'
