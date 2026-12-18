@@ -6,7 +6,7 @@
 | --- | --- |
 | [Templates/excel](Templates/excel/) | 策划维护工作簿。表格字段和注册见 [Battle/Data/Table](../__Game__SLN/__Game__/__Game__.Battle/Data/Table/)。新增行类型或字段后重新生成编解码器并构建。 |
 | [GameEditor/data](GameEditor/data/) | 用 [GameEditor](GameEditor/AGENTS.md) 编辑、保存和重开当前工程的 XML。全局配置在根目录，场景在 `scenes`，单位在 `units`。编辑器按各目录的 `dir.list` 枚举资源。 |
-| `GameEditor/templates/json` | 导表输出，每张工作表对应一个 JSON 文件，注册表还会生成同名 `.json.bin`。不要手工修改导出文件。实际发布端读取聚合包时，按项目额外的烘焙流程生成并回读聚合包。 |
+| `GameEditor/templates/json` | 导表输出，每张工作表对应一个 JSON 文件，注册表还会生成同名 `.json.bin`。不要手工修改导出文件。Tools 在单表导出后调用 `SaveToMeta()`，烘焙 `GameEditor/data/data.gz.bytes` 供 Unity 启动时加载。修改单位或配置 XML 后也要重新导出。聚合包及同目录的 `data.bytes`、`data.bytes.xml` 均为生成物。 |
 | `GameEditor/code`、`GameEditor/vox` | 按需接入卡牌生成代码和体素资源。生成的卡牌代码由对应卡牌模板维护。接入体素时同时检查文件、配套数据和模板中的资源引用。 |
 | `Templates/lang`、`FGUIEditor` | 有本地化需求时在前者管理语言工作簿与翻译文件。后者保存 FairyGUI 工程及可编辑界面包。语言导出和界面发布按实际工具配置。 |
 

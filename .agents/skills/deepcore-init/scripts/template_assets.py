@@ -30,7 +30,9 @@ def template_path(base, relative):
     path = Path(relative)
     if not path.parts or path.anchor or ".." in path.parts or ":" in relative:
         raise ValueError(f"Invalid path in assets/init.json: {relative}")
-    if relative.lower().endswith((".xml.bin", ".json.bin", ".xml.bin.meta", ".json.bin.meta")):
+    aggregate = (path.parent.match("GameEditor/data")
+                 and path.name.lower() in {"data.bytes", "data.gz.bytes", "data.bytes.xml"})
+    if aggregate or relative.lower().endswith((".xml.bin", ".json.bin", ".xml.bin.meta", ".json.bin.meta")):
         raise ValueError(f"Generated editor cache is not a template input: {relative}")
     if any(part.lower() in {".git", ".vs", "obj", "bin", "generated_msg", "generated_ref", "generated_orm"}
            for part in path.parts) or path.suffix.lower() in {".user", ".pfx", ".key", ".pem", ".suo"}:

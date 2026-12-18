@@ -25,5 +25,5 @@
 
 ## 源文件与交付依赖
 
-- XML 与 dir.list 成对维护。`*.xml.bin`、`*.json.bin`、表格导出目录、生成的消息和 ORM、bin、obj 及个人设置不进模板清单。数据库启动器自带的 MySQL bin 属于框架运行依赖。
+- XML 与 dir.list 成对维护。`*.xml.bin`、`*.json.bin`、Tools 烘焙的 `data.gz.bytes`、`data.bytes`、`data.bytes.xml`、表格导出目录、生成的消息和 ORM、bin、obj 及个人设置不进模板清单。数据库启动器自带的 MySQL bin 属于框架运行依赖。
 - 同步维护模板根的 [Git 忽略规则](_Template_Root/gitignore.tmpl)、框架根的忽略规则和 [快照复制范围](../scripts/render_project.py)。Git 检出与离线包都应保留编辑器发行 DLL 和对应的 DLL 配置，不复制调试符号和发布工具生成的启动副本。

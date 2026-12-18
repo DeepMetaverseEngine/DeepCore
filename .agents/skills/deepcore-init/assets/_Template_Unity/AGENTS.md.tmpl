@@ -1,6 +1,6 @@
 # __Game__Unity 开发入口
 
-打开 `Assets/Scenes/Startup.unity`。场景、脚本和资源的 `.meta` 必须一起提交，保留 GUID。源工程开发时从相邻的 `Data/GameEditor` 加载数据。发布 Player 时应切换为项目资源提供器。
+打开 `Assets/Scenes/Startup.unity`。场景、脚本和资源的 `.meta` 必须一起提交，保留 GUID。源工程开发时从相邻的 `Data/GameEditor/data/data.gz.bytes` 加载战斗聚合包。首次打开前从游戏根执行 `.\Build.ps1 -PublishSkills -Verify`。修改表格或编辑器数据后执行 `.\Data\Templates\Export_XLS.bat` 再进入播放模式，确认显示登录面板。发布 Player 时应切换为项目资源提供器。
 
 | 目录 | 职责 |
 | --- | --- |

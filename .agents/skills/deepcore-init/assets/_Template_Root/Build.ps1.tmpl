@@ -16,6 +16,10 @@ if ($PublishSkills) {
     & (Join-Path $core 'Export-GameEditorSkills.ps1') -EditorRoot $editor
 }
 if ($Verify) {
+    $aggregate = Join-Path $editor 'data/data.gz.bytes'
+    if (!(Test-Path -LiteralPath $aggregate -PathType Leaf) -or !(Get-Item -LiteralPath $aggregate).Length) {
+        throw "Missing client battle data at $aggregate. Check the Tools export and SaveToMeta()."
+    }
     & dotnet (Join-Path $editor 'bin/__Game__.Win32Editor.dll') --check-package
     if ($LASTEXITCODE) { throw 'Editor plugin check failed.' }
     $client = Join-Path $projects "__Game__.Client/bin/$Configuration/netstandard2.1"

@@ -3,11 +3,10 @@ using __Game__.Protocol.Data;
 
 internal static class GateCheck
 {
-    public static async Task RunAsync(string editor)
+    public static async Task RunAsync(__Game__GateClientManager manager)
     {
         string Required(string name) => Environment.GetEnvironmentVariable("__Game___" + name)
             ?? throw new InvalidOperationException("Missing development credentials.");
-        using var manager = await __Game__GateClientManager.OpenAsync(editor);
         using var client = (__Game__GateClient)manager.CreateGateClient();
         async Task Query()
         {

@@ -10,7 +10,7 @@ DeepCore 提供 C# 战斗、编辑器接口、消息生成、Gate、Session、Lo
 
 - 使用 Windows、Python 3.8+、Windows PowerShell、.NET 10 SDK 和 Windows Desktop Runtime，以及可还原所需依赖的 NuGet 源或缓存。确认 `python --version`、`dotnet --list-sdks` 和 `dotnet --list-runtimes`。单独运行编辑器成品和日常编译无需 Python。
 - 使用带有 [deepcore-init](.agents/skills/deepcore-init/SKILL.md)、[模板清单](.agents/skills/deepcore-init/assets/init.json)、.outputs/net10.0-windows 发行 DLL 的同一版本。Git 检出后执行 `git lfs pull`。离线包保留隐藏文件和真实工作簿。只拿到编辑器成品时另取完整源码。
-- 代号用英文字母开头，后接字母、数字和下划线，避开 C# 关键字、Windows 设备名、DeepCore 及框架已有命名空间。目标目录尚不存在或完全为空，不能与输入目录相互包含。
+- 代号用英文字母开头，后接字母、数字和下划线，避开 C# 关键字、Windows 设备名、DeepCore 及框架已有命名空间。目标可以是尚不存在的目录、空目录或仅含 `.git` 且索引为空的仓库根目录。已有 Git 元数据保留。目标不能与输入目录相互包含。
 
 ### 2. 创建并构建
 
@@ -186,7 +186,7 @@ Aurora.Protocol.Server ────↗
 
 - **战斗**　[BattleHost](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl) 是类库。Battle 提供公共实体、数据、Host 和 Slave。新玩法建立独立 DLL 并引用 Battle，由 BattleHost 引用玩法 DLL，统一分派编辑器、客户端与 Area 所需的工厂。训练场景的帧推进和断言归[外部验收](.agents/skills/deepcore-init/references/sample-checks/)。
 - **角色服务**　[主循环](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Main/RogueGateMainLoop.cs.tmpl) 复用 MMO 服务。客户端先连 Gate 和 Connect，再经 Session 选角。[Session](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Main/RogueSessionService.cs.tmpl) 核对角色索引、快照和主数据。客户端 [ClientRoleModule](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client/Modules/ClientRoleModule.cs.tmpl) 经 GameSession 请求，[RoleModule](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Service.Logic/Modules/RoleModule.cs.tmpl) 从 Service.RoleID 取身份并回包。新增模块分别在两端 OnInitModules 注册，保留基类装配的 AreaModule。
-- **数据**　在 Excel 维护策划值，Battle/Data/Table 定义强类型行并注册。运行 `.\Data\Templates\Export_XLS.bat` 调用 Tools，生成 JSON 与注册表二进制。修改数值后重新导表，使用原业务 DLL 回读。具体玩法需要聚合包时在 Tools 实现并接入 Export_All。重新构建保留编辑器保存的场景与单位。
+- **数据**　在 Excel 维护策划值，Battle/Data/Table 定义强类型行并注册。运行 `.\Data\Templates\Export_XLS.bat` 调用 Tools，生成 JSON、注册表二进制及 Unity 启动所需的 `Data/GameEditor/data/data.gz.bytes`。修改数值后重新导表，离线验收会复用原业务 DLL，核对 Host、Slave 和客户端聚合包中的场景标题。重新构建保留编辑器保存的场景与单位。
 
 ### 4. 验收与交付
 

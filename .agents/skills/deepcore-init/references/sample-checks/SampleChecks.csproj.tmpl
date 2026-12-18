@@ -8,6 +8,6 @@
     <ServerOutput>$(DeepCoreSampleProjects)/__Game__.Server.Main/bin/Release/net10.0</ServerOutput>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="$(ServerOutput)/*.dll" />
+    <Reference Include="$(ServerOutput)/*.dll" Exclude="$(ServerOutput)/libuv.dll" />
   </ItemGroup>
 </Project>

@@ -9,7 +9,7 @@ description: 从独立的 DeepCore 源码创建游戏，维护工程模板与可
 
 ## 创建
 
-在 Windows 的 DeepCore 根目录执行。需要 Python 3.8+、.NET 10 SDK、Windows Desktop Runtime、NuGet 依赖和真实的 Git LFS 文件。目标必须为空且与源码目录互不包含。保留已有文件。安全的项目代号以英文字母开头，只含字母、数字和下划线，避开保留字及框架程序集名称。
+在 Windows 的 DeepCore 根目录执行。需要 Python 3.8+、.NET 10 SDK、Windows Desktop Runtime、NuGet 依赖和真实的 Git LFS 文件。目标必须与源码目录互不包含。可使用空目录或仅含 `.git` 且索引为空的仓库根目录。保留仓库元数据，发现其他文件时停止。安全的项目代号以英文字母开头，只含字母、数字和下划线，避开保留字及框架程序集名称。
 
 ```powershell
 python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest D:\Games\Aurora
@@ -41,7 +41,7 @@ python -B .\AuroraSLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project
 | --- | --- |
 | 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
 | 编译与分发 | 检查 16 个工程、双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
-| 战斗和配置 | 离线验收经过 BattleHost 和双端编解码。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
+| 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
 | 真实联机 | 按生成的根指南配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能加 `--check-gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
 | Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |
 | 输出 | 分别说明已完成、失败、未执行及原因。提供工程根、解决方案、编辑器、Unity 场景和后续入口。 |

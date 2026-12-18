@@ -1,19 +1,27 @@
 using __Game__.Battle;
+using __Game__.Client;
 
 var editor = Environment.GetEnvironmentVariable("DeepCoreSampleEditor")
     ?? throw new InvalidOperationException("Missing GameEditor directory.");
 ArchitectureCheck.Run();
 MappingCheck.Run();
+string sceneTitle;
 using (var templates = ProjectData.Open(editor))
 {
     var tables = (__Game__DataCenter)templates.DataCenter;
-    tables.RequireScene(1001);
+    sceneTitle = tables.RequireScene(1001).Title;
     ProtocolCheck.Run();
     BattleCheck.Run(templates, 1001);
 #if WITH_SIGN_IN
     await SignInCheck.RunAsync(tables);
 #endif
 }
+// Use the same aggregate loader as Unity, without connecting to Gate.
+using var manager = await __Game__GateClientManager.OpenAsync(editor);
+var clientTables = (__Game__DataCenter)manager.Battle.DataRoot.DataCenter;
+if (clientTables.RequireScene(1001).Title != sceneTitle)
+    throw new InvalidDataException("Client battle data is stale. Re-export the source tables.");
+Console.WriteLine($"PASS: client aggregate scene 1001, {sceneTitle}.");
 Console.WriteLine("PASS: offline project checks.");
 if (Environment.GetEnvironmentVariable("DeepCoreCheckGate") == "true")
-    await GateCheck.RunAsync(editor);
+    await GateCheck.RunAsync(manager);

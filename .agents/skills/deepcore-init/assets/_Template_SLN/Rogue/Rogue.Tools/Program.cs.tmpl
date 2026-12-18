@@ -22,3 +22,4 @@ DeepTools.LanguageXLS.XLSLang.Gen(new[] { "json", "-id:" + input, "-od:" + outpu
 using var templates = data.CreateEditorTemplates(Path.Combine(editorRoot, "data"));
 templates.LoadAllTemplates();
 templates.DataCenter.SaveToBin();
+templates.SaveToMeta();

@@ -34,10 +34,23 @@ def install_entry(source, target):
     return source.rename(target)
 
 
+def check_destination(dest, lock=None):
+    entries = [entry for entry in dest.iterdir() if entry != lock]
+    if not entries:
+        return
+    # A newly cloned, empty repository may contain only its Git metadata.
+    if len(entries) == 1 and entries[0].name == ".git":
+        git = ["git", "-C", str(dest)]
+        root = subprocess.check_output(git + ["rev-parse", "--show-toplevel"]).decode("utf-8").strip()
+        if Path(root).resolve() == dest and not subprocess.check_output(git + ["ls-files", "--cached", "-z"]):
+            return
+    raise ValueError(f"Expected an empty directory or an empty Git repository: {dest}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="Project prefix and C# namespace")
-    parser.add_argument("--dest", required=True, type=Path, help="New or empty directory, or existing game for --check-samples")
+    parser.add_argument("--dest", required=True, type=Path, help="New directory, empty Git checkout, or existing game for checks")
     parser.add_argument("--core", type=Path, default=SKILL.parents[2], help="DeepCore source root")
     parser.add_argument("--with-sign-in", action="store_true", help="Include the optional seven-day sign-in modules and checks")
     parser.add_argument("--feature", action="append", default=[], help="Optional feature ID, repeatable")
@@ -77,8 +90,7 @@ def main():
         if not materialized:
             parser.error(f"Missing editor binary or Git LFS pointer: {file}. Materialize DeepCore LFS files first.")
     dest.mkdir(parents=True, exist_ok=True)
-    if any(dest.iterdir()):
-        parser.error(f"Destination must be empty: {dest}")
+    check_destination(dest)
     # Finish rendering before exposing source files. Use an exclusive directory for concurrent initializers.
     with tempfile.TemporaryDirectory(prefix=".deepcore-stage-", dir=dest.parent) as staging:
         stage = Path(staging)
@@ -88,8 +100,7 @@ def main():
         lock.touch(exist_ok=False)
         installed = []
         try:
-            if any(path != lock for path in dest.iterdir()):
-                raise ValueError(f"Destination changed during initialization: {dest}")
+            check_destination(dest, lock)
             for item in stage.iterdir():
                 installed.append(install_entry(item, dest / item.name))
         except BaseException:
