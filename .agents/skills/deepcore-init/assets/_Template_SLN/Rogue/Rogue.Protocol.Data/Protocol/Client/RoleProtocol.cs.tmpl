@@ -1,0 +1,13 @@
+using DeepCore.IO;
+using __Game__.Protocol.Data;
+
+namespace __Game__.Protocol;
+
+[MessageType(ProtocolHead.QueryRole)]
+public sealed class QueryRole : __Game__Request { }
+
+[MessageType(ProtocolHead.RoleResponse)]
+public sealed class RoleResponse : __Game__Response
+{
+    public RoleSnapshot State;
+}

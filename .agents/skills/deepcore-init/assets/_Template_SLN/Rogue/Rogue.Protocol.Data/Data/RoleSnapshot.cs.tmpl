@@ -1,0 +1,10 @@
+using DeepCore.IO;
+using DeepCore.ORM;
+
+namespace __Game__.Protocol;
+
+[PersistType, MessageType(0x411001)]
+public sealed class RoleSnapshot : ISerializable, IObjectMapping
+{
+    [PersistField] public string RoleId;
+}

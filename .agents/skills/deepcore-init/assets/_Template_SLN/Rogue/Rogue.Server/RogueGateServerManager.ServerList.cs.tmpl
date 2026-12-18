@@ -1,0 +1,22 @@
+using DeepCore;
+using DeepCore.Xml;
+using Gate.Data;
+using __Game__.Protocol.Data;
+
+namespace __Game__.Server;
+
+public sealed partial class __Game__GateServerManager
+{
+    protected override ServerListManager CreateServerList() => new __Game__ServerListManager();
+
+    private sealed class __Game__ServerListManager : ServerListManager
+    {
+        protected override void LoadServerList(HashMap<string, ServerInfo> servers,
+            HashMap<string, List<ServerInfo>> groups, List<ServerInfo> recommended,
+            HashMap<string, string> addresses)
+        {
+            var xml = XmlUtil.FromString(__Game__ServerList.GetServerListText());
+            ServerInfo.LoadServerList(xml, servers, groups, recommended, addresses, Config.RealmID);
+        }
+    }
+}

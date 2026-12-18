@@ -1,0 +1,34 @@
+namespace __Game__.Client.Common.PlayerName;
+
+/// <summary>客户端可见的玩家名称；派生类型可增加头像等展示字段。</summary>
+public class PlayerNameView
+{
+    public string PlayerId = string.Empty;
+    public string DisplayName = string.Empty;
+    public long ChangedAtUtcTicks;
+    public DateTime ChangedAtUtc { get => new(ChangedAtUtcTicks, DateTimeKind.Utc); set => ChangedAtUtcTicks = value.Ticks; }
+}
+
+public enum PlayerNameChangeStatus { Success, Unchanged, InvalidName, NameTaken, NotFound, Rejected }
+
+/// <summary>只提交名称，当前玩家和名称作用域由宿主认证会话确定。</summary>
+public class PlayerNameChangeRequest
+{
+    public string Name = string.Empty;
+}
+
+public class PlayerNameChangeResult<TName> where TName : PlayerNameView
+{
+    public PlayerNameChangeStatus Status;
+    public TName? Name;
+}
+
+/// <summary>宿主实现网络调用及协议投影，不向客户端提供名称注册、释放或持久化操作。</summary>
+public interface IPlayerNameClientApi<TName> where TName : PlayerNameView
+{
+    Task<TName?> GetSelfAsync(CancellationToken cancellationToken = default);
+    Task<TName?> FindByPlayerAsync(string playerId, CancellationToken cancellationToken = default);
+    Task<TName?> FindByNameAsync(string name, CancellationToken cancellationToken = default);
+    Task<bool> ExistsAsync(string name, CancellationToken cancellationToken = default);
+    Task<PlayerNameChangeResult<TName>> RenameAsync(PlayerNameChangeRequest request, CancellationToken cancellationToken = default);
+}

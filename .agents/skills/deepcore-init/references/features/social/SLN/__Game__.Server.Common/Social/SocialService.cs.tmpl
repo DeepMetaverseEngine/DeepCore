@@ -1,0 +1,466 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using DeepCore.ORM;
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.Social;
+
+/// <summary>All related players must use the same mapping scope, so both sides change in one atomic commit.</summary>
+public class SocialService<TState, TPlayer, TRequest, TLink, TGift>
+    where TState : SocialState<TPlayer>, new()
+    where TPlayer : SocialPlayerState<TRequest, TLink, TGift>, new()
+    where TRequest : SocialRequest, new() where TLink : SocialLink, new() where TGift : SocialGift, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly Func<DateTime> clock;
+    private readonly SocialOptions options;
+    private readonly SocialDataFactory<TPlayer, TRequest, TLink, TGift> factory;
+    private readonly ISocialDirectory? directory;
+    private readonly SocialPolicy policy;
+    private readonly Func<SocialChangedEvent, Task>? notify;
+
+    public SocialService(string key, IMappingAdapter adapter, IConditions conditions, SocialOptions? options = null,
+        SocialDataFactory<TPlayer, TRequest, TLink, TGift>? factory = null, Func<DateTime>? utcNow = null,
+        ISocialDirectory? directory = null, SocialPolicy? policy = null, Func<SocialChangedEvent, Task>? notify = null, ITaskExecutor? executor = null)
+    {
+        this.key = string.IsNullOrWhiteSpace(key) ? throw new ArgumentException("A mapping key is required.", nameof(key)) : key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        this.options = (options ?? new SocialOptions()).CopyValidated();
+        this.factory = factory ?? new SocialDataFactory<TPlayer, TRequest, TLink, TGift>();
+        this.clock = utcNow ?? (() => DateTime.UtcNow);
+        this.directory = directory;
+        this.policy = policy ?? new SocialPolicy();
+        this.notify = notify;
+    }
+
+    public Task<bool> RegisterPlayerAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("A player ID is required.", nameof(playerId));
+        var now = clock();
+        return UpdateAsync(mapping =>
+        {
+            var players = Map<TPlayer>(mapping, nameof(SocialState.Players));
+            var player = players.Get(playerId) ?? players.Add(playerId, factory.CreatePlayer(playerId, now));
+            player.SetField(nameof(SocialPlayerState.LastActiveAtUtcTicks), now.Ticks);
+            return true;
+        }, cancellationToken);
+    }
+
+    public Task<TPlayer?> GetPlayerAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        var now = clock();
+        return ReadAsync(state =>
+        {
+            if (playerId == null || !state.Players.TryGetValue(playerId, out var player)) return null;
+            var snapshot = XmlUtil.CloneObject(player);
+            PurgeGifts(snapshot, now);
+            return snapshot;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> RequestFriendAsync(string from, string to, CancellationToken cancellationToken = default)
+    {
+        var now = clock();
+        var id = Guid.NewGuid().ToString("N");
+        return ChangeAsync("request", mapping =>
+        {
+            var state = mapping.Data;
+            var status = GetPair(state, from, to, out var source, out var target);
+            if (status != SocialStatus.Success) return Result(status);
+            if (IsBlocked(source!, target!)) return Result(SocialStatus.Blocked);
+            if (source!.Friends.ContainsKey(to)) return Result(SocialStatus.AlreadyFriends);
+            if (source.Friends.Count >= options.FriendCapacity || target!.Friends.Count >= options.FriendCapacity)
+                return Result(SocialStatus.FriendCapacityReached);
+            if (target!.Requests.ContainsKey(from)) return Result(SocialStatus.RequestExists);
+            if (target.Requests.Count >= options.RequestCapacity) return Result(SocialStatus.RequestCapacityReached);
+            Map<TRequest>(Player(mapping, to), nameof(SocialPlayerState.Requests)).Add(from, factory.CreateRequest(id, from, to, now));
+            return Changed(from, to);
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> AcceptFriendAsync(string playerId, string requesterId, CancellationToken cancellationToken = default)
+        => AcceptFriendsAsync(playerId, new[] { requesterId }, cancellationToken);
+
+    /// <summary>Null requesterIds accepts all pending requests. Capacity failures remain pending.</summary>
+    public Task<SocialResult<TGift>> AcceptFriendsAsync(string playerId, IEnumerable<string>? requesterIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = requesterIds?.Distinct(StringComparer.Ordinal).ToArray();
+        var now = clock();
+        return ChangeAsync("accept", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            var result = Result(SocialStatus.Success);
+            foreach (var otherId in ids ?? player.Requests.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray())
+            {
+                var status = GetPair(state, playerId, otherId, out _, out var other);
+                if (status == SocialStatus.Success)
+                {
+                    if (!player.Requests.ContainsKey(otherId)) status = SocialStatus.RequestNotFound;
+                    else if (IsBlocked(player, other!)) status = SocialStatus.Blocked;
+                    else if (player.Friends.ContainsKey(otherId)) status = SocialStatus.AlreadyFriends;
+                    else if (player.Friends.Count >= options.FriendCapacity || other!.Friends.Count >= options.FriendCapacity)
+                        status = SocialStatus.FriendCapacityReached;
+                    else
+                    {
+                        var playerMapping = Player(mapping, playerId);
+                        var otherMapping = Player(mapping, otherId);
+                        Map<TLink>(playerMapping, nameof(player.Friends)).Add(otherId, factory.CreateFriend(otherId, now));
+                        Map<TLink>(otherMapping, nameof(player.Friends)).Add(playerId, factory.CreateFriend(playerId, now));
+                        Map<TRequest>(playerMapping, nameof(player.Requests)).Remove(otherId);
+                        Map<TRequest>(otherMapping, nameof(player.Requests)).Remove(playerId);
+                        AddChanged(result, playerId, otherId);
+                    }
+                }
+                result.Items[otherId ?? ""] = status;
+            }
+            if (result.Items.Count == 1) result.Status = result.Items.Values.Single();
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> RejectRequestsAsync(string playerId, IEnumerable<string>? requesterIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = requesterIds?.Distinct(StringComparer.Ordinal).ToArray();
+        return ChangeAsync("reject", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            var result = Result(SocialStatus.Success);
+            foreach (var id in ids ?? player.Requests.Keys.ToArray())
+            {
+                var removed = id != null && Map<TRequest>(Player(mapping, playerId), nameof(player.Requests)).Remove(id);
+                result.Items[id ?? ""] = removed ? SocialStatus.Success : SocialStatus.RequestNotFound;
+                if (removed) AddChanged(result, playerId);
+            }
+            if (result.Items.Count == 1) result.Status = result.Items.Values.Single();
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> DeleteFriendAsync(string playerId, string friendId, CancellationToken cancellationToken = default)
+        => DeleteFriendsAsync(playerId, new[] { friendId }, cancellationToken);
+
+    public Task<SocialResult<TGift>> DeleteFriendsAsync(string playerId, IEnumerable<string>? friendIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = friendIds?.Distinct(StringComparer.Ordinal).ToArray();
+        return ChangeAsync("delete", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            var result = Result(SocialStatus.Success);
+            foreach (var otherId in ids ?? player.Friends.Keys.ToArray())
+            {
+                if (otherId == null || !Map<TLink>(Player(mapping, playerId), nameof(player.Friends)).Remove(otherId)) result.Items[otherId ?? ""] = SocialStatus.NotFriends;
+                else
+                {
+                    if (state.Players.ContainsKey(otherId)) Map<TLink>(Player(mapping, otherId), nameof(player.Friends)).Remove(playerId);
+                    AddChanged(result, playerId, otherId);
+                    result.Items[otherId] = SocialStatus.Success;
+                }
+            }
+            if (result.Items.Count == 1) result.Status = result.Items.Values.Single();
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> BlockAsync(string playerId, string targetId, CancellationToken cancellationToken = default)
+    {
+        var now = clock();
+        return ChangeAsync("block", mapping =>
+        {
+            var state = mapping.Data;
+            var status = GetPair(state, playerId, targetId, out var player, out var target);
+            if (status != SocialStatus.Success) return Result(status);
+            if (player!.Blocks.ContainsKey(targetId)) return Result(SocialStatus.Success);
+            if (player.Blocks.Count >= options.BlockCapacity) return Result(SocialStatus.BlockCapacityReached);
+            var playerMapping = Player(mapping, playerId);
+            var targetMapping = Player(mapping, targetId);
+            Map<TLink>(playerMapping, nameof(player.Blocks)).Add(targetId, factory.CreateBlock(targetId, now));
+            Map<TLink>(playerMapping, nameof(player.Friends)).Remove(targetId);
+            Map<TLink>(targetMapping, nameof(player.Friends)).Remove(playerId);
+            Map<TRequest>(playerMapping, nameof(player.Requests)).Remove(targetId);
+            Map<TRequest>(targetMapping, nameof(player.Requests)).Remove(playerId);
+            return Changed(playerId, targetId);
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> UnblockAsync(string playerId, IEnumerable<string>? targetIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = targetIds?.Distinct(StringComparer.Ordinal).ToArray();
+        return ChangeAsync("unblock", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            var result = Result(SocialStatus.Success);
+            foreach (var id in ids ?? player.Blocks.Keys.ToArray())
+                if (id != null && Map<TLink>(Player(mapping, playerId), nameof(player.Blocks)).Remove(id)) AddChanged(result, playerId);
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> SendGiftAsync(string playerId, string recipientId, CancellationToken cancellationToken = default)
+        => SendGiftsAsync(playerId, new[] { recipientId }, cancellationToken);
+
+    public Task<SocialResult<TGift>> SendGiftsAsync(string playerId, IEnumerable<string>? recipientIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = recipientIds?.Distinct(StringComparer.Ordinal).ToArray();
+        var now = clock();
+        // Stable across compare-and-swap retries, with the recipient encoded to avoid collisions within a batch.
+        var operationId = Guid.NewGuid().ToString("N");
+        return ChangeAsync("send-gift", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            PurgeGifts(Player(mapping, playerId), now);
+            var result = Result(SocialStatus.Success);
+            foreach (var id in ids ?? player.Friends.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray())
+            {
+                var status = GetPair(state, playerId, id, out _, out var target);
+                if (status == SocialStatus.Success)
+                {
+                    if (IsBlocked(player, target!)) status = SocialStatus.Blocked;
+                    else if (!player.Friends.ContainsKey(id) || !target!.Friends.ContainsKey(playerId)) status = SocialStatus.NotFriends;
+                    else if (player.SentGifts.ContainsKey(id)) status = SocialStatus.GiftAlreadySent;
+                    else
+                    {
+                        PurgeGifts(Player(mapping, id), now);
+                        var gift = factory.CreateGift(operationId + ":" + id, playerId, id, now);
+                        Map<TGift>(Player(mapping, playerId), nameof(player.SentGifts)).Add(id, gift);
+                        Map<TGift>(Player(mapping, id), nameof(player.ReceivedGifts)).Add(gift.Id, gift);
+                        result.Gifts.Add(XmlUtil.CloneObject(gift));
+                        AddChanged(result, playerId, id);
+                    }
+                }
+                result.Items[id ?? ""] = status;
+            }
+            if (result.Items.Count == 1) result.Status = result.Items.Values.Single();
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> ClaimGiftAsync(string playerId, string giftId, CancellationToken cancellationToken = default)
+        => ClaimGiftsAsync(playerId, new[] { giftId }, cancellationToken);
+
+    /// <summary>Null IDs claims all unclaimed gifts. Explicit retries return the same claimed receipt, without another transition.</summary>
+    public Task<SocialResult<TGift>> ClaimGiftsAsync(string playerId, IEnumerable<string>? giftIds = null, CancellationToken cancellationToken = default)
+    {
+        var ids = giftIds?.Distinct(StringComparer.Ordinal).ToArray();
+        var now = clock();
+        return ChangeAsync("claim-gift", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            PurgeGifts(Player(mapping, playerId), now);
+            var result = Result(SocialStatus.Success);
+            foreach (var id in ids ?? player.ReceivedGifts.Values.Where(g => !g.ClaimedAtUtc.HasValue).Select(g => g.Id).ToArray())
+            {
+                if (id == null || !player.ReceivedGifts.TryGetValue(id, out var gift)) result.Items[id ?? ""] = SocialStatus.GiftNotFound;
+                else
+                {
+                    result.Items[id] = gift.ClaimedAtUtc.HasValue ? SocialStatus.GiftAlreadyClaimed : SocialStatus.Success;
+                    if (!gift.ClaimedAtUtc.HasValue)
+                    {
+                        Map<TGift>(Player(mapping, playerId), nameof(player.ReceivedGifts)).Get(id)
+                            .SetField(nameof(SocialGift.ClaimedAtUtcTicks), now.Ticks);
+                        AddChanged(result, playerId);
+                    }
+                    result.Gifts.Add(XmlUtil.CloneObject(gift));
+                }
+            }
+            if (result.Items.Count == 1) result.Status = result.Items.Values.Single();
+            return result;
+        }, cancellationToken);
+    }
+
+    /// <summary>Recover rewards whose claim committed but whose host reward grant has not been acknowledged, including previous days.</summary>
+    public Task<IReadOnlyList<TGift>> GetPendingGiftClaimsAsync(string playerId, CancellationToken cancellationToken = default)
+        => ReadAsync<IReadOnlyList<TGift>>(state =>
+        {
+            if (string.IsNullOrWhiteSpace(playerId) || !state.Players.TryGetValue(playerId, out var player)) return Array.Empty<TGift>();
+            return player.ReceivedGifts.Values.Where(g => g.ToPlayerId == playerId && g.ClaimedAtUtc.HasValue && !g.RewardAcknowledgedAtUtc.HasValue)
+                .OrderBy(g => g.ClaimedAtUtc).ThenBy(g => g.Id, StringComparer.Ordinal).Select(g => XmlUtil.CloneObject(g)).ToList();
+        }, cancellationToken);
+
+    /// <summary>Trusted host call after durable, idempotent reward grant. Acknowledged receipts can be purged after their expiry.</summary>
+    public Task<SocialResult<TGift>> AcknowledgeGiftAsync(string playerId, string giftId, CancellationToken cancellationToken = default)
+    {
+        var now = clock();
+        return ChangeAsync("acknowledge-gift", mapping =>
+        {
+            var state = mapping.Data;
+            if (string.IsNullOrWhiteSpace(playerId) || string.IsNullOrWhiteSpace(giftId)) return Result(SocialStatus.InvalidArgument);
+            if (!state.Players.TryGetValue(playerId, out var player)) return Result(SocialStatus.PlayerNotFound);
+            if (!player.ReceivedGifts.TryGetValue(giftId, out var gift) || gift.ToPlayerId != playerId) return Result(SocialStatus.GiftNotFound);
+            if (!gift.ClaimedAtUtc.HasValue) return Result(SocialStatus.GiftNotClaimed);
+            var result = Result(SocialStatus.Success);
+            if (!gift.RewardAcknowledgedAtUtc.HasValue)
+            {
+                Map<TGift>(Player(mapping, playerId), nameof(player.ReceivedGifts)).Get(giftId)
+                    .SetField(nameof(SocialGift.RewardAcknowledgedAtUtcTicks), now.Ticks);
+                AddChanged(result, playerId);
+            }
+            result.Gifts.Add(XmlUtil.CloneObject(gift));
+            PurgeGifts(Player(mapping, playerId), now);
+            return result;
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SocialCandidate>> RecommendAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        var candidates = directory == null ? await RegisteredCandidatesAsync(cancellationToken).ConfigureAwait(false)
+            : await directory.GetCandidatesAsync(playerId, options.RecommendationCount * 4, cancellationToken).ConfigureAwait(false);
+        var ranked = policy.RankCandidates(candidates).ToArray();
+        var now = clock();
+        return await ReadAsync<IReadOnlyList<SocialCandidate>>(state =>
+        {
+            if (string.IsNullOrWhiteSpace(playerId) || !state.Players.TryGetValue(playerId, out var player)) return Array.Empty<SocialCandidate>();
+            return ranked.Where(c => c != null && !string.IsNullOrWhiteSpace(c.PlayerId) && c.PlayerId != playerId && c.LastActiveAtUtc >= now - options.CandidateActivityLifetime
+                && !player.Friends.ContainsKey(c.PlayerId) && state.Players.TryGetValue(c.PlayerId, out var other)
+                && !IsBlocked(player, other) && other.Friends.Count < options.FriendCapacity)
+                .GroupBy(c => c.PlayerId, StringComparer.Ordinal).Select(g => g.First()).Take(options.RecommendationCount).ToList();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<SocialCandidate>> SearchAsync(string query, int count = 20, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query) || count < 1) return Array.Empty<SocialCandidate>();
+        count = Math.Min(count, 100);
+        if (directory != null) return (await directory.SearchAsync(query, count, cancellationToken).ConfigureAwait(false)).Take(count).ToList();
+        return (await RegisteredCandidatesAsync(cancellationToken).ConfigureAwait(false))
+            .Where(c => c.PlayerId.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).Take(count).ToList();
+    }
+
+    private Task<IReadOnlyList<SocialCandidate>> RegisteredCandidatesAsync(CancellationToken cancellationToken)
+        => ReadAsync<IReadOnlyList<SocialCandidate>>(state => state.Players.Values.Select(p => new SocialCandidate
+        { PlayerId = p.PlayerId, DisplayName = p.PlayerId, LastActiveAtUtc = p.LastActiveAtUtc }).ToList(), cancellationToken);
+
+    private async Task<SocialResult<TGift>> ChangeAsync(string operation, Func<SocialMapping, SocialResult<TGift>> update, CancellationToken cancellationToken)
+    {
+        var result = await UpdateAsync(update, cancellationToken).ConfigureAwait(false);
+        if (notify != null && result.ChangedPlayerIds.Count > 0)
+        {
+            try { await notify(new SocialChangedEvent { Operation = operation, PlayerIds = result.ChangedPlayerIds.ToArray() }).ConfigureAwait(false); }
+            catch (Exception error) { result.NotificationErrors.Add(error); }
+        }
+        return result;
+    }
+
+    private static SocialStatus GetPair(TState state, string from, string to, out TPlayer? source, out TPlayer? target)
+    {
+        source = target = null;
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return SocialStatus.InvalidArgument;
+        if (from == to) return SocialStatus.SelfNotAllowed;
+        if (!state.Players.TryGetValue(from, out source) || !state.Players.TryGetValue(to, out target)) return SocialStatus.PlayerNotFound;
+        return SocialStatus.Success;
+    }
+
+    private static bool IsBlocked(TPlayer first, TPlayer second) => first.Blocks.ContainsKey(second.PlayerId) || second.Blocks.ContainsKey(first.PlayerId);
+    private static SocialResult<TGift> Result(SocialStatus status) => new() { Status = status };
+    private static SocialResult<TGift> Changed(params string[] ids)
+    {
+        var result = Result(SocialStatus.Success);
+        AddChanged(result, ids);
+        return result;
+    }
+    private static void AddChanged(SocialResult<TGift> result, params string[] ids)
+    {
+        foreach (var id in ids) if (!result.ChangedPlayerIds.Contains(id)) result.ChangedPlayerIds.Add(id);
+    }
+    private static void PurgeGifts(TPlayer player, DateTime now)
+    {
+        foreach (var id in player.SentGifts.Where(kv => kv.Value.ExpiresAtUtc <= now).Select(kv => kv.Key).ToArray()) player.SentGifts.Remove(id);
+        foreach (var id in player.ReceivedGifts.Where(kv => kv.Value.ExpiresAtUtc <= now
+                     && (!kv.Value.ClaimedAtUtc.HasValue || kv.Value.RewardAcknowledgedAtUtc.HasValue)).Select(kv => kv.Key).ToArray())
+            player.ReceivedGifts.Remove(id);
+    }
+
+    private static void PurgeGifts(MappingReference<TPlayer> mapping, DateTime now)
+    {
+        var player = mapping.Data;
+        var sent = Map<TGift>(mapping, nameof(player.SentGifts));
+        var received = Map<TGift>(mapping, nameof(player.ReceivedGifts));
+        foreach (var id in player.SentGifts.Where(kv => kv.Value.ExpiresAtUtc <= now).Select(kv => kv.Key).ToArray()) sent.Remove(id);
+        foreach (var id in player.ReceivedGifts.Where(kv => kv.Value.ExpiresAtUtc <= now
+                     && (!kv.Value.ClaimedAtUtc.HasValue || kv.Value.RewardAcknowledgedAtUtc.HasValue)).Select(kv => kv.Key).ToArray()) received.Remove(id);
+    }
+
+    private static MappingDictionary<string, T, MappingReference<T>> Map<T>(MappingReference mapping, string field)
+        where T : IObjectMapping, new() => (MappingDictionary<string, T, MappingReference<T>>)mapping.GetMappingField(field);
+
+    private static MappingReference<TPlayer> Player(SocialMapping mapping, string id)
+        => Map<TPlayer>(mapping, nameof(SocialState.Players)).Get(id);
+
+    private sealed class SocialMapping : MappingReference<TState>
+    {
+        public SocialMapping(string key, ITaskExecutor executor, IMappingAdapter adapter) : base(key, executor, adapter) { }
+    }
+
+    private async Task<TResult> ReadAsync<TResult>(Func<TState, TResult> read, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var mapping = new SocialMapping(key, executor, adapter);
+        var data = await mapping.LoadDataAsync().ConfigureAwait(false) ?? new TState();
+        cancellationToken.ThrowIfCancellationRequested();
+        // The callback detaches selected records before disposal clears native collection wrappers.
+        return read(data);
+    }
+
+    private async Task<TResult> UpdateAsync<TResult>(Func<SocialMapping, TResult> update, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 128; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var mapping = new SocialMapping(key, executor, adapter);
+            var data = await mapping.LoadDataAsync().ConfigureAwait(false);
+            var existed = data != null;
+            var revision = data?.Revision ?? 0;
+            if (!existed) mapping.Data = new TState();
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = update(mapping);
+            mapping.SetField(nameof(SocialState.Revision), checked(revision + 1));
+            var condition = existed ? conditions.HashEqual(key, nameof(SocialState.Revision), revision) : conditions.KeyNotExists(key);
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor, condition);
+            mapping.BatchFlush(transaction);
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // Native conditional transactions cancel all queued commands when their condition fails.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            await Task.Delay(Math.Min(attempt + 1, 10), cancellationToken).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Social mapping remained in conflict after 128 attempts: " + key);
+    }
+}
+
+public sealed class SocialService : SocialService<SocialState, SocialPlayerState, SocialRequest, SocialLink, SocialGift>
+{
+    public SocialService(string key, IMappingAdapter adapter, IConditions conditions, SocialOptions? options = null, SocialDataFactory? factory = null,
+        Func<DateTime>? utcNow = null, ISocialDirectory? directory = null, SocialPolicy? policy = null, Func<SocialChangedEvent, Task>? notify = null,
+        ITaskExecutor? executor = null)
+        : base(key, adapter, conditions, options, factory, utcNow, directory, policy, notify, executor) { }
+}

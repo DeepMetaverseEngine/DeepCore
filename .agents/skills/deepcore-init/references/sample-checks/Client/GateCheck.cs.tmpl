@@ -1,0 +1,33 @@
+using __Game__.Client;
+using __Game__.Protocol.Data;
+
+internal static class GateCheck
+{
+    public static async Task RunAsync(string editor)
+    {
+        string Required(string name) => Environment.GetEnvironmentVariable("__Game___" + name)
+            ?? throw new InvalidOperationException("Missing development credentials.");
+        using var manager = await __Game__GateClientManager.OpenAsync(editor);
+        using var client = (__Game__GateClient)manager.CreateGateClient();
+        async Task Query()
+        {
+            var roles = await client.LoginAsync(manager.ServerList.GetServer(__Game__ServerList.ServerId), Required("DEV_ACCOUNT"), Required("DEV_TOKEN"));
+            var role = roles.Count > 0 ? roles[0] : await client.CreateRoleAsync("DevRole");
+            await client.EnterAsync(role.uuid);
+            if (client.Role.State != null || client.Time.OffsetMs != null ||
+                (await client.Role.QueryAsync()).RoleId != role.uuid ||
+                await client.Time.SyncAsync() != client.Time.OffsetMs)
+                throw new InvalidOperationException("Gate role or time response mismatch.");
+        }
+        var call = Query();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!call.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            client.Update(16);
+            await Task.Delay(16);
+        }
+        if (!call.IsCompleted) throw new TimeoutException("Gate request timed out.");
+        await call;
+        Console.WriteLine("PASS: live Gate / Session / Logic.");
+    }
+}

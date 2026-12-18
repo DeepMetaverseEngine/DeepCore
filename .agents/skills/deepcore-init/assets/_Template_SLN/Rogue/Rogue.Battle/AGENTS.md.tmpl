@@ -1,0 +1,109 @@
+# __Game__.Battle 开发规范
+
+改战斗时先找数据的所有者和实际创建实例的工厂。这里编译进共享 DLL，允许引用 DeepCore 的纯 C# 战斗和 GUI 抽象。Unity 组件、数据库连接、登录会话和具体玩法 DLL 都留在外层。跨工程分工见[解决方案指南](../AGENTS.md)。
+
+## 一次本地战斗经过哪些文件
+
+```text
+Excel → GameEditor/templates/json → __Game__DataCenter
+场景 XML + 单位 XML → __Game__DataFactory → EditorTemplates
+                                         ↓
+BattleStartInfo → BattleHost → LocalBattleSinglePlay
+                               ├─ __Game__HostFactory  → __Game__Zone → __Game__Player
+                               └─ __Game__ZoneSlaveFactory → __Game__ZoneSlave → 视图
+__Game__ZoneSlave.QueryScene → QuerySceneAction → __Game__Zone.HandleAction
+__Game__ZoneSlave.SceneId   ← SceneInfoNotify  ← __Game__Zone.PublishScene
+```
+
+[宿主工厂](../__Game__.BattleHost/Host/__Game__ZoneHostFactory.cs) 组合本地运行时、公共实体工厂与 Slave。编辑器、客户端和 Area 共用工厂。运行时加载模板与场景后持续调用 BeginUpdate 和 Update。训练场景的推进、查询与断言由 [外部检查](../../DeepCore/.agents/skills/deepcore-init/references/sample-checks/Battle/BattleCheck.cs.tmpl) 执行。
+
+| 位置 | 该放什么 | 新增时照着做 |
+| --- | --- | --- |
+| [Constants.cs](Constants.cs) | 稳定的序列化编号、协议约定和固定枚举 | 在 `BattleIds` 声明唯一编号，用 `[MessageType(BattleIds.X)]` 引用。合并检查两端所有输入程序集。保留废弃号，数值平衡和资源路径走表。 |
+| [Extensions.cs](Extensions.cs) | 无状态的强类型访问和纯计算 | `unit.GameProperties()` 把框架接口转为项目类型。必需属性报出单位 ID，允许缺失的能力用 `TryGetComponentAs`。不缓存上局对象。 |
+| [Client](Client/BattleStartInfo.cs) | 一次出战需要冻结的输入 | `BattleStartInfo` 保存场景和主角模板 ID。编队、携带技能等按需做值拷贝。重放需要的种子、版本和输入由宿主保存。这里不登录、不发账号 RPC。 |
+| [Data](Data/) | 双端和编辑器都能读的类型及装配 | 定义属性、能力、行、消息和 GUI 元数据。具体玩法结算交给玩法 DLL。 |
+| [Host](Host/) | 当前战斗的权威模拟 | 创建实体，校验动作，推进状态，发送已确定的结果。持久奖励由服务端业务模块校验并提交。 |
+| [Slave](Slave/) | 当前战斗的客户端镜像 | 发意图，处理通知，给视图提供状态。卸载场景时丢弃本局状态。客户端显示不能作为结算凭据。 |
+
+## Data 里每类文件怎么写
+
+| 位置 | 职责和参照文件 |
+| --- | --- |
+| [__Game__DataFactory.cs](Data/__Game__DataFactory.cs) | 选择属性实现和数据中心。工厂构造后再创建模板、场景和单位。 |
+| [__Game__DataCenter.cs](Data/__Game__DataCenter.cs) | 继承 `EditorDataCenter`，确定项目名与 JSON 根。各表在同一命名空间的 `partial class __Game__DataCenter` 中注册。 |
+| [Battle/Properties/Properties.cs](Data/Battle/Properties/Properties.cs) | 模板固定扩展字段。`GameUnitProperties` 保留框架单位属性并增加 `Label`，`GameGlobalConfig` 负责全局配置的类型入口。 |
+| [Battle/Protocol/SceneMessages.cs](Data/Battle/Protocol/SceneMessages.cs) | 本局动作和通知。需要共享的战斗快照、状态或存档结构也按类型分文件，勿持有运行时实体。 |
+| [Scene/SceneLabelAbility.cs](Data/Scene/SceneLabelAbility.cs) | 按场景选择挂载的 `SceneAbilityData`。本例只控制标题是否带编号。区域和点位能力选择各自的框架基类，在对应编辑器对象上绑定。 |
+| [Table/T_Scene.cs](Data/Table/T_Scene.cs) | 工作簿行、强类型索引和加载入口放在一起。主键 `SceneId` 对应 `SceneData.ID`。 |
+| [Table/Require](Data/Table/Require/Require.cs) | `Require.RegisterHandler` 按键前缀注册读取方法，`CheckRequire` 传入条件键及上下限。读取前校验条件数组长度。另见 [场景条件](Data/Table/Require/SceneRequirements.cs)。`HasTitle` 验证行、键、标题。角色条件可接收当前值和表中上下限，返回结果及原因，扣费和发奖在服务端处理。 |
+| [World/SceneCatalog.cs](Data/World/SceneCatalog.cs) | 按业务领域组织聚合读取。`RequireScene` 报告缺键，`SceneTitle` 组合场景能力与表行。领域增长后分别建立自己的目录，表定义仍归 Table。 |
+| [GUI/SceneLabel.cs](Data/GUI/SceneLabel.cs) | 编辑器控件的可序列化配置及 DeepCore 显示节点。Unity Canvas、FairyGUI 包和具体页面在相应客户端工程。 |
+
+### 扩展模板字段与数据工厂
+
+1. 先查框架模板构造时请求的接口。`UnitInfo` 用 `IUnitProperties`，所有单位共有的字段加在 `GameUnitProperties`。给公开字段加 `[Desc("显示标签")]`，类型加稳定消息号，保留无参构造。只在部分场景启用的配置按 `SceneLabelAbility` 实现，挂入 `scene.Abilities`。
+2. [__Game__DataFactory](Data/__Game__DataFactory.cs) 补注册 `SimpleDataFactory` 的嵌套默认实现，跳过被替换的单位类型，再调用 `RegistPropertiesType`。一个接口只留下一个实现。若创建依赖所有者，可覆写 `CreateProperties(IPropertiesOwner owner, Type type)`，只接管目标分支，其他转给 `base.CreateProperties(owner, type)`。
+3. `CreateDataCenter(root)` 使用 `root.EditorRoot`。先设置 `ZoneDataFactory.Codec` 并实例化数据工厂，再创建 Host、Slave。编辑器、宿主和工具共享这套映射。新建单位通过 `GameProperties()` 取值，旧 XML 写有旧类型名时须迁移并复验。
+4. 修改定义后重新构建。用 GameEditor 设非默认值，保存、关闭、重开，再在 Host 断点确认 `__Game__Player.Label`。属性不能还原时分别排查工厂映射、消息号、生成器输入和旧文件的类型名。
+
+### 从工作簿增加一张表
+
+源表见 [T_Scene.xlsx](../../../Data/Templates/excel/T_Scene.xlsx)。工作表名是 `Scenes`。第 1 行是说明，第 2 行是 `SceneId`、`Title`，第 3 行是 `int`、`string`，第 4 行起填数据。主键单元格 A2 加 Excel 旧式笔记 `_key_`，保留原列名。主键须唯一，外键在聚合时校验。
+
+```csharp
+[RegistTableAction]
+public void LoadScenes() =>
+    Scenes = ListenSheet<int, T_Scene>("T_Scene.xlsx", "Scenes", nameof(T_Scene.SceneId));
+```
+
+行类实现 `IBaseFuncData`，用稳定消息号和同名公开字段。注册方法为无参实例方法，须属于工厂返回的数据中心。需要合并页时使用 `ListenSheets` 并查跨页重复键。派生索引在重新加载后重建，禁止用静态数组补缺表、缺行或缺失资源。
+
+从游戏根目录运行 `.\Build.ps1 -Verify`。Tools 项目构建后用 `XLSLang.Gen` 导出 `Data/GameEditor/templates/json/T_Scene.xlsx/Scenes.json`，再由数据中心写 `Scenes.json.bin`。模板开发入口读取 JSON。只改工作簿时按[数据规范](../../../Data/AGENTS.md)单独导表和回读，无需重编 DLL。
+
+```powershell
+.\Data\Templates\Export_XLS.bat
+if ($LASTEXITCODE) { throw '导表失败' }
+python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
+if ($LASTEXITCODE) { throw '回读失败' }
+```
+
+改动源表标题，核对导出行和控制台打印的标题一起变化。恢复工作簿后重新导出。新场景同时在 GameEditor 中保存并重开，检查场景 ID、出生区、可用测试单位和表行。表的二进制导出仅覆盖已注册的表。若发布端另读场景聚合包，按项目发布流程继续烘焙并用发布端回读。
+
+### 战斗协议与内存所有权
+
+- `QuerySceneAction : BattleAction` 只提交正序号。`LayerZone.SendAction` 转交并释放调用方引用。框架用真实发送单位填入 `sender`，Host 在 `OnProcessZoneAction` 校验玩家和所属场景。对象动作走 `ObjectAction` 和对象分发入口。
+- `SceneInfoNotify : ZoneNotify` 广播公开场景 ID。`__Game__Zone.PublishScene` 用对象池分配并 `PostEvent`。序号 0 表示由行为树主动广播。示例查询用于本地单人场景，多人私有回包使用定向玩家通道，不能靠序号保护隐私。
+- 手写 `WriteExternal` 和 `ReadExternal`，两边按相同顺序和宽度读写。这里依次 `PutS32(Sequence)`、`PutS32(SceneId)`，反向用两次 `GetS32()`。带对象头的基类按契约保留其基类读写。`OnDisposing` 清空自有字段。不要持有回调后的池对象。
+- 两套 codec 都注册战斗程序集。改消息要跨客户端和服务端编解码非默认值。`LocalBattleSinglePlay` 在同一进程传对象，单凭本地战斗无法验证线上字节格式。
+
+### 添加 GUI 控件
+
+复制 [SceneLabel](Data/GUI/SceneLabel.cs) 的配对方式。`SceneLabelMeta : UEComponentMeta` 保存字体、样式和预览文本，声明 `[Desc]`、`[MessageType]`。`[UEInstance(typeof(SceneLabelMeta))]` 指向 `UEDisplayNode<SceneLabelMeta>`，构造接收 `UIFactory` 与元数据。`DoDecodeFields` 先调用基类，用 `Editor.CreateTextLayer` 建图层并 `AutoRelease`。`DoBindData` 用 `nameof(T_Scene.Title)` 接收运行时文本，`OnDrawBegin` 按 `Rect.Bounds` 绘制。预览默认值和运行时绑定值分开。编辑器入口注册程序集后，检查控件可选、能保存重开，再用两个不同标题验证绑定及销毁。
+
+## Host 怎么扩展
+
+[__Game__HostFactory](Host/__Game__HostFactory.cs) 从 `SimpleZoneHostFactory` 继承。按创建入口选择派生类，每个未接管分支保留基类行为。
+
+| 要改的对象 | 入口与生命周期 |
+| --- | --- |
+| [__Game__Zone](Host/__Game__Zone.cs) | `CreateEditorScene` 返回 `EditorScene` 子类。构造接收监听器、当前工厂、模板根和场景。订阅本局事件，状态放实例。区销毁时框架清理区内事件，订阅外部对象要主动解绑。 |
+| [__Game__Player](Host/Unit/__Game__Player.cs) | `CreateUnit` 先取非空且非 `TYPE_NA` 的 `overrideType`，否则读 `add.info.UType`。玩家交给 `__Game__Player(zone, add)`。扩展宠物时派生 `InstancePet` 并增加宠物分支，保留其他类型的 `base.CreateUnit`。 |
+| [Item](Host/Item/__Game__Item.cs) | `CreateItem` 创建 `InstanceItem` 子类。地面物品的出现与拾取按实例生命周期处理，背包归属由 Logic 处理。 |
+| [Buff](Host/Buff/__Game__Buff.cs) | `CreateUnitBuffState` 使用所属单位对象池，先分配再 `Init(owner, add)`。新增运行时字段在 `Disposing` 清零并调用基类。 |
+| [Spell](Host/Spell/__Game__Spell.cs) | `CreateSpell` 使用场景对象池并传入场景，随后 `Init(zone, add)`。扩展 `onAdded` 时保留基类生命周期，避免把一次施法的值写回模板。 |
+| 公式与玩法 | 公共公式派生 `InstanceZoneFormula`，工厂覆写 `CreateFormula` 返回 `InstanceZoneFormula.Alloc<GameFormula>(zone)`。独立玩法另建 `__Game__.Battle.<Mode>`，引用本库。实现 [IBattleMode](Host/IBattleMode.cs) 并按 [BattleHost 规范](../__Game__.BattleHost/AGENTS.md) 注册。编辑器和运行端共用场景选择规则。 |
+
+### 行为树与事件 API
+
+1. 在 GameEditor 创建单位事件模板，给单位的 `UnitInfo.Events` 填入对应 `UnitEventTemplate` ID。单位实例通过 `BindUnitEvent` 绑定。以“绑定的单位行为入口”`BindingUnitDoSometing` 为例，`Listen` 订阅 `OnDoSomething`，写入 `args.TriggingUnit` 并调用 `api.TestAndDoAction(args)`。自定义触发器派生 `ZoneAbstractTrigger`，成对传入订阅和解绑逻辑给 `api.Listen`。
+2. 条件照 [LabelMatches](Host/API/LabelMatches.cs) 写。`ZoneBooleanValue` 上用 `AbstractValue<string>` 接受常量或变量，`GetText` 生成可读说明，`GetValue` 调用 `Label.GetValueAs(api, args)` 求本次值。条件只读，不改变状态。
+3. 动作照 [PublishScene](Host/API/PublishScene.cs) 写。`ZoneAbstractAction.Run` 检查 `api.ZoneAPI` 类型后调用区的方法。在“场景开始”之类的一次性触发点使用广播，避免每帧发送。需要单位或法术时先校验 `args.TriggingUnit` 或 `args.TriggingSpell`，不要把上次执行对象存进节点字段。
+4. 新节点带唯一消息号与可检索的 `[Desc]` 分类。构建后在编辑器组装触发器、条件、动作并保存重开。让条件分别命中和不命中，检查消息次数、切场景后的重复订阅和未知类型错误。
+5. `TYPE_BEHAVIOR_TREE` 控制 `CreateUnit` 创建 `InstanceBehaviorUnit` 并经 `InitAI` 安装 `NpcAIComponent`。单位绑定事件由 `UnitInfo.Events` 控制，两者独立。`DoSomething` 在没有处理器选定下一状态时继续默认行为，单纯发通知不会接管 AI。
+
+## Slave 怎么扩展
+
+[__Game__ZoneSlaveFactory](Slave/__Game__ZoneSlaveFactory.cs) 继承 War3ZoneSlaveFactory，[__Game__ZoneSlave](Slave/__Game__ZoneSlave.cs) 直接继承 LayerZone。工厂覆写 `CreateClientZoneLayer`，将模板、当前工厂和监听器传给 [__Game__ZoneSlave](Slave/__Game__ZoneSlave.cs)。`QueryScene` 从本层对象池取得动作并 `SendAction`。`MainProcessMessage` 先把通知字段复制到本局镜像，再调用一次基类，保留框架对普通消息的分发和释放。视图只需监听时优先订阅 `MessageReceived`，退出时解除订阅。Unity 的相机、音效、动画、特效都在视图层完成。
+
+增加新交互时，先检查已有同步值是否够用。需要新消息时按「输入 → Host 校验 → 状态变化 → 通知 → Slave → 视图」逐处验证。额外覆盖非法输入、未知消息、换场景与重新进入。更完整的框架入口见 [战斗扩展](../../DeepCore/.agents/skills/deepcore-battle-extension/SKILL.md)。

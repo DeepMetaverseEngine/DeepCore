@@ -1,0 +1,17 @@
+# __Game__.BattleHost
+
+本工程是 netstandard2.1 类库。它把 [Battle](../__Game__.Battle/AGENTS.md) 的公共工厂和各玩法组合到同一个 [Host 工厂](Host/__Game__ZoneHostFactory.cs)。编辑器、客户端和服务端分别创建工厂实例。禁止把训练场 ID、数据库连接和验收程序写入工厂。
+
+| 入口 | 使用者与职责 |
+| --- | --- |
+| `CreateEditorScene` | 本地战斗、编辑器预览和服务端 Area 通过 `CreateZone` 进入。没有玩法匹配时调用基类创建 __Game__Zone，继续使用公共实体工厂。 |
+| `CreateBattle` | 客户端本地开局使用。先核对场景 ID，无匹配时返回[默认单人运行时](Runtime/__Game__BattleRuntime.cs)。网络战斗由服务端节点推进。 |
+| `CreatePreviewBattle` | 沿用框架的 PreviewBattle，通过相同工厂创建场景。扩展预览组件时只在此处覆盖，保留编辑器的暂停和预览行为。 |
+
+## 加入独立玩法
+
+1. 新建 __Game__.Battle.<Mode> 类库，只向下引用 __Game__.Battle。在玩法库实现 [IBattleMode](../__Game__.Battle/Host/IBattleMode.cs)。公共战斗库不反向引用玩法或 BattleHost。
+2. `Matches` 只读场景能力，例如 `scene.Abilities.TryGetComponentAs<ArenaAbility>(out _)`。能力定义、序列化和编辑器注册遵循 Battle 的数据规范。禁止根据账号、随机数或调用次序分派。多个玩法命中同一场景时工厂报告冲突。
+3. `CreateScene` 返回专用 EditorScene 子类，`CreateRuntime` 返回 LocalBattle 子类。将收到的同一个 host 传给运行时。每局状态放进场景或运行时，适配器保持无状态。
+4. 在本工程引用玩法库，在工厂的 `modes` 数组中注册适配器。把含新增协议、属性与反射类型的玩法程序集加入 Gen 的公共输入。若有 Unity 表现，另在客户端接入视图。
+5. 后续验收同时覆盖无匹配、单一匹配和重复匹配。分别观察本地运行、编辑器预览与 Area 建区的场景类型。

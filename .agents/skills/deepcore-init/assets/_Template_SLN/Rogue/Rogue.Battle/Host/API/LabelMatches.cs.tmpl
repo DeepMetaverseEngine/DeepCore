@@ -1,0 +1,19 @@
+using DeepCore.EventTrigger;
+using DeepCore.EventTrigger.Data;
+using DeepCore.GameData.EventTrigger;
+using DeepCore.GameData.Zone.ZoneEditor.EventTrigger;
+using DeepCore.IO;
+using DeepCore.Reflection;
+
+namespace __Game__.Battle.Host.API;
+
+[MessageType(BattleIds.LabelMatches), Desc("标签相同", "[__Game__]")]
+public sealed class LabelMatches : ZoneBooleanValue
+{
+    [Desc("标签表达式")] public AbstractValue<string> Label = new StringValue.VALUE("");
+    [Desc("预期值")] public string Expected = "";
+
+    protected override void GetText(EventStringBuilder text) => text.AppendFormat("标签({0})等于({1})", Label, Expected);
+    protected override bool GetValue(IEventTriggerAdapter api, EventArguments args) =>
+        Label.GetValueAs(api, args) == Expected;
+}

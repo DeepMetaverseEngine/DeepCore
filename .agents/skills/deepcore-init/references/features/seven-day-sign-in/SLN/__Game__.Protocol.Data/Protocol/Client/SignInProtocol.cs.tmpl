@@ -1,0 +1,37 @@
+using System;
+using DeepCore.IO;
+using DeepCore.ORM;
+using __Game__.Protocol.Data;
+
+namespace __Game__.Protocol;
+
+internal enum SignInHead
+{
+    Query = 0x410001,
+    Claim = 0x410002,
+    Snapshot = 0x410004,
+    Response = 0x410005
+}
+
+[MessageType(SignInHead.Query)]
+public class QuerySignIn : __Game__Request { }
+
+[MessageType(SignInHead.Claim)]
+public class ClaimSignIn : __Game__Request { }
+
+// 0x410003 belonged to the original flat response. The nested layout uses new IDs.
+[PersistType, MessageType(SignInHead.Snapshot)]
+public class SignInSnapshot : ISerializable, IObjectMapping
+{
+    [PersistField] public DateTime LastDay;
+    [PersistField] public int UnlockedDays;
+    [PersistField] public int ClaimedDays;
+    [PersistField] public int Coins;
+    public int AvailableDays => UnlockedDays - ClaimedDays;
+}
+
+[MessageType(SignInHead.Response)]
+public class SignInResponse : __Game__Response
+{
+    public SignInSnapshot State;
+}

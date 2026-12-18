@@ -1,0 +1,4 @@
+# Local reference projects. Track only the files selected in deepcore-init/assets/init.json.
+/skills/deepcore-init/assets/_Template_SLN/
+/skills/deepcore-init/assets/_Template_Unity/
+/skills/deepcore-init/assets/_Template_Data/

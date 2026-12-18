@@ -8,11 +8,19 @@ if ($editor.TrimEnd('\', '/') -eq $canonical) {
 }
 
 $skills = @('deepcore-init', 'deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
-$revision = git -C $canonical rev-parse --verify HEAD
-if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
-# A working copy can introduce the tutorial before the exported revision includes it.
-$guideAtRevision = git -C $canonical show "${revision}:AGENTS.md"
-if ($LASTEXITCODE -ne 0) { throw "Cannot read the public skill index at $revision." }
+$index = Join-Path $canonical '.agents/deepcore-snapshot'
+$offline = (Test-Path -LiteralPath $index -PathType Leaf) -and !(Test-Path -LiteralPath (Join-Path $canonical '.git'))
+if ($offline) {
+    $items = Get-Content -LiteralPath $index -Encoding UTF8
+    if ($items[0] -notmatch '^[a-f0-9]{64}$') { throw 'Invalid DeepCore snapshot index.' }
+    $revision = 'snapshot-' + $items[0]
+    $guideAtRevision = Get-Content -LiteralPath (Join-Path $canonical 'AGENTS.md') -Encoding UTF8
+} else {
+    $revision = git -C $canonical rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the DeepCore revision.' }
+    $guideAtRevision = git -C $canonical show "${revision}:AGENTS.md"
+    if ($LASTEXITCODE -ne 0) { throw "Cannot read the public skill index at $revision." }
+}
 if ($guideAtRevision -match '\.agents/skills/deepcore-framework-guide/SKILL\.md') {
     $skills += 'deepcore-framework-guide'
 }
@@ -22,12 +30,22 @@ $published = Join-Path $agents 'skills'
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('deepcore-export-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($scratch) | Out-Null
 try {
-    $zip = Join-Path $scratch 'skills.zip'
-    git -C $canonical -c core.autocrlf=false -c core.eol=lf archive --format=zip "--output=$zip" $revision -- AGENTS.md @paths
-    if ($LASTEXITCODE -ne 0) { throw "Cannot export skills at $revision." }
     $snapshot = Join-Path $scratch 'snapshot'
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $snapshot)
+    if ($offline) {
+        foreach ($item in @('AGENTS.md') + @($items | Select-Object -Skip 1)) {
+            if ($item -ne 'AGENTS.md' -and ($item -notmatch '^\.agents/skills/(deepcore-|deepeditor-)' -or
+                $item -match '(^|/)\.\.(/|$)|[:\\]')) { throw "Invalid skill entry $item." }
+            $destination = Join-Path $snapshot $item
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+            [IO.File]::Copy((Join-Path $canonical $item), $destination)
+        }
+    } else {
+        $zip = Join-Path $scratch 'skills.zip'
+        git -C $canonical -c core.autocrlf=false -c core.eol=lf archive --format=zip "--output=$zip" $revision -- AGENTS.md @paths
+        if ($LASTEXITCODE -ne 0) { throw "Cannot export skills at $revision." }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $snapshot)
+    }
     foreach ($path in $paths) {
         if (!(Test-Path -LiteralPath (Join-Path $snapshot "$path/SKILL.md") -PathType Leaf)) {
             throw "Missing skill entry at $path in $revision."

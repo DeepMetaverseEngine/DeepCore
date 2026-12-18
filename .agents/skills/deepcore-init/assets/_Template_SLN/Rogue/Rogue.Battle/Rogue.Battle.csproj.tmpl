@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+    <AssemblyName>__Game__.Battle</AssemblyName>
+    <RootNamespace>__Game__.Battle</RootNamespace>
+		<TargetFramework>netstandard2.1</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Version>1.0.1</Version>
+		<Deterministic>true</Deterministic>
+		<LangVersion>latest</LangVersion>
+		<Configurations>Debug;Release;Source</Configurations>
+	</PropertyGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="$(CoreRoot)DeepCore/DeepCore.csproj" />
+	  <ProjectReference Include="$(CoreRoot)DeepCore.Geometry/DeepCore.Geometry.csproj" />
+	  <ProjectReference Include="$(CoreRoot)DeepMetaGame.Data/DeepMetaGame.Data.csproj" />
+	  <ProjectReference Include="$(CoreRoot)DeepMetaGame.Display/DeepMetaGame.Display.csproj" />
+	  <ProjectReference Include="$(CoreRoot)DeepMetaGame.Host/DeepMetaGame.Host.csproj" />
+	  <ProjectReference Include="$(CoreRoot)DeepMetaGame.Slave/DeepMetaGame.Slave.csproj" />
+
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,19 @@
+using __Game__.Battle;
+
+var editor = Environment.GetEnvironmentVariable("DeepCoreSampleEditor")
+    ?? throw new InvalidOperationException("Missing GameEditor directory.");
+ArchitectureCheck.Run();
+MappingCheck.Run();
+using (var templates = ProjectData.Open(editor))
+{
+    var tables = (__Game__DataCenter)templates.DataCenter;
+    tables.RequireScene(1001);
+    ProtocolCheck.Run();
+    BattleCheck.Run(templates, 1001);
+#if WITH_SIGN_IN
+    await SignInCheck.RunAsync(tables);
+#endif
+}
+Console.WriteLine("PASS: offline project checks.");
+if (Environment.GetEnvironmentVariable("DeepCoreCheckGate") == "true")
+    await GateCheck.RunAsync(editor);

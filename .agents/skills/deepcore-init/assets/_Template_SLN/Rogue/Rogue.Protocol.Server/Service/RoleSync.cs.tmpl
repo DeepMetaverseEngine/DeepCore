@@ -1,0 +1,9 @@
+using DeepCore.IO;
+
+namespace __Game__.Protocol.Server;
+
+[MessageType(0x421001)]
+public sealed class RoleSync : ISerializable
+{
+    public RoleSnapshot State;
+}

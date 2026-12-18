@@ -1,0 +1,24 @@
+using DeepCore;
+using System.Text;
+using DeepCore.Reflection;
+using DeepCore.Template.NewtonJson;
+using DeepMetaGame.Data;
+using __Game__.Battle;
+using __Game__.Generated.Client;
+
+if (args.Length != 2 || args[0] != "--export-tables")
+    throw new ArgumentException("Usage: __Game__.Tools --export-tables <Data/GameEditor>");
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+new ReflectionTypes();
+new NewtonJsonTemplateLoader(true);
+TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+ZoneDataFactory.Codec = new ClientCodec();
+var data = new __Game__DataFactory();
+var editorRoot = Path.GetFullPath(args[1]);
+var input = Path.GetFullPath(Path.Combine(editorRoot, "../Templates/excel"));
+var output = Directory.CreateDirectory(Path.Combine(editorRoot, "templates/json"));
+DeepTools.LanguageXLS.XLSLang.Gen(new[] { "json", "-id:" + input, "-od:" + output.FullName, "-filter_text:-~" },
+    error => throw new InvalidDataException("Excel export failed.", error));
+using var templates = data.CreateEditorTemplates(Path.Combine(editorRoot, "data"));
+templates.LoadAllTemplates();
+templates.DataCenter.SaveToBin();

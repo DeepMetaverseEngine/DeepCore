@@ -1,0 +1,197 @@
+using System.Globalization;
+using System.Text;
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.PlayerName;
+
+/// <summary>名称注册、改名和释放直接使用原生 Mapping；所有索引通过根版本条件事务一起提交。</summary>
+public class PlayerNameService<TRecord, TState>
+    where TRecord : PlayerNameRecord, new()
+    where TState : PlayerNameState<TRecord>, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly Func<DateTime> utcNow;
+    private readonly int minimumLength;
+    private readonly int maximumLength;
+    private readonly bool ignoreCase;
+
+    public PlayerNameService(string key, IMappingAdapter adapter, IConditions conditions, PlayerNameOptions? options = null,
+        Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+    {
+        this.key = string.IsNullOrWhiteSpace(key) ? throw new ArgumentException("必须指定存储键。", nameof(key)) : key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+        options ??= new PlayerNameOptions();
+        if (options.MinimumLength < 1 || options.MaximumLength < options.MinimumLength) throw new ArgumentOutOfRangeException(nameof(options));
+        minimumLength = options.MinimumLength;
+        maximumLength = options.MaximumLength;
+        ignoreCase = options.IgnoreCase;
+    }
+
+    /// <summary>规则必须确定且无外部 IO。同一作用域的实例必须使用相同规则；改变规则前须迁移索引。</summary>
+    protected virtual string Normalize(string name) => ignoreCase ? name.ToUpperInvariant() : name;
+    protected virtual bool IsValid(string name)
+    {
+        int length = new StringInfo(name).LengthInTextElements;
+        return length >= minimumLength && length <= maximumLength && !name.Any(char.IsControl);
+    }
+    protected virtual TRecord CreateRecord(string playerId, string displayName, string normalizedName, DateTime now) => new()
+    { PlayerId = playerId, DisplayName = displayName, NormalizedName = normalizedName, ChangedAtUtc = now };
+
+    public Task<PlayerNameResult<TRecord>> RegisterAsync(string scope, string playerId, string name, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, playerId);
+        if (!TryPrepareName(name, out var display, out var normalized)) return Task.FromResult(Result(PlayerNameStatus.InvalidName));
+        var now = utcNow();
+        return ChangeAsync((mapping, state) =>
+        {
+            if (state.Scopes.TryGetValue(scope, out var existing))
+            {
+                if (existing.Players.TryGetValue(playerId, out var current))
+                    return (Result(current.NormalizedName == normalized ? PlayerNameStatus.Unchanged : PlayerNameStatus.AlreadyRegistered, current), false);
+                if (existing.Names.ContainsKey(normalized)) return (Result(PlayerNameStatus.NameTaken), false);
+            }
+            var scopes = ScopeMappings(mapping);
+            var scopeMapping = existing == null ? scopes.Put(scope, new PlayerNameScope<TRecord>()) : scopes.Get(scope);
+            var record = CreateRecord(playerId, display, normalized, now);
+            PlayerMappings(scopeMapping).Put(playerId, record);
+            NameMappings(scopeMapping).Put(normalized, playerId);
+            return (Result(PlayerNameStatus.Success, record), true);
+        }, cancellationToken);
+    }
+
+    public Task<PlayerNameResult<TRecord>> RenameAsync(string scope, string playerId, string name, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, playerId);
+        if (!TryPrepareName(name, out var display, out var normalized)) return Task.FromResult(Result(PlayerNameStatus.InvalidName));
+        var now = utcNow();
+        return ChangeAsync((mapping, state) =>
+        {
+            if (!state.Scopes.TryGetValue(scope, out var names) || !names.Players.TryGetValue(playerId, out var current))
+                return (Result(PlayerNameStatus.NotFound), false);
+            if (current.DisplayName == display) return (Result(PlayerNameStatus.Unchanged, current), false);
+            if (names.Names.TryGetValue(normalized, out var owner) && owner != playerId) return (Result(PlayerNameStatus.NameTaken, current), false);
+            var scopeMapping = ScopeMappings(mapping).Get(scope);
+            var index = NameMappings(scopeMapping);
+            if (names.Names.TryGetValue(current.NormalizedName, out var oldOwner) && oldOwner == playerId) index.Remove(current.NormalizedName);
+            index.Put(normalized, playerId);
+            var record = PlayerMappings(scopeMapping).Get(playerId);
+            record.SetField(nameof(PlayerNameRecord.DisplayName), display);
+            record.SetField(nameof(PlayerNameRecord.NormalizedName), normalized);
+            record.SetField(nameof(PlayerNameRecord.ChangedAtUtcTicks), now.Ticks);
+            return (Result(PlayerNameStatus.Success, record.Data), true);
+        }, cancellationToken);
+    }
+
+    public Task<bool> ReleaseAsync(string scope, string playerId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, playerId);
+        return ChangeAsync((mapping, state) =>
+        {
+            if (!state.Scopes.TryGetValue(scope, out var names) || !names.Players.TryGetValue(playerId, out var current)) return (false, false);
+            var scopes = ScopeMappings(mapping);
+            var scopeMapping = scopes.Get(scope);
+            if (names.Names.TryGetValue(current.NormalizedName, out var owner) && owner == playerId) NameMappings(scopeMapping).Remove(current.NormalizedName);
+            PlayerMappings(scopeMapping).Remove(playerId);
+            if (names.Players.Count == 0 && names.Names.Count == 0) scopes.Remove(scope);
+            return (true, true);
+        }, cancellationToken);
+    }
+
+    public Task<TRecord?> FindByPlayerAsync(string scope, string playerId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, playerId);
+        return ReadAsync(state => state.Scopes.TryGetValue(scope, out var names) && names.Players.TryGetValue(playerId, out var data) ? XmlUtil.CloneObject(data) : null, cancellationToken);
+    }
+    public Task<TRecord?> FindByNameAsync(string scope, string name, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, nameof(scope));
+        if (!TryPrepareName(name, out _, out var normalized)) return Task.FromResult<TRecord?>(null);
+        return ReadAsync(state => state.Scopes.TryGetValue(scope, out var names) && names.Names.TryGetValue(normalized, out var owner)
+            && names.Players.TryGetValue(owner, out var data) ? XmlUtil.CloneObject(data) : null, cancellationToken);
+    }
+    public async Task<bool> ExistsAsync(string scope, string name, CancellationToken cancellationToken = default)
+        => await FindByNameAsync(scope, name, cancellationToken).ConfigureAwait(false) != null;
+
+    private async Task<TResult> ReadAsync<TResult>(Func<TState, TResult> read, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var mapping = new MappingReference<TState>(key, executor, adapter);
+        var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return read(state ?? new TState());
+    }
+
+    private async Task<TResult> ChangeAsync<TResult>(Func<MappingReference<TState>, TState, (TResult Result, bool Changed)> change, CancellationToken token)
+    {
+        for (int attempt = 0; attempt < 128; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            using var mapping = new MappingReference<TState>(key, executor, adapter);
+            var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+            bool create = state == null;
+            if (create) mapping.Data = state = new TState();
+            long revision = state!.Revision;
+            var outcome = change(mapping, state);
+            if (!outcome.Changed) return outcome.Result;
+            mapping.SetField(nameof(PlayerNameState<TRecord>.Revision), checked(revision + 1));
+            token.ThrowIfCancellationRequested();
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor,
+                create ? conditions.KeyNotExists(key) : conditions.HashEqual(key, nameof(PlayerNameState<TRecord>.Revision), revision));
+            mapping.BatchFlush(transaction);
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            // 提交后等待确定结果，不将已经提交的数据误报为取消。
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return outcome.Result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // 仅同事务探针也取消时按条件冲突重试，调用者取消仍向上传播。
+                token.ThrowIfCancellationRequested();
+            }
+            await Task.Delay(Math.Min(attempt + 1, 10), token).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("名称更新在 128 次重试后仍有并发冲突。");
+    }
+
+    private static MappingDictionary<string, PlayerNameScope<TRecord>, MappingReference<PlayerNameScope<TRecord>>> ScopeMappings(MappingReference<TState> mapping)
+        => (MappingDictionary<string, PlayerNameScope<TRecord>, MappingReference<PlayerNameScope<TRecord>>>)mapping.GetMappingField(nameof(PlayerNameState<TRecord>.Scopes));
+    private static MappingDictionary<string, TRecord, MappingReference<TRecord>> PlayerMappings(MappingReference<PlayerNameScope<TRecord>> mapping)
+        => (MappingDictionary<string, TRecord, MappingReference<TRecord>>)mapping.GetMappingField(nameof(PlayerNameScope<TRecord>.Players));
+    private static SimpleWrapperHashMap<string, string> NameMappings(MappingReference<PlayerNameScope<TRecord>> mapping)
+        => (SimpleWrapperHashMap<string, string>)mapping.GetWrapperField(nameof(PlayerNameScope<TRecord>.Names));
+    private static PlayerNameResult<TRecord> Result(PlayerNameStatus status, TRecord? record = null)
+        => new(status, record == null ? null : XmlUtil.CloneObject(record));
+
+    private bool TryPrepareName(string? name, out string display, out string normalized)
+    {
+        display = normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        try { display = name.Trim().Normalize(NormalizationForm.FormC); }
+        catch (ArgumentException) { return false; }
+        if (!IsValid(display)) return false;
+        normalized = Normalize(display);
+        return !string.IsNullOrEmpty(normalized);
+    }
+    private static void CheckIdentity(string scope, string playerId)
+    {
+        if (string.IsNullOrWhiteSpace(scope)) throw new ArgumentException("名称作用域不能为空。", nameof(scope));
+        if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("玩家标识不能为空。", nameof(playerId));
+    }
+}
+
+public class PlayerNameService : PlayerNameService<PlayerNameRecord, PlayerNameState<PlayerNameRecord>>
+{
+    public PlayerNameService(string key, IMappingAdapter adapter, IConditions conditions, PlayerNameOptions? options = null,
+        Func<DateTime>? utcNow = null, ITaskExecutor? executor = null) : base(key, adapter, conditions, options, utcNow, executor) { }
+}

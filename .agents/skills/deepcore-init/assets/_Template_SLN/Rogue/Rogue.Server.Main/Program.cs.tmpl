@@ -1,0 +1,19 @@
+using __Game__.Generated.Client;
+using DeepCore;
+using DeepCore.Reflection;
+using DeepCore.Template.NewtonJson;
+using DeepMetaGame.Data;
+using Gate.Data;
+using __Game__.Protocol.Data;
+using __Game__.Generated.Server;
+using __Game__.ServerMain;
+using __Game__.ServerMain.Configuration;
+
+new ReflectionTypes();
+new NewtonJsonTemplateLoader(true);
+TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+_ = AutoMappingConverter.AutoInstance;
+ServerInfo.DEFAULT_SERVER_LIST_XML = __Game__ServerList.GetServerListText();
+var loop = new __Game__GateMainLoop(ServerSettings.FromEnvironment(), ServerSettings.EditorRoot(args));
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; loop.PostExitMainLoop(); };
+loop.MainLoopWithProperties(new Properties());

@@ -1,0 +1,11 @@
+using DeepCore.IO;
+
+namespace __Game__.Protocol.Server;
+
+// An internal service message can carry the same state sent to a player.
+[MessageType(0x420001)]
+public class SignInSync : ISerializable
+{
+    public string RoleId;
+    public SignInSnapshot State;
+}

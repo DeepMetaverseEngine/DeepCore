@@ -1,0 +1,124 @@
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.Mail;
+
+public enum MailClaimState { Unclaimed, Pending, Claimed }
+public enum MailClaimStatus { Claimed, AlreadyClaimed, NotFound, Expired, NoAttachments, HandlerRequired }
+
+/// <summary>默认附件结构；宿主也可直接使用自己的附件类型作为泛型参数。</summary>
+[PersistType]
+public class MailAttachment : IObjectMapping
+{
+    [PersistField] public string Kind = string.Empty;
+    [PersistField] public string ItemId = string.Empty;
+    [PersistField] public long Quantity;
+}
+
+/// <summary>邮件内容及领取状态。派生字段由 TMail 的静态泛型类型保留。</summary>
+[PersistType]
+public class MailRecord<TAttachment> : IObjectMapping where TAttachment : class, IObjectMapping, new()
+{
+    [PersistField] public string Id = string.Empty;
+    [PersistField] public string Scope = string.Empty;
+    [PersistField] public string SenderId = string.Empty;
+    [PersistField] public string RecipientId = string.Empty;
+    [PersistField] public string Title = string.Empty;
+    [PersistField] public string Body = string.Empty;
+    [PersistField] public string Category = string.Empty;
+    [PersistField] public long SentAtUtcTicks;
+    [PersistField] public long ExpiresAtUtcTicks = -1;
+    [PersistField] public bool IsRead;
+    [PersistField] public MailClaimState ClaimState;
+    [PersistField] public string? ClaimOperationId;
+    [PersistField] public string? BroadcastId;
+    [PersistField] public List<TAttachment> Attachments = new();
+    public DateTime SentAtUtc { get => new(SentAtUtcTicks, DateTimeKind.Utc); set => SentAtUtcTicks = value.Ticks; }
+    public DateTime? ExpiresAtUtc
+    {
+        get => ExpiresAtUtcTicks < 0 ? null : new DateTime(ExpiresAtUtcTicks, DateTimeKind.Utc);
+        set
+        {
+            if (value.HasValue && value.Value.Kind != DateTimeKind.Utc) throw new ArgumentException("邮件过期时间必须为 UTC。", nameof(value));
+            ExpiresAtUtcTicks = value?.Ticks ?? -1;
+        }
+    }
+}
+
+[PersistType]
+public class BroadcastMail<TMail> : IObjectMapping where TMail : class, IObjectMapping, new()
+{
+    [PersistField] public string Id = string.Empty;
+    [PersistField] public string Scope = string.Empty;
+    [PersistField] public long StartsAtUtcTicks;
+    [PersistField] public long EndsAtUtcTicks;
+    [PersistField] public TMail Template = new();
+    public DateTime StartsAtUtc { get => new(StartsAtUtcTicks, DateTimeKind.Utc); set => StartsAtUtcTicks = RequireUtc(value); }
+    public DateTime EndsAtUtc { get => new(EndsAtUtcTicks, DateTimeKind.Utc); set => EndsAtUtcTicks = RequireUtc(value); }
+    private static long RequireUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value.Ticks : throw new ArgumentException("广播时间必须为 UTC。", nameof(value));
+}
+
+/// <summary>邮件删除不清理投递凭据，确保重复业务投递或广播补发不会重建已删除邮件。</summary>
+[PersistType]
+public class MailState<TMail, TBroadcast> : IObjectMapping where TMail : class, IObjectMapping, new() where TBroadcast : class, IObjectMapping, new()
+{
+    [PersistField] public long Revision;
+    [PersistField] public HashMap<string, TMail> Mails = new();
+    [PersistField] public HashMap<string, TBroadcast> Broadcasts = new();
+    [PersistField] public HashMap<string, string> Deliveries = new();
+}
+
+public class MailOptions
+{
+    public int PageSize { get; set; } = 20;
+    public int MaximumPageSize { get; set; } = 200;
+    public int MaximumClaimBatchSize { get; set; } = 200;
+    public TimeSpan Retention { get; set; } = TimeSpan.FromDays(30);
+}
+
+public sealed class MailCounts
+{
+    public int Total { get; }
+    public int Unread { get; }
+    public MailCounts(int total, int unread) { Total = total; Unread = unread; }
+}
+
+public sealed class MailPage<TMail>
+{
+    public IReadOnlyList<TMail> Items { get; }
+    public MailCounts Counts { get; }
+    public int Page { get; }
+    public int PageSize { get; }
+    public int PageCount => (int)Math.Ceiling(Counts.Total / (double)PageSize);
+    public MailPage(IReadOnlyList<TMail> items, MailCounts counts, int page, int pageSize)
+    { Items = items; Counts = counts; Page = page; PageSize = pageSize; }
+}
+
+public sealed class MailPostResult
+{
+    public string MailId { get; }
+    public bool Created { get; }
+    public MailPostResult(string mailId, bool created) { MailId = mailId; Created = created; }
+}
+
+public sealed class MailClaimResult<TMail>
+{
+    public MailClaimStatus Status { get; }
+    public TMail? Mail { get; }
+    public MailClaimResult(MailClaimStatus status, TMail? mail = default) { Status = status; Mail = mail; }
+}
+
+/// <summary>
+/// 必须按 operationId 幂等发放附件。并发及故障重试可能多次调用本接口，
+/// 宿主必须将操作凭据与实际奖励在同一事务内提交。异常表示尚不能确认领取。
+/// </summary>
+public interface IMailAttachmentHandler<TMail>
+{
+    Task GrantAsync(string operationId, TMail mail, CancellationToken cancellationToken = default);
+}
+
+/// <summary>持久化成功后调用；通知可重复，失败不会撤销已提交邮件。</summary>
+public interface IMailNotificationSink
+{
+    Task NotifyAsync(string scope, string recipientId, string mailId, CancellationToken cancellationToken = default);
+}

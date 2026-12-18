@@ -1,0 +1,29 @@
+# 游戏模板维护
+
+按[初始化技能](../SKILL.md)使用[清单](init.json)。本机允许保留完整 Rogue 原稿。正式模板以清单为准，不能用文件夹遍历结果推断需要编译的工程。
+
+| 源目录 | 展开位置 | 维护入口 |
+| --- | --- | --- |
+| `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、Build、Git 和 LFS、Artist、Docs |
+| `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与框架快照，DeepCore 由初始化器注入 |
+| `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个工程和各自的模板 |
+| `_Template_Unity` | AuroraUnity | [Unity 指南](_Template_Unity/AGENTS.md.tmpl)、Assets、Packages、ProjectSettings。脚本和场景的 .meta 同时入清单。 |
+| `_Template_Data` | Data | [数据指南](_Template_Data/AGENTS.md.tmpl)、强类型表的 Excel、GameEditor、FGUIEditor 与导表入口 |
+
+## 维护 init.json
+
+- `version` 标记格式。`roots` 指定源和目标目录，`files` 在每个范围内按「目标路径 → 源文件」登记。`directories` 声明需要保留的空目录。解决方案和 `projects` 必须同步添加或删除工程。`outputs` 记录项目入口。
+- `projects` 的工程名、文件名沿用原稿前缀 Rogue。`.tmpl` 去掉后缀，模板正文使用 `__Game__`。直接复用的 C# 文件只替换项目名称前缀。项目引用用 `$(CoreRoot)` 或相邻工程路径显式声明。遇到专属依赖，在原稿旁提供精简模板。不要改写原始 csproj、业务实现、证书或本机配置。
+- `transforms` 中的二进制按原始字节复制。Excel 须为真实工作簿。`features` 指向 [references/features](../references/features/) 下的独立声明，文件与默认工程不得冲突。修改注册逻辑时参阅[模块说明](../references/architecture.md)。
+- 维护端的 .agents/.gitignore 保护原始目录。新增的入选文件按完整路径单独 `git add -f -- <文件>`，核对 LFS。禁止批量添加原稿。DeepCore.slnx 中的本机参考工程仅用于阅读，正式入口是展开后的游戏解决方案。初始化不会将维护端忽略规则或框架维护解决方案复制进新游戏。
+
+[Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与外部验收路径。
+
+## 参照数据
+
+仅选入训练场景与单位 1001、配套索引和通用配置。保留原配置、卡牌生成源码、体素、语言文件和业务表供查阅。新场景逐项核对出生区、单位、技能、法术、状态、事件、GUI 和资源。以 [T_Scene.xlsx](_Template_Data/Templates/excel/T_Scene.xlsx) 为样例，同时维护行类型、注册、导表与运行时读取。GameEditor 原稿的 AGENTS.md 依赖原游戏，交付[通用指南](_Template_Data/GameEditor/AGENTS.md.tmpl)。
+
+## 源文件与交付依赖
+
+- XML 与 dir.list 成对维护。`*.xml.bin`、`*.json.bin`、表格导出目录、生成的消息和 ORM、bin、obj 及个人设置不进模板清单。数据库启动器自带的 MySQL bin 属于框架运行依赖。
+- 同步维护模板根的 [Git 忽略规则](_Template_Root/gitignore.tmpl)、框架根的忽略规则和 [快照复制范围](../scripts/render_project.py)。Git 检出与离线包都应保留编辑器发行 DLL 和对应的 DLL 配置，不复制调试符号和发布工具生成的启动副本。

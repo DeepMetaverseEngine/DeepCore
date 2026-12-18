@@ -2,15 +2,16 @@
 import argparse
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import uuid
+import time
+
+from template_assets import ASSETS, load_plan
+from render_project import render_game
+from verify_project import check_samples
 
 SKILL = Path(__file__).resolve().parents[1]
-TOKEN = "__Game__"
-IGNORE = shutil.ignore_patterns(".git", ".vs", "bin", "obj", "__pycache__", "*.csproj.user", "*.suo")
 CS_KEYWORDS = set("""
 abstract as base bool break byte case catch char checked class const continue decimal default
 delegate do double else enum event explicit extern false finally fixed float for foreach goto if
@@ -21,49 +22,52 @@ void volatile while
 """.split())
 
 
-def render_tree(source, destination, name):
-    for template in sorted(source.rglob("*")):
-        if template.is_file():
-            relative = str(template.relative_to(source)).replace(TOKEN, name)
-            if relative.endswith(".tmpl"):
-                relative = relative[:-5]
-            target = destination / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(template.read_text(encoding="utf-8").replace(TOKEN, name), encoding="utf-8")
-
-
-def generate(root, name, core):
-    solution = root / f"{name}SLN" / name
-    shutil.copytree(core, solution.parent / "DeepCore", ignore=IGNORE)
-    render_tree(SKILL / "assets" / "workspace", root, name)
-    render_tree(SKILL / "references" / "seven-day-sign-in", solution, name)
-
-    for folder in ("Artist", "Data/Templates/excel", "Data/FGUIEditor/assets", "Docs",
-                   f"{name}Unity/Assets/Plugins/Library"):
-        directory = root / folder
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / ".gitkeep").touch()
-    fairy_project = root / "Data/FGUIEditor" / f"{name}.fairy"
-    fairy_project.write_text(
-        f'<projectDescription id="{uuid.uuid4().hex}" type="Unity" version="5.0"/>\n', encoding="utf-8"
-    )
+def install_entry(source, target):
+    # A new directory can be held briefly by Windows file indexing during generation.
+    for delay in (0.1, 0.25, 0.5, 1.0):
+        try:
+            return source.rename(target)
+        except PermissionError:
+            if target.exists():
+                raise
+            time.sleep(delay)
+    return source.rename(target)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="Project prefix and C# namespace")
-    parser.add_argument("--dest", required=True, type=Path, help="Empty or new project directory")
+    parser.add_argument("--dest", required=True, type=Path, help="New or empty directory, or existing game for --check-samples")
     parser.add_argument("--core", type=Path, default=SKILL.parents[2], help="DeepCore source root")
-    parser.add_argument("--generate-only", action="store_true", help="Skip the initial build and checks")
+    parser.add_argument("--with-sign-in", action="store_true", help="Include the optional seven-day sign-in modules and checks")
+    parser.add_argument("--feature", action="append", default=[], help="Optional feature ID, repeatable")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--generate-only", action="store_true", help="Skip the initial build and checks")
+    mode.add_argument("--check-samples", action="store_true", help="Only check an existing game's Release DLLs")
+    mode.add_argument("--check-gate", action="store_true", help="Check an existing game against its running development Gate")
     args = parser.parse_args()
     name = args.name
     if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name) or name in CS_KEYWORDS
-            or name.lower() == "deepcore" or re.fullmatch(r"CON|NUL|AUX|PRN|COM[1-9]|LPT[1-9]", name, re.I)):
+            or name.lower() in {"deepcore", "deepcrystal", "deepfrozen", "deepmetagame", "gate", "mmo", "system"}
+            or re.fullmatch(r"CON|NUL|AUX|PRN|COM[1-9]|LPT[1-9]", name, re.I)):
         parser.error("Choose a non-reserved C# project identifier, e.g. Aurora.")
     core, dest = args.core.resolve(), args.dest.resolve()
+    # All templates, hooks and checks must come from the selected framework version.
+    entry = core / ASSETS.parent / "scripts/init_project.py"
+    if entry != Path(__file__).resolve():
+        if not entry.is_file():
+            parser.error(f"Missing matching initializer: {entry}")
+        raise SystemExit(subprocess.call([sys.executable, "-B", str(entry), *sys.argv[1:]]))
+    plan = load_plan(core / ASSETS / "init.json")
+    if plan["version"] != 2:
+        parser.error("Unsupported template manifest version")
+    features = list(dict.fromkeys(args.feature + (["seven-day-sign-in"] if args.with_sign_in else [])))
+    if args.check_samples or args.check_gate:
+        check_samples(dest, name, "seven-day-sign-in" in features, live=args.check_gate)
+        return
     if core == dest or core in dest.parents or dest in core.parents:
         parser.error("Keep the target and input directories separate.")
-    for file in ("DeepCore/DeepCore.csproj", "DeepMetaGame.Host/DeepMetaGame.Host.csproj"):
+    for file in ("DeepCore/DeepCore.csproj", "DeepMetaGame.Host/DeepMetaGame.Host.csproj", ASSETS / "init.json"):
         if not (core / file).is_file():
             parser.error(f"Missing source: {core / file}")
     for library in ("DeepGameEditor3D.Main", "DeepGameEditor3D.Plugin3D", "DeepEditor.Common", "DeepMetaGame.Win32"):
@@ -78,7 +82,7 @@ def main():
     # Finish rendering before exposing source files. Use an exclusive directory for concurrent initializers.
     with tempfile.TemporaryDirectory(prefix=".deepcore-stage-", dir=dest.parent) as staging:
         stage = Path(staging)
-        generate(stage, name, core)
+        render_game(core, stage, name, features, plan)
         # Keep the lock during installation and roll back only entries installed by this run.
         lock = dest / ".deepcore-init.lock"
         lock.touch(exist_ok=False)
@@ -87,7 +91,7 @@ def main():
             if any(path != lock for path in dest.iterdir()):
                 raise ValueError(f"Destination changed during initialization: {dest}")
             for item in stage.iterdir():
-                installed.append(item.rename(dest / item.name))
+                installed.append(install_entry(item, dest / item.name))
         except BaseException:
             for item in reversed(installed):
                 item.rename(stage / item.name)
@@ -97,11 +101,12 @@ def main():
     print(f"Generated {dest}. Rebuild with Build.ps1.", flush=True)
     if not args.generate_only:
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(dest / "Build.ps1"), "-Verify"], cwd=dest, check=True)
+                        str(dest / plan["outputs"]["build"]), "-PublishSkills", "-Verify"], cwd=dest, check=True)
+        check_samples(dest, name, "seven-day-sign-in" in features)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

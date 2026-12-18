@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace __Game__.Client.Common.Chat;
+
+/// <summary>Transport-independent channel caches. The host supplies server time and authorized channel routing.</summary>
+public class ClientChatModule<TMessage, TCitation> : ClientModule
+    where TMessage : ChatMessage<TCitation>, new() where TCitation : ChatCitation, new()
+{
+    private readonly IChatClientApi<TMessage> api;
+    private readonly int capacity;
+    private readonly TimeSpan sendInterval;
+    private readonly Func<DateTime> utcNow;
+    private readonly Func<string, bool>? isBlocked;
+    private readonly Dictionary<string, ChannelEntry> channels = new(StringComparer.Ordinal);
+    private readonly HashSet<string> removedChannels = new(StringComparer.Ordinal);
+
+    public ClientChatModule(IChatClientApi<TMessage> api, ChatClientOptions? options = null, Func<DateTime>? utcNow = null,
+        Func<string, bool>? isBlocked = null)
+    {
+        this.api = api ?? throw new ArgumentNullException(nameof(api));
+        options ??= new ChatClientOptions();
+        if (options.MessageCapacity < 1 || options.SendInterval < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options));
+        capacity = options.MessageCapacity;
+        sendInterval = options.SendInterval;
+        this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+        this.isBlocked = isBlocked;
+        BindNotifications();
+    }
+
+    public ChatChannelView<TMessage> GetChannel(string channelId)
+    {
+        ValidateChannel(channelId);
+        var view = channels.TryGetValue(channelId, out var entry) ? Copy(entry.View) : new ChatChannelView<TMessage> { ChannelId = channelId };
+        view.Messages = Filter(view.Messages);
+        return view;
+    }
+
+    public IReadOnlyList<TMessage> GetSummary(int count = 100)
+    {
+        if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+        return Filter(channels.Values.SelectMany(c => c.View.Messages).Select(message => Copy(message)))
+            .OrderByDescending(m => m.CreatedAtUtcTicks).ThenBy(m => m.Id, StringComparer.Ordinal).Take(count).Reverse().ToList();
+    }
+
+    /// <summary>A local hint only; permission, content filtering and actual limits remain server authoritative.</summary>
+    public TimeSpan GetSendDelay(string channelId)
+    {
+        var channel = GetChannel(channelId);
+        var now = utcNow();
+        var next = channel.LastSentAtUtcTicks == 0 ? now : channel.LastSentAtUtc + sendInterval;
+        if (channel.MuteUntilUtc > next) next = channel.MuteUntilUtc;
+        return next > now ? next - now : TimeSpan.Zero;
+    }
+
+    public async Task<ChatSendResult<TMessage>> SendAsync(ChatSendRequest request, CancellationToken cancellationToken = default)
+    {
+        using var operation = LinkSession(cancellationToken);
+        cancellationToken = operation.Token;
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        ValidateChannel(request.ChannelId);
+        var input = Copy(request);
+        var entry = GetEntry(input.ChannelId, cancellationToken);
+        using var channel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, entry.Token);
+        return await EnqueueAsync(entry, false, async token =>
+        {
+            try
+            {
+                await ApplyAsync(() => { RequireCurrent(entry); entry.View.IsSending = true; }, token);
+                return await RequestAsync(requestToken =>
+                {
+                    RequireCurrent(entry);
+                    return api.SendAsync(input, requestToken);
+                }, result =>
+                {
+                    RequireCurrent(entry);
+                    entry.View.MuteUntilUtcTicks = result.MuteUntilUtcTicks;
+                    entry.View.LastSentAtUtcTicks = result.LastSentAtUtcTicks;
+                    if (result.Status == ChatStatus.Success && result.Message != null) Merge(entry, new[] { result.Message });
+                }, token);
+            }
+            finally { await FinishAsync(entry, false); }
+        }, channel.Token);
+    }
+
+    public Task<ChatHistoryResult<TMessage>> RefreshHistoryAsync(string channelId, CancellationToken cancellationToken = default)
+        => LoadHistoryAsync(channelId, false, cancellationToken);
+
+    public Task<ChatHistoryResult<TMessage>> LoadOlderAsync(string channelId, CancellationToken cancellationToken = default)
+        => LoadHistoryAsync(channelId, true, cancellationToken);
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(async token =>
+        {
+            var entries = channels.Values.ToArray();
+            foreach (var entry in entries)
+            {
+                if (!IsCurrent(entry)) continue;
+                var result = await RefreshHistoryAsync(entry.View.ChannelId, token);
+                if (result.Status != ChatStatus.Success) throw new InvalidOperationException("Chat history refresh failed: " + result.Status);
+            }
+        }, cancellationToken);
+
+    /// <summary>Remove a local channel view; the host separately stops that channel's network subscription.</summary>
+    public Task RemoveChannelAsync(string channelId, CancellationToken cancellationToken = default)
+    {
+        ValidateChannel(channelId);
+        return ApplyAsync(() =>
+        {
+            channels.TryGetValue(channelId, out var entry);
+            channels.Remove(channelId);
+            removedChannels.Add(channelId);
+            if (entry != null) CloseEntry(entry);
+        }, cancellationToken);
+    }
+
+    private async Task<ChatHistoryResult<TMessage>> LoadHistoryAsync(string channelId, bool older, CancellationToken cancellationToken)
+    {
+        using var operation = LinkSession(cancellationToken);
+        cancellationToken = operation.Token;
+        ValidateChannel(channelId);
+        var entry = GetEntry(channelId, cancellationToken);
+        using var channel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, entry.Token);
+        return await EnqueueAsync(entry, true, async token =>
+        {
+            try
+            {
+                string? cursor = null;
+                long previousNewest = 0;
+                bool skip = false;
+                await ApplyAsync(() =>
+                {
+                    RequireCurrent(entry);
+                    skip = older && entry.View.IsLoaded && (!entry.View.HasMore || entry.View.Messages.Count >= capacity);
+                    if (skip) return;
+                    entry.View.IsLoading = true;
+                    cursor = older ? entry.View.OldestMessageId : null;
+                    previousNewest = entry.View.Messages.Count == 0 ? 0 : entry.View.Messages.Max(m => m.Sequence);
+                }, token);
+                if (skip) return new ChatHistoryResult<TMessage> { HasMore = false };
+                return await RequestAsync(requestToken =>
+                {
+                    RequireCurrent(entry);
+                    return api.GetHistoryAsync(channelId, cursor, requestToken);
+                }, result =>
+                {
+                    RequireCurrent(entry);
+                    if (result.Status != ChatStatus.Success) return;
+                    // Refresh replaces the old page but keeps pushes received while the request was in flight.
+                    if (!older) entry.View.Messages.RemoveAll(m => m.Sequence <= previousNewest);
+                    Merge(entry, result.Messages);
+                    var oldest = result.Messages.Where(m => m.ChannelId == channelId && !string.IsNullOrEmpty(m.Id))
+                        .OrderBy(m => m.Sequence).ThenBy(m => m.Id, StringComparer.Ordinal).FirstOrDefault();
+                    entry.View.OldestMessageId = oldest?.Id ?? (older ? entry.View.OldestMessageId : null);
+                    entry.View.IsLoaded = true;
+                    // Once the bounded window is full, refresh explicitly to start a new history window.
+                    entry.View.HasMore = result.HasMore && oldest != null && entry.View.Messages.Count < capacity;
+                }, token);
+            }
+            finally { await FinishAsync(entry, true); }
+        }, channel.Token);
+    }
+
+    private ChannelEntry GetEntry(string channelId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        removedChannels.Remove(channelId);
+        return GetOrCreate(channelId);
+    }
+
+    private Task<TResult> EnqueueAsync<TResult>(ChannelEntry entry, bool history,
+        Func<CancellationToken, Task<TResult>> action, CancellationToken cancellationToken)
+    {
+        var previous = history ? entry.HistoryTail : entry.SendTail;
+        var completion = new TaskCompletionSource<bool>();
+        if (history) entry.HistoryTail = completion.Task;
+        else entry.SendTail = completion.Task;
+        // Publish the tail before invoking callbacks, which may enqueue another operation.
+        return ClientTasks.WaitAsync(RunAsync(), cancellationToken);
+
+        async Task<TResult> RunAsync()
+        {
+            try
+            {
+                // A cancelled waiter leaves its place in the chain until its predecessor finishes.
+                await previous;
+                cancellationToken.ThrowIfCancellationRequested();
+                RequireCurrent(entry);
+                return await action(cancellationToken);
+            }
+            finally { completion.TrySetResult(true); }
+        }
+    }
+
+    private async Task FinishAsync(ChannelEntry entry, bool history)
+    {
+        try
+        {
+            await ApplyAsync(() =>
+            {
+                if (!IsCurrent(entry)) return;
+                if (history) entry.View.IsLoading = false;
+                else entry.View.IsSending = false;
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void BindNotifications() => TrackSubscription(api.Subscribe(PushHandler<TMessage>(message =>
+    {
+        if (string.IsNullOrWhiteSpace(message.ChannelId) || string.IsNullOrEmpty(message.Id) || removedChannels.Contains(message.ChannelId)) return;
+        Merge(GetOrCreate(message.ChannelId), new[] { message });
+    })));
+
+    protected override void OnReset() => BindNotifications();
+    protected override void ClearState()
+    {
+        var entries = channels.Values.ToArray();
+        channels.Clear();
+        removedChannels.Clear();
+        foreach (var entry in entries) CloseEntry(entry);
+    }
+
+    private void CloseEntry(ChannelEntry entry)
+    {
+        try { entry.Close(); }
+        catch (Exception error) { RecordNotificationError(error); }
+    }
+
+    private ChannelEntry GetOrCreate(string id)
+    {
+        if (!channels.TryGetValue(id, out var entry)) channels.Add(id, entry = new ChannelEntry(id));
+        return entry;
+    }
+
+    private bool IsCurrent(ChannelEntry entry) => channels.TryGetValue(entry.View.ChannelId, out var current) && ReferenceEquals(current, entry);
+    private void RequireCurrent(ChannelEntry entry)
+    {
+        if (!IsCurrent(entry)) throw new OperationCanceledException("The channel view was removed or reset.");
+    }
+
+    private void Merge(ChannelEntry entry, IEnumerable<TMessage> messages)
+    {
+        var byId = entry.View.Messages.ToDictionary(m => m.Id, StringComparer.Ordinal);
+        foreach (var message in messages)
+            if (!string.IsNullOrEmpty(message.Id) && message.ChannelId == entry.View.ChannelId) byId[message.Id] = message;
+        entry.View.Messages = byId.Values.OrderByDescending(m => m.Sequence).ThenBy(m => m.Id, StringComparer.Ordinal)
+            .Take(capacity).OrderBy(m => m.Sequence).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
+        if (entry.View.Messages.Count >= capacity) entry.View.HasMore = false;
+    }
+
+    private List<TMessage> Filter(IEnumerable<TMessage> messages)
+    {
+        var visible = messages.Where(m => isBlocked?.Invoke(m.AuthorId) != true).ToList();
+        foreach (var message in visible)
+            if (message.Citation != null && isBlocked?.Invoke(message.Citation.AuthorId) == true) message.Citation = null;
+        return visible;
+    }
+
+    private static void ValidateChannel(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A channel ID is required.", nameof(id));
+    }
+
+    private sealed class ChannelEntry
+    {
+        public readonly ChatChannelView<TMessage> View;
+        private readonly CancellationTokenSource lifetime = new();
+        public readonly CancellationToken Token;
+        public Task HistoryTail = Task.CompletedTask;
+        public Task SendTail = Task.CompletedTask;
+        public ChannelEntry(string id)
+        {
+            View = new ChatChannelView<TMessage> { ChannelId = id };
+            Token = lifetime.Token;
+        }
+        public void Close()
+        {
+            try { lifetime.Cancel(); }
+            finally { lifetime.Dispose(); }
+        }
+    }
+}
+
+public sealed class ClientChatModule : ClientChatModule<ChatMessage, ChatCitation>
+{
+    public ClientChatModule(IChatClientApi<ChatMessage> api, ChatClientOptions? options = null, Func<DateTime>? utcNow = null,
+        Func<string, bool>? isBlocked = null) : base(api, options, utcNow, isBlocked) { }
+}

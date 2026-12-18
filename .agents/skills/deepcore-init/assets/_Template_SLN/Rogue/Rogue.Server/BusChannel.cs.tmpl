@@ -1,0 +1,22 @@
+using DeepCrystal.ORM;
+using DeepCrystal.RPC;
+
+namespace __Game__.Server;
+
+// Share the channel name across services, never the service executor or its subscriptions.
+public sealed class BusChannel
+{
+    private readonly Lazy<IChannel> channel;
+
+    public BusChannel(IService owner)
+    {
+        channel = new Lazy<IChannel>(() =>
+            owner.AutoDispose(ORMFactory.Instance.GetChannel("__Game__.Bus", owner)));
+    }
+
+    public Task PublishAsync<T>(string topic, T message) => channel.Value.PublishAsync(topic, message);
+    public Task SubscribeAsync<T>(string topic, ChannelObserverAsync<T> observer)
+        => channel.Value.SubscribeAsync(topic, observer);
+    public Task UnsubscribeAsync<T>(string topic, ChannelObserverAsync<T> observer)
+        => channel.Value.UnsubscribeAsync(topic, observer);
+}

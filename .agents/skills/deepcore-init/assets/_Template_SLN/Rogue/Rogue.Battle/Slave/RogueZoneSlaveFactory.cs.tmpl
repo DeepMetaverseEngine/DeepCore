@@ -1,0 +1,10 @@
+using DeepCore.Game3D.Slave.Layer;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Battle.Slave;
+
+public class __Game__ZoneSlaveFactory : DeepCore.Game3D.Slave.War3.War3ZoneSlaveFactory
+{
+    protected override LayerZone CreateClientZoneLayer(EditorTemplates root, ILayerZoneListener listener)
+        => new __Game__ZoneSlave(root, this, listener);
+}

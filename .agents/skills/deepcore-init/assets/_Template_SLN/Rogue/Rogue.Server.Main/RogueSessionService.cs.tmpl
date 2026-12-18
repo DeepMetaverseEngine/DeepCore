@@ -1,0 +1,80 @@
+using DeepCrystal.RPC;
+using Gate.Data;
+using Gate.Data.Protocol;
+using Gate.Server;
+using Gate.Server.Service.Session;
+using System;
+using System.Threading.Tasks;
+
+
+namespace __Game__.ServerMain;
+
+public class __Game__SessionService : MMOSessionService
+{
+    public __Game__SessionService(ServiceStartInfo start) : base(start)
+    {
+    }
+
+    public override async Task<ClientEnterGameResponse> rpc_client_Handle(ClientEnterGameRequest req)
+    {
+        var roleUUID = req?.c2s_roleUUID;
+        var roleIDMap = accountSave.Data?.roleList;
+        if (string.IsNullOrEmpty(roleUUID) || roleIDMap == null ||
+            !roleIDMap.TryGetValue(roleUUID, out var roleID))
+        {
+            return InvalidRoleUUID(roleUUID, "role is not owned by the authenticated account");
+        }
+
+        if (roleID == null || !string.Equals(roleID.roleUUID, roleUUID, StringComparison.Ordinal))
+        {
+            return RejectRoleUUID(
+                roleUUID,
+                ClientEnterGameResponse.CODE_ERROR,
+                "account role UUID mapping is inconsistent");
+        }
+
+        // UUID 是角色的唯一身份。由当前服务器实际加载快照和主数据，
+        // 不让客户端根据 serverID 或列表是否为空单方面判定角色存在。
+        var roleSnap = await queryRoleSnap.LoadDataAsync(roleUUID);
+        if (roleSnap == null ||
+            !string.Equals(roleSnap.uuid, roleUUID, StringComparison.Ordinal) ||
+            !string.Equals(roleSnap.account_uuid, accountID, StringComparison.Ordinal))
+        {
+            return RejectRoleUUID(
+                roleUUID,
+                ClientEnterGameResponse.CODE_ERROR,
+                "role snapshot is missing or inconsistent on the current server");
+        }
+
+        using (var roleMapping = GateServerManager.Mapping.CreateRoleDataMapping(roleUUID, this))
+        {
+            var roleData = await roleMapping.LoadDataAsync();
+            if (roleData == null ||
+                !string.Equals(roleData.uuid, roleUUID, StringComparison.Ordinal) ||
+                !string.Equals(roleData.account_uuid, accountID, StringComparison.Ordinal))
+            {
+                return RejectRoleUUID(
+                    roleUUID,
+                    ClientEnterGameResponse.CODE_ERROR,
+                    "role data is missing or inconsistent on the current server");
+            }
+        }
+
+        return await base.rpc_client_Handle(req);
+    }
+
+    private ClientEnterGameResponse InvalidRoleUUID(string roleUUID, string reason)
+    {
+        return RejectRoleUUID(roleUUID, ClientEnterGameResponse.CODE_ROLEID_INVAILD, reason);
+    }
+
+    private ClientEnterGameResponse RejectRoleUUID(string roleUUID, int code, string reason)
+    {
+        log.WarnFormat("Reject role UUID: account={0}, role={1}, reason={2}", accountID, roleUUID, reason);
+        return new ClientEnterGameResponse
+        {
+            s2c_code = code,
+            s2c_msg = "Role unavailable.",
+        };
+    }
+}

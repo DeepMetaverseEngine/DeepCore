@@ -1,0 +1,48 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.Loader;
+using DeepTools.CodeGen;
+
+if (args is not (["Client"] or ["Server"]))
+    throw new ArgumentException("Expected Client or Server. Build the corresponding Gen project.");
+
+// Generate.targets runs here under the consuming project's own obj/<configuration>/<tfm>.
+var output = new DirectoryInfo(Environment.CurrentDirectory);
+var inputs = new DirectoryInfo(Path.Combine(output.FullName, "inputs"));
+// CodeGen inspects types as each assembly is loaded. Dependencies can sort after their consumers.
+AssemblyLoadContext.Default.Resolving += (context, name) =>
+{
+    var path = Path.Combine(inputs.FullName, name.Name + ".dll");
+    return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
+};
+
+FileInfo Input(string assembly)
+{
+    var file = new FileInfo(Path.Combine(inputs.FullName, assembly + ".dll"));
+    if (!file.Exists) throw new FileNotFoundException("Missing code generation input", file.FullName);
+    return file;
+}
+
+var protocol = Input("__Game__.Protocol.Data");
+var common = new[] { Input("DeepCore"), Input("DeepCore.Event"), Input("DeepCore.GUI"),
+    Input("DeepMetaGame.Data"), Input("DeepMetaGame.Host"), Input("Gate.Data"), Input("__Game__.Battle"),
+    Input("__Game__.BattleHost"), protocol };
+
+if (args[0] == "Client")
+{
+    const string ns = "__Game__.Generated.Client";
+    GenCode.GenSimple_MSG(inputs, output, ns, common);
+    GenCode.GenSimple_REF(inputs, output, ns, common);
+}
+else
+{
+    const string ns = "__Game__.Generated.Server";
+    var internalProtocol = Input("__Game__.Protocol.Server");
+    var server = common.Append(Input("DeepCrystal")).Append(internalProtocol).ToArray();
+    GenCode.GenSimple_MSG(inputs, output, ns, server);
+    // Mapping inputs are independent of the set of messages a service can receive.
+    var mappings = new System.Collections.Generic.List<FileInfo> { Input("DeepCrystal"), Input("Gate.Data"), protocol, internalProtocol };
+    // <features:orm>
+    GenCode.GenSimple_ORM(inputs, output, ns, mappings.ToArray());
+}

@@ -1,0 +1,14 @@
+using DeepCore.Game3D.Host.Instance;
+using static DeepCore.Game3D.Host.Instance.InstanceUnit;
+
+namespace __Game__.Battle.Host.Buff;
+
+public class __Game__Buff : InstanceUnit.EquipBuff
+{
+    public static __Game__Buff Create(InstanceUnit unit, TAddBuff add)
+    {
+        var buff = unit.ObjectPool.AllocOrCreateAutoRelease<__Game__Buff>(static _ => new __Game__Buff());
+        buff.Init(unit, add);
+        return buff;
+    }
+}

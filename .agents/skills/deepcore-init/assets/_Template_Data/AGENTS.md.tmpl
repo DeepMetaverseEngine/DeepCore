@@ -1,0 +1,25 @@
+# __Game__ 数据与编辑器
+
+从游戏根目录执行命令。首次使用运行 `.\Build.ps1 -PublishSkills -Verify`，生成编辑器、共享程序集和运行时表。只修改表内数值或文字时，直接运行 `.\Data\Templates\Export_XLS.bat`。这个脚本调用当前项目的 Tools DLL，工作目录不影响输入输出位置。
+
+| 目录 | 谁维护，如何使用 |
+| --- | --- |
+| [Templates/excel](Templates/excel/) | 策划维护工作簿。表格字段和注册见 [Battle/Data/Table](../__Game__SLN/__Game__/__Game__.Battle/Data/Table/)。新增行类型或字段后重新生成编解码器并构建。 |
+| [GameEditor/data](GameEditor/data/) | 用 [GameEditor](GameEditor/AGENTS.md) 编辑、保存和重开当前工程的 XML。全局配置在根目录，场景在 `scenes`，单位在 `units`。编辑器按各目录的 `dir.list` 枚举资源。 |
+| `GameEditor/templates/json` | 导表输出，每张工作表对应一个 JSON 文件，注册表还会生成同名 `.json.bin`。不要手工修改导出文件。实际发布端读取聚合包时，按项目额外的烘焙流程生成并回读聚合包。 |
+| `GameEditor/code`、`GameEditor/vox` | 按需接入卡牌生成代码和体素资源。生成的卡牌代码由对应卡牌模板维护。接入体素时同时检查文件、配套数据和模板中的资源引用。 |
+| `Templates/lang`、`FGUIEditor` | 有本地化需求时在前者管理语言工作簿与翻译文件。后者保存 FairyGUI 工程及可编辑界面包。语言导出和界面发布按实际工具配置。 |
+
+## 参照场景 1001 增加内容
+
+1. 在 [T_Scene.xlsx](Templates/excel/T_Scene.xlsx) 的 `Scenes` 页维护 `SceneId` 与 `Title`。第 1 行说明，第 2 行列名，第 3 行类型，第 4 行起填数据。主键单元格保留 Excel 旧式笔记 `_key_`。在 [T_Scene.cs](../__Game__SLN/__Game__/__Game__.Battle/Data/Table/T_Scene.cs) 对齐文件名、页名、列名和键类型。
+2. 在编辑器保存场景。参照 [场景 1001](GameEditor/data/scenes/1001.xml)，确保 XML 的 ID、文件名、[场景索引](GameEditor/data/scenes/dir.list) 与表键一致。出生区 `PlayerStartAbilityData.TestActorTemplateID` 指向[单位 1001](GameEditor/data/units/1001.xml)，再检查[单位索引](GameEditor/data/units/dir.list)。两种 ID 分属不同对象，允许不同。
+3. 按引用逐项补齐单位依赖的技能、法术、状态、事件和表现资源。按需使用 `skills`、`spells`、`buffs`、`auras`、`items`、`unit_events`、`cards`、`guis` 等目录。保存后从列表重新打开，核对引用，实际预览新增内容。
+4. 导表后在 `GameEditor/templates/json/T_Scene.xlsx/Scenes.json` 核对 `Data["1001"].SceneId` 和标题。运行下列命令，用外部验收程序通过已编译的 BattleHost 读取同一场景，检查 Host 与 Slave 的标题。只改源表标题时，重新导表并复用原 DLL 验证变化，完成后恢复测试数据。更多细节见[战斗规范](../__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)。
+
+```powershell
+.\Data\Templates\Export_XLS.bat
+if ($LASTEXITCODE) { throw '导表失败' }
+python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
+if ($LASTEXITCODE) { throw '场景回读失败' }
+```

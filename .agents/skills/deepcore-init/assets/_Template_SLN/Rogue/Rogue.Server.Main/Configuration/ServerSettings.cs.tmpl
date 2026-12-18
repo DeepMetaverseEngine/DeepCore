@@ -1,0 +1,49 @@
+using __Game__.Server;
+
+namespace __Game__.ServerMain.Configuration;
+
+public sealed class ServerSettings
+{
+    private static string Required(string key)
+    {
+        string name = "__Game___" + key;
+        var value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException("Set " + name) : value;
+    }
+
+    public string Redis { get; }
+    public string MySqlOrm { get; }
+    public string MySqlGate { get; }
+    public __Game__ServerConfig Gate { get; }
+
+    public ServerSettings(string redis, string mySqlOrm, string mySqlGate, __Game__ServerConfig gate)
+    {
+        Redis = redis;
+        MySqlOrm = mySqlOrm;
+        MySqlGate = mySqlGate;
+        Gate = gate ?? throw new ArgumentNullException(nameof(gate));
+    }
+
+    public static ServerSettings FromEnvironment()
+    {
+        string account = Required("DEV_ACCOUNT");
+        string token = Required("DEV_TOKEN");
+        return new ServerSettings(Required("REDIS"), Required("MYSQL_ORM"), Required("MYSQL_GATE"),
+            new __Game__ServerConfig(() => new DevelopmentPassport(account, token)));
+    }
+
+    public static string EditorRoot(string[] args)
+    {
+        if (args.Length > 1) throw new ArgumentException("Expected at most one GameEditor directory.");
+        var dir = new DirectoryInfo(args.Length == 1 ? args[0] : AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var root = args.Length == 1 ? dir.FullName : Path.Combine(dir.FullName, "Data", "GameEditor");
+            if (Directory.Exists(Path.Combine(root, "data")) && Directory.Exists(Path.Combine(root, "templates", "json")))
+                return root;
+            if (args.Length == 1) break;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Build and export the game tables, then supply Data/GameEditor.");
+    }
+}

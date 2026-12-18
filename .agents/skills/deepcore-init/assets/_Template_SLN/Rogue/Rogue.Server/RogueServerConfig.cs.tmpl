@@ -1,0 +1,14 @@
+using Gate.Server;
+
+namespace __Game__.Server;
+
+// The host chooses the identity provider. GateServerManager.Init controls its lifetime.
+public sealed class __Game__ServerConfig : GateServerConfig
+{
+    internal Func<GateServerManager.PassportManager> CreatePassport { get; }
+
+    public __Game__ServerConfig(Func<GateServerManager.PassportManager> createPassport)
+    {
+        CreatePassport = createPassport ?? throw new ArgumentNullException(nameof(createPassport));
+    }
+}

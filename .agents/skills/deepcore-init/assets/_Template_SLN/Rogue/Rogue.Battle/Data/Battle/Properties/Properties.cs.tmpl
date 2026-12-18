@@ -1,0 +1,14 @@
+using DeepCore.IO;
+using DeepCore.Reflection;
+using DeepMetaGame.Data;
+
+namespace __Game__.Battle;
+
+[MessageType(BattleIds.GlobalConfig)]
+public class GameGlobalConfig : IGlobalConfig { }
+
+[MessageType(BattleIds.UnitProperties)]
+public class GameUnitProperties : SimpleDataFactory.SimpleUnitProperties
+{
+    [Desc("显示标签")] public string Label;
+}

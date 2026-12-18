@@ -1,0 +1,30 @@
+using DeepCore.IO;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Generated.Client;
+
+public sealed class ClientCodec : MessageFactoryGenerator
+{
+    public ClientCodec() : base(new Serializer())
+    {
+        RegistExternalizableAssembly(typeof(Serializer), typeof(EditorTemplates).Assembly, typeof(__Game__.Battle.__Game__DataFactory).Assembly);
+    }
+}
+
+public sealed class PacketCodec
+{
+    private readonly ClientCodec codec = new ClientCodec();
+
+    public byte[] Write(object message)
+    {
+        using var stream = IOStreamObjectPool.AllocAutoRelease(codec);
+        stream.Output.PutObj(message);
+        return stream.Buffer.ToArray();
+    }
+
+    public object Read(byte[] bytes)
+    {
+        using var stream = IOStreamObjectPool.AllocAutoRelease(codec, bytes);
+        return stream.Input.GetObjAny();
+    }
+}

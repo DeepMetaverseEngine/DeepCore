@@ -1,0 +1,398 @@
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.Guild;
+
+/// <summary>独立工会范围，使用原生 Mapping 字段更新和条件事务维护成员索引。</summary>
+public class GuildService<TGuild, TMember, TApplication, TInvitation>
+    where TGuild : GuildData<TMember, TApplication, TInvitation>, new()
+    where TMember : GuildMemberData, new()
+    where TApplication : GuildApplicationData, new()
+    where TInvitation : GuildInvitationData, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly GuildDataFactory<TGuild, TMember, TApplication, TInvitation> factory;
+    private readonly GuildPolicy<TGuild, TMember, TApplication, TInvitation> policy;
+    private readonly Func<DateTime> clock;
+    private readonly int memberLimit;
+    private readonly int officerLimit;
+    private readonly TimeSpan invitationLifetime;
+
+    public GuildService(string key, IMappingAdapter adapter, IConditions conditions, GuildOptions? options = null,
+        GuildDataFactory<TGuild, TMember, TApplication, TInvitation>? factory = null,
+        GuildPolicy<TGuild, TMember, TApplication, TInvitation>? policy = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+    {
+        Required(key, nameof(key));
+        this.key = key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        options ??= new GuildOptions();
+        if (options.MemberLimit < 1 || options.OfficerLimit < 0 || options.InvitationLifetime <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(options));
+        memberLimit = options.MemberLimit;
+        officerLimit = options.OfficerLimit;
+        invitationLifetime = options.InvitationLifetime;
+        this.factory = factory ?? new();
+        this.policy = policy ?? new();
+        this.clock = utcNow ?? (() => DateTime.UtcNow);
+    }
+
+    public Task<GuildResult<TGuild>> CreateAsync(string creatorId, string name, string notice = "", bool requiresApproval = false,
+        string? guildId = null, CancellationToken cancellationToken = default)
+    {
+        Required(creatorId, nameof(creatorId)); Required(name, nameof(name));
+        if (guildId != null) Required(guildId, nameof(guildId));
+        var id = guildId ?? Guid.NewGuid().ToString("N");
+        var now = clock();
+        return MutateAsync(scope =>
+        {
+            var state = scope.Data;
+            if (state.Memberships.ContainsKey(creatorId)) return Result(GuildStatus.AlreadyMember);
+            if (state.Guilds.ContainsKey(id)) return Result(GuildStatus.DuplicateId);
+            var guild = factory.CreateGuild();
+            guild.Id = id; guild.Name = name; guild.Notice = notice ?? string.Empty;
+            guild.LeaderId = creatorId; guild.CreatedAtUtc = now;
+            guild.RequiresApproval = requiresApproval; guild.MemberLimit = memberLimit;
+            var member = NewMember(creatorId, GuildRole.Leader, now);
+            guild.Members.Add(creatorId, member);
+            scope.Guilds.Add(id, guild); scope.AddMembership(creatorId, id);
+            RemovePending(scope, creatorId);
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<TGuild?> GetAsync(string guildId, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId));
+        return ReadAsync(state => state.Guilds.TryGetValue(guildId, out var guild) ? XmlUtil.CloneObject(guild) : null, cancellationToken);
+    }
+
+    public Task<TGuild?> GetForMemberAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        return ReadAsync(state => state.Memberships.TryGetValue(userId, out var id) && state.Guilds.TryGetValue(id, out var guild) ? XmlUtil.CloneObject(guild) : null, cancellationToken);
+    }
+
+    public Task<List<TGuild>> ListAsync(int offset = 0, int count = 100, CancellationToken cancellationToken = default)
+    {
+        if (offset < 0 || count < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        return ReadAsync(state => state.Guilds.Values.OrderBy(g => g.Id, StringComparer.Ordinal).Skip(offset).Take(count)
+            .Select(guild => XmlUtil.CloneObject(guild)).ToList(), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> EditAsync(string guildId, string actorId, string notice, bool requiresApproval, CancellationToken cancellationToken = default)
+        => Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (!Allowed(guild, actorId, GuildPermission.Edit)) return Result(GuildStatus.Forbidden);
+            scope.Guilds[guild.Id].SetField(nameof(guild.Notice), notice ?? string.Empty);
+            scope.Guilds[guild.Id].SetField(nameof(guild.RequiresApproval), requiresApproval);
+            scope.Changed = true;
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+
+    public Task<GuildResult<TGuild>> ApplyAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+        => Update(guildId, userId, (scope, guild, now) =>
+        {
+            var status = CanJoin(scope.Data, guild, userId);
+            if (status != GuildStatus.Success) return Result(status);
+            if (!guild.RequiresApproval) return Join(scope, guild, userId, now);
+            if (!guild.Applications.ContainsKey(userId))
+            {
+                var application = factory.CreateApplication();
+                application.UserId = userId; application.CreatedAtUtc = now;
+                Applications(scope.Guilds[guild.Id]).Add(userId, application);
+                scope.Changed = true;
+            }
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+
+    public Task<GuildResult<TGuild>> ReviewApplicationAsync(string guildId, string actorId, string userId, bool accept, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        return Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (!Allowed(guild, actorId, GuildPermission.Approve)) return Result(GuildStatus.Forbidden);
+            if (!guild.Applications.ContainsKey(userId)) return Result(GuildStatus.ApplicationNotFound);
+            if (accept) return Join(scope, guild, userId, now);
+            Applications(scope.Guilds[guild.Id]).Remove(userId);
+            scope.Changed = true;
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> InviteAsync(string guildId, string actorId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        return Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (!Allowed(guild, actorId, GuildPermission.Invite)) return Result(GuildStatus.Forbidden);
+            var status = CanJoin(scope.Data, guild, userId);
+            if (status != GuildStatus.Success) return Result(status);
+            var invitation = factory.CreateInvitation();
+            invitation.UserId = userId; invitation.InviterId = actorId; invitation.CreatedAtUtc = now;
+            invitation.ExpiresAtUtc = now.Add(invitationLifetime);
+            Invitations(scope.Guilds[guild.Id]).Put(userId, invitation);
+            scope.Changed = true;
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> RespondToInvitationAsync(string guildId, string userId, bool accept, CancellationToken cancellationToken = default)
+        => Update(guildId, userId, (scope, guild, now) =>
+        {
+            if (!guild.Invitations.TryGetValue(userId, out var invitation)) return Result(GuildStatus.InvitationNotFound);
+            if (invitation.ExpiresAtUtc <= now)
+            {
+                Invitations(scope.Guilds[guild.Id]).Remove(userId);
+                scope.Changed = true;
+                return Result(GuildStatus.InvitationExpired);
+            }
+            if (accept) return Join(scope, guild, userId, now);
+            Invitations(scope.Guilds[guild.Id]).Remove(userId);
+            scope.Changed = true;
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+
+    public Task<GuildResult<TGuild>> JoinAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+        => Update(guildId, userId, (scope, guild, now) => guild.RequiresApproval ? Result(GuildStatus.ApprovalRequired) : Join(scope, guild, userId, now), cancellationToken);
+
+    public Task<GuildResult<TGuild>> QuickJoinAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        var now = clock();
+        return MutateAsync(scope =>
+        {
+            var state = scope.Data;
+            if (state.Memberships.ContainsKey(userId)) return Result(GuildStatus.AlreadyMember);
+            foreach (var guild in state.Guilds.Values.OrderBy(g => g.Id, StringComparer.Ordinal))
+                if (!guild.RequiresApproval && CanJoin(scope.Data, guild, userId) == GuildStatus.Success)
+                    return Join(scope, guild, userId, now);
+            return Result(GuildStatus.NotFound);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> LeaveAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+        => Update(guildId, userId, (scope, guild, now) =>
+        {
+            if (!guild.Members.TryGetValue(userId, out var member)) return Result(GuildStatus.NotMember);
+            if (member.Role == GuildRole.Leader)
+            {
+                if (guild.Members.Count > 1) return Result(GuildStatus.LeaderMustTransfer);
+                var departed = XmlUtil.CloneObject(guild);
+                departed.Members.Remove(userId);
+                scope.Guilds.Remove(guildId);
+                scope.RemoveMembership(userId);
+                scope.Changed = true;
+                return new GuildResult<TGuild>(GuildStatus.Success, departed);
+            }
+            Members(scope.Guilds[guildId]).Remove(userId);
+            scope.RemoveMembership(userId);
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+
+    public Task<GuildResult<TGuild>> KickAsync(string guildId, string actorId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        return Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (!Allowed(guild, actorId, GuildPermission.Kick)) return Result(GuildStatus.Forbidden);
+            if (!guild.Members.TryGetValue(userId, out var member)) return Result(GuildStatus.NotMember);
+            if (actorId == userId || member.Role == GuildRole.Leader || guild.Members[actorId].Role <= member.Role)
+                return Result(GuildStatus.Forbidden);
+            Members(scope.Guilds[guildId]).Remove(userId);
+            scope.RemoveMembership(userId);
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> AppointAsync(string guildId, string actorId, string userId, GuildRole role, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        if (role != GuildRole.Member && role != GuildRole.Officer) return Task.FromResult(Result(GuildStatus.InvalidOperation));
+        return Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (!Allowed(guild, actorId, GuildPermission.Appoint)) return Result(GuildStatus.Forbidden);
+            if (!guild.Members.TryGetValue(userId, out var member)) return Result(GuildStatus.NotMember);
+            if (member.Role == GuildRole.Leader) return Result(GuildStatus.LeaderMustTransfer);
+            if (role == GuildRole.Officer && member.Role != role && guild.Members.Values.Count(m => m.Role == role) >= officerLimit)
+                return Result(GuildStatus.RoleLimitReached);
+            Members(scope.Guilds[guildId])[userId].SetField(nameof(member.Role), role);
+            scope.Changed = true;
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> TransferLeadershipAsync(string guildId, string actorId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(userId, nameof(userId));
+        return Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (guild.LeaderId != actorId || !guild.Members.TryGetValue(actorId, out var leader) || leader.Role != GuildRole.Leader)
+                return Result(GuildStatus.Forbidden);
+            if (!guild.Members.TryGetValue(userId, out var member)) return Result(GuildStatus.NotMember);
+            if (actorId != userId)
+            {
+                var members = Members(scope.Guilds[guildId]);
+                members[actorId].SetField(nameof(leader.Role), GuildRole.Member);
+                members[userId].SetField(nameof(member.Role), GuildRole.Leader);
+                scope.Guilds[guildId].SetField(nameof(guild.LeaderId), userId);
+                scope.Changed = true;
+            }
+            return Result(GuildStatus.Success, guild);
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> DissolveAsync(string guildId, string actorId, CancellationToken cancellationToken = default)
+        => Update(guildId, actorId, (scope, guild, now) =>
+        {
+            if (guild.LeaderId != actorId || !Allowed(guild, actorId, GuildPermission.Dissolve)) return Result(GuildStatus.Forbidden);
+            var result = Result(GuildStatus.Success, guild);
+            foreach (var userId in guild.Members.Keys) scope.RemoveMembership(userId);
+            scope.Guilds.Remove(guildId);
+            scope.Changed = true;
+            return result;
+        }, cancellationToken);
+
+    private Task<GuildResult<TGuild>> Update(string guildId, string userId,
+        Func<ScopeMapping, TGuild, DateTime, GuildResult<TGuild>> mutation, CancellationToken token)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        var now = clock();
+        return MutateAsync(scope => scope.Data.Guilds.TryGetValue(guildId, out var guild) ? mutation(scope, guild, now) : Result(GuildStatus.NotFound), token);
+    }
+
+    private GuildStatus CanJoin(GuildState<TGuild> state, TGuild guild, string userId)
+    {
+        if (state.Memberships.ContainsKey(userId)) return GuildStatus.AlreadyMember;
+        if (guild.Members.Count >= guild.MemberLimit) return GuildStatus.Full;
+        return policy.CanJoin(guild, userId) ? GuildStatus.Success : GuildStatus.JoinRejected;
+    }
+
+    private GuildResult<TGuild> Join(ScopeMapping scope, TGuild guild, string userId, DateTime now)
+    {
+        var status = CanJoin(scope.Data, guild, userId);
+        if (status != GuildStatus.Success) return Result(status);
+        Members(scope.Guilds[guild.Id]).Add(userId, NewMember(userId, GuildRole.Member, now));
+        scope.AddMembership(userId, guild.Id);
+        RemovePending(scope, userId);
+        return Result(GuildStatus.Success, guild);
+    }
+
+    private TMember NewMember(string userId, GuildRole role, DateTime now)
+    {
+        var member = factory.CreateMember();
+        member.UserId = userId; member.Role = role; member.JoinedAtUtc = now;
+        return member;
+    }
+
+    private static void RemovePending(ScopeMapping scope, string userId)
+    {
+        foreach (var guild in scope.Guilds.Values)
+        {
+            if (guild.Data.Applications.ContainsKey(userId))
+            {
+                Applications(guild).Remove(userId);
+                scope.Changed = true;
+            }
+            if (guild.Data.Invitations.ContainsKey(userId))
+            {
+                Invitations(guild).Remove(userId);
+                scope.Changed = true;
+            }
+        }
+    }
+
+    private async Task<TResult> ReadAsync<TResult>(Func<GuildState<TGuild>, TResult> read, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var mapping = new ScopeMapping(key, executor, adapter);
+        var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        // 查询只复制选中记录，避免 Mapping 释放时清空派生字段中的 wrapper 集合。
+        return read(state ?? new GuildState<TGuild>());
+    }
+
+    private async Task<GuildResult<TGuild>> MutateAsync(Func<ScopeMapping, GuildResult<TGuild>> mutation, CancellationToken token)
+    {
+        for (var attempt = 0; attempt < 128; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            using var mapping = new ScopeMapping(key, executor, adapter);
+            var existing = await mapping.LoadDataAsync().ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var revision = existing?.Revision ?? 0;
+            if (existing == null) mapping.Data = new GuildState<TGuild>();
+            var result = mutation(mapping);
+            if (!mapping.Changed) return result;
+            mapping.SetField(nameof(GuildState<TGuild>.Revision), checked(revision + 1));
+            var condition = existing == null ? conditions.KeyNotExists(key) : conditions.HashEqual(key, nameof(GuildState<TGuild>.Revision), revision);
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor, condition);
+            mapping.BatchFlush(transaction);
+            token.ThrowIfCancellationRequested();
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // 原生条件失败会取消整个队列；只处理同事务探针也被取消的情况。
+                token.ThrowIfCancellationRequested();
+            }
+            // BatchFlush 已消费脏标记；冲突后弃用此 Mapping，重载全部判断条件。
+            await Task.Delay(Math.Min(attempt + 1, 10), token).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Guild scope remained busy after 128 transaction attempts.");
+    }
+
+    private static MappingDictionary<string, TMember, MappingReference<TMember>> Members(MappingReference<TGuild> guild)
+        => (MappingDictionary<string, TMember, MappingReference<TMember>>)guild.GetMappingField(nameof(GuildData<TMember, TApplication, TInvitation>.Members));
+    private static MappingDictionary<string, TApplication, MappingReference<TApplication>> Applications(MappingReference<TGuild> guild)
+        => (MappingDictionary<string, TApplication, MappingReference<TApplication>>)guild.GetMappingField(nameof(GuildData<TMember, TApplication, TInvitation>.Applications));
+    private static MappingDictionary<string, TInvitation, MappingReference<TInvitation>> Invitations(MappingReference<TGuild> guild)
+        => (MappingDictionary<string, TInvitation, MappingReference<TInvitation>>)guild.GetMappingField(nameof(GuildData<TMember, TApplication, TInvitation>.Invitations));
+
+    private sealed class ScopeMapping : MappingReference<GuildState<TGuild>>
+    {
+        public bool Changed;
+        public ScopeMapping(string key, ITaskExecutor executor, IMappingAdapter adapter) : base(key, executor, adapter) { }
+        public MappingDictionary<string, TGuild, MappingReference<TGuild>> Guilds
+            => (MappingDictionary<string, TGuild, MappingReference<TGuild>>)GetMappingField(nameof(GuildState<TGuild>.Guilds));
+        public void AddMembership(string userId, string guildId)
+        {
+            Data.Memberships.Add(userId, guildId);
+            SetFieldDirty(nameof(GuildState<TGuild>.Memberships));
+            Changed = true;
+        }
+        public void RemoveMembership(string userId)
+        {
+            if (Data.Memberships.Remove(userId))
+            {
+                SetFieldDirty(nameof(GuildState<TGuild>.Memberships));
+                Changed = true;
+            }
+        }
+    }
+
+    private bool Allowed(TGuild guild, string userId, GuildPermission permission)
+        => guild.Members.TryGetValue(userId, out var member) && policy.HasPermission(guild, member, permission);
+
+    private static GuildResult<TGuild> Result(GuildStatus status, TGuild? guild = null)
+        => new(status, guild == null ? null : XmlUtil.CloneObject(guild));
+    private static void Required(string value, string name) { if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Value is required.", name); }
+}
+
+public class GuildService : GuildService<GuildData, GuildMemberData, GuildApplicationData, GuildInvitationData>
+{
+    public GuildService(string key, IMappingAdapter adapter, IConditions conditions, GuildOptions? options = null,
+        GuildDataFactory<GuildData, GuildMemberData, GuildApplicationData, GuildInvitationData>? factory = null,
+        GuildPolicy<GuildData, GuildMemberData, GuildApplicationData, GuildInvitationData>? policy = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+        : base(key, adapter, conditions, options, factory, policy, utcNow, executor) { }
+}

@@ -1,0 +1,143 @@
+namespace __Game__.Client.Common.Ranking;
+
+/// <summary>每个实例固定一个榜单和赛季，客户端只读取服务端给出的顺序及名次。</summary>
+public class ClientRankingModule<TEntry> : ClientModule where TEntry : RankingEntryView
+{
+    private readonly IRankingClientApi<TEntry> api;
+    private RankingPage<TEntry>? page;
+    private RankedEntry<TEntry>? myRank;
+    private RankingSeasonSnapshot<TEntry>? snapshot;
+    private int? count;
+    private bool hasMyRank;
+    private bool hasSnapshot;
+    private int lastOffset;
+    private int lastCount = 20;
+    private long nextRequest;
+    private long pageRequest, rankRequest, countRequest, snapshotRequest;
+
+    public string BoardId { get; }
+    public string SeasonId { get; }
+
+    public ClientRankingModule(IRankingClientApi<TEntry> api, string boardId, string seasonId = "")
+    {
+        this.api = api ?? throw new ArgumentNullException(nameof(api));
+        if (string.IsNullOrWhiteSpace(boardId)) throw new ArgumentException("Board is required.", nameof(boardId));
+        BoardId = boardId;
+        SeasonId = seasonId ?? throw new ArgumentNullException(nameof(seasonId));
+        Subscribe();
+    }
+
+    public RankingPage<TEntry>? LastPage => Copy(page);
+    public RankedEntry<TEntry>? MyRank => Copy(myRank);
+    public int? Count => count;
+    public RankingSeasonSnapshot<TEntry>? SeasonSnapshot => Copy(snapshot);
+    public bool HasMyRankState => hasMyRank;
+    public bool HasSeasonSnapshotState => hasSnapshot;
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(token =>
+        {
+            var offset = lastOffset;
+            var size = lastCount;
+            return Task.WhenAll(PageAsync(offset, size, token), GetMyRankAsync(token), CountAsync(token), GetSeasonSnapshotAsync(token));
+        }, cancellationToken);
+
+    public Task<RankingPage<TEntry>> PageAsync(int offset, int count, CancellationToken cancellationToken = default)
+    {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        var request = pageRequest = ++nextRequest;
+        lastOffset = offset; lastCount = count;
+        return RequestAsync(async token =>
+        {
+            var value = await api.PageAsync(BoardId, SeasonId, offset, count, token);
+            if (value == null) throw new InvalidOperationException("Ranking page is missing.");
+            CheckScope(value.BoardId, value.SeasonId);
+            if (value.Offset != offset || value.Entries.Count > count)
+                throw new InvalidOperationException("Ranking page does not match the requested range.");
+            return value;
+        }, value => { if (request == pageRequest) page = value; }, cancellationToken);
+    }
+
+    public Task<RankingPage<TEntry>> TopAsync(int count, CancellationToken cancellationToken = default)
+        => PageAsync(0, count, cancellationToken);
+
+    public Task<RankedEntry<TEntry>?> GetMyRankAsync(CancellationToken cancellationToken = default)
+    {
+        var request = rankRequest = ++nextRequest;
+        return RequestAsync(token => api.GetMyRankAsync(BoardId, SeasonId, token), value =>
+        {
+            if (request != rankRequest) return;
+            myRank = value; hasMyRank = true;
+        }, cancellationToken);
+    }
+
+    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+    {
+        var request = countRequest = ++nextRequest;
+        return RequestAsync(async token =>
+        {
+            var value = await api.CountAsync(BoardId, SeasonId, token);
+            if (value < 0) throw new InvalidOperationException("Ranking count cannot be negative.");
+            return value;
+        }, value => { if (request == countRequest) count = value; }, cancellationToken);
+    }
+
+    public Task<RankingSeasonSnapshot<TEntry>?> GetSeasonSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        var request = snapshotRequest = ++nextRequest;
+        return RequestAsync(async token =>
+        {
+            var value = await api.GetSeasonSnapshotAsync(BoardId, SeasonId, token);
+            if (value != null) CheckScope(value.BoardId, value.SeasonId);
+            return value;
+        }, value =>
+        {
+            if (request != snapshotRequest) return;
+            snapshot = value; hasSnapshot = true;
+        }, cancellationToken);
+    }
+
+    private void CheckScope(string boardId, string seasonId)
+    {
+        if (!string.Equals(boardId, BoardId, StringComparison.Ordinal) || !string.Equals(seasonId, SeasonId, StringComparison.Ordinal))
+            throw new InvalidOperationException("Ranking data belongs to a different board or season.");
+    }
+
+    private void Subscribe()
+    {
+        if (api is IRankingClientNotifications notifications)
+        {
+            var handler = PushHandler<RankingChangedNotification>(_ =>
+            {
+                AdvanceRequests();
+                Invalidate();
+            });
+            TrackSubscription(notifications.Subscribe(change =>
+                string.Equals(change.BoardId, BoardId, StringComparison.Ordinal) && string.Equals(change.SeasonId, SeasonId, StringComparison.Ordinal)
+                    ? handler(change) : Task.CompletedTask));
+        }
+    }
+
+    protected override void OnReset() => Subscribe();
+
+    protected override void ClearState()
+    {
+        page = null; myRank = null; snapshot = null; count = null;
+        hasMyRank = false; hasSnapshot = false;
+        lastOffset = 0; lastCount = 20;
+        AdvanceRequests();
+    }
+
+    private void AdvanceRequests()
+    {
+        pageRequest = ++nextRequest; rankRequest = ++nextRequest;
+        countRequest = ++nextRequest; snapshotRequest = ++nextRequest;
+    }
+}
+
+public class ClientRankingModule : ClientRankingModule<RankingEntryView>
+{
+    public ClientRankingModule(IRankingClientApi<RankingEntryView> api, string boardId, string seasonId = "")
+        : base(api, boardId, seasonId) { }
+}

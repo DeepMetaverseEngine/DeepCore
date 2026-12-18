@@ -1,37 +1,49 @@
 ---
 name: deepcore-init
-description: 只拿到 DeepCore 源码时，在空目录创建 Rogue 布局的新游戏工程，生成战斗、协议、客户端、服务端及七日签到示例，编译解决方案并打包可独立启动的 Windows GameEditor。
+description: 从独立的 DeepCore 源码创建游戏，维护工程模板与可选模块，装配战斗、Unity、GameEditor、Gate、Session 和 Logic，并在游戏工程外验收。
 ---
 
-# 从 DeepCore 初始化新游戏
+# 从 DeepCore 创建游戏
 
-以项目名替换下面的 `Aurora`。名称同时用于 C# 命名空间、程序集和目录。用户给出项目名时沿用该名称。输入是完整、已展开 Git LFS 的 DeepCore 源码目录，包含 `.outputs/net10.0-windows` 下的发行 DLL。构建机需要 Windows、Python 3.8+、.NET 10 SDK 和可还原 DeepCore 依赖的 NuGet 源或缓存。Unity 仅在打开客户端工程时使用。
+先读 [README](../../../README.md) 的环境和目标目录约定。操作流程在本技能内完整给出。只有随编辑器分发的技能时，另取完整框架源码并传入 `--core`。脚本会交给指定框架自己的同版初始化器，模板、可选模块及验收工具一起切换。
 
-在 DeepCore 根目录执行。目标可以尚未创建，也可以是已有的空目录。
+## 创建
+
+在 Windows 的 DeepCore 根目录执行。需要 Python 3.8+、.NET 10 SDK、Windows Desktop Runtime、NuGet 依赖和真实的 Git LFS 文件。目标必须为空且与源码目录互不包含。保留已有文件。安全的项目代号以英文字母开头，只含字母、数字和下划线，避开保留字及框架程序集名称。
 
 ```powershell
-python .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest 'E:\Games\Aurora'
+python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest D:\Games\Aurora
 ```
 
-[初始化脚本](scripts/init_project.py)会复制当前 DeepCore 源码、写入模板、生成协议 codec 和类型创建器，执行 Release 构建及无窗口验收。生成结果可移动到另一处独立构建。如果技能与源码分开放置，传 `--core <DeepCore根目录>`。只需生成源码时加 `--generate-only`。构建或还原失败后，在已生成的根目录修复依赖，并运行 `.\Build.ps1 -Verify` 续跑。
+- 仅展开源码加 `--generate-only`。正常模式生成后执行 `Build.ps1 -PublishSkills -Verify` 和离线 `--check-samples`。不自动启动 Unity、数据库或 Gate。
+- 可重复指定 `--feature chat --feature mail` 等选项。`--with-sign-in` 等价于 `--feature seven-day-sign-in`。默认不安装业务。每种选项的输入与安装范围见[模块说明](references/architecture.md)。
+- 还原或编译中断时在已生成的游戏根继续构建。不要在非空目录重跑生成。核对 `.deepcore-init.json` 中的游戏名、清单版本、摘要、已选模块与交付路径。
 
-| 要开发或验证的部分 | Aurora 工程入口 |
+## 维护入口
+
+1. [模板规范](assets/AGENTS.md)说明四个同级目录的归属。[清单](assets/init.json)列出默认 16 个工程和逐文件输入。保留原稿。禁止批量发布 assets 或将其他游戏源码加入默认输入。
+2. [源码选择](scripts/template_assets.py)负责限定路径。[渲染脚本](scripts/render_project.py)负责替换前缀、复制二进制、组合功能和建立框架快照。[初始化入口](scripts/init_project.py)处理目标目录、安装和编译。[验收入口](scripts/verify_project.py)只在临时目录展开 [SampleChecks](references/sample-checks/)。
+3. 定义工程职责先读[解决方案规范](assets/_Template_SLN/Rogue/AGENTS.md.tmpl)。[战斗库](assets/_Template_SLN/Rogue/Rogue.Battle/AGENTS.md.tmpl)维护通用实体和工厂，[BattleHost](assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl)选择运行时。[数据规范](assets/_Template_Data/AGENTS.md.tmpl)维护工作簿与编辑器数据，[Unity 规范](assets/_Template_Unity/AGENTS.md.tmpl)维护启动、会话适配、UI 和表现。
+4. 对照[服务端类库](assets/_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl)和[进程入口](assets/_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl)维护服务端。Server.Main 和 Service.Logic 均引用 Server，Server 不反向引用。Server.Common 独立维护。启动项目位于 `Aurora.Server.Main/Aurora.ServerMain.csproj`。
+5. 编辑器日常编译不调用本技能。首次安装或更新公共技能运行 `.\Build.ps1 -PublishSkills`。Git 检出目录中的框架文件按索引路径取工作区的实际内容。新增文件先按所属清单暂存。离线分发使用完整、干净的框架包。只传递选中模板，原始玩法、数据库配置、证书、缓存和生成代码留在原稿。
+6. 维护交付文件时，先沿项目引用区分框架随附的编辑器 DLL 和数据库运行文件。XML、dir.list 与工作簿是源输入。禁止将 `*.xml.bin`、`*.json.bin`、bin/obj 编译产物或个人凭据写入清单。参阅[模板交付规则](assets/AGENTS.md#源文件与交付依赖)。
+
+## 规划完成后的统一验收
+
+在生成工程根目录执行。仅修改工作簿时执行 `.\Data\Templates\Export_XLS.bat`。
+
+```powershell
+.\Build.ps1 -PublishSkills -Verify -VerifyWindow
+python -B .\AuroraSLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest . --check-samples
+```
+
+| 验收阶段 | 观察结果 |
 | --- | --- |
-| 战斗模板和运行 | `AuroraSLN/Aurora/Aurora.Battle` 继承 DeepCore 的默认数据、Host 和 Slave 工厂。`Aurora.BattleHost` 加载场景 1001，驱动本地战斗直到 Host 与 Slave 都有主角 1001。 |
-| 协议与业务 | `Aurora.Protocol.Data` 定义消息，`Aurora.Gen` 运行 DeepTools.CodeGen，`Aurora.Gen.Shared` 编译两端共用的 codec。`Aurora.Client`、`Aurora.Service.Logic`、`Aurora.Server.Main` 分别承载客户端状态、业务写入和服务入口。 |
-| 编辑器 | 从 `Data/GameEditor/GameEditor.bat` 启动，打开 **1001 · Training Ground**。WinForms 项目从当前 DeepCore 发行 DLL 构建。第一次打包把 `Data/Templates/InitialEditorData` 写入成品，后续编辑在 `Data/GameEditor/data` 保存。 |
-| 客户端与内容 | `AuroraUnity` 是 Unity 6 工程，构建时接收共享客户端 DLL。`Assets/Scenes/SevenDaySignIn.unity` 已挂载签到组件。美术源文件放 `Artist`，策划文档放 `Docs`，FairyGUI 工程放 `Data/FGUIEditor`。 |
+| 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
+| 编译与分发 | 检查 16 个工程、双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
+| 战斗和配置 | 离线验收经过 BattleHost 和双端编解码。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
+| 真实联机 | 按生成的根指南配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能加 `--check-gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
+| Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |
+| 输出 | 分别说明已完成、失败、未执行及原因。提供工程根、解决方案、编辑器、Unity 场景和后续入口。 |
 
-## 验收与交付
-
-在新项目根目录运行 `.\Build.ps1 -Verify`。验收分别检查编辑器插件与数据根、场景序列化、Host/Slave 主角创建，以及签到服务的双角色隔离、并发领取、七天上限和重启读盘。在有 Windows 桌面的环境追加 `-VerifyWindow`，等待真实 GameEditor 主窗口完成加载并自动退出。普通开发也可以直接运行 `dotnet build .\AuroraSLN\Aurora\Aurora.slnx`，同一打包目标会生成编辑器。
-
-交付时给出解决方案路径、整个 `Data/GameEditor` 目录及实际运行过的验收结果。成品使用 .NET 10 Windows Desktop Runtime。内置场景可以在纯 C# 宿主运行。需要在编辑器嵌入自有 Unity Player 时，按[编辑器项目接入](../deepeditor-project-integration/SKILL.md)配置预览后端。
-
-## 扩展示例
-
-[七日签到源码](references/seven-day-sign-in)是生成器实际复制的模板。`__Game__` 在路径及代码中都会被替换为项目名。
-
-- 从[共享消息](references/seven-day-sign-in/__Game__.Protocol.Data/SignInProtocol.cs)、[客户端](references/seven-day-sign-in/__Game__.Client/SignInClient.cs)、[服务端逻辑](references/seven-day-sign-in/__Game__.Service.Logic/SignInService.cs)和[本机服务入口](references/seven-day-sign-in/__Game__.Server.Main/SampleServer.cs)追踪一次领取。示例按 UTC 业务日累计，单进程服务把金币与领取进度一起保存到角色文件。回环地址上的演示登录用于本机联调。
-- [可执行验收](references/seven-day-sign-in/__Game__.SampleChecks/Program.cs)用可控时钟推进日期。A、B 都解锁 4 天并领了前 2 天，两个 A 会话同时领取第 3、4 天。检查 A 为 100 金币、B 仍为 30，重新创建服务后继续推进到第 7 天，总额为 280。
-- 新游戏的命名与构建骨架维护在 [assets/workspace](assets/workspace)，示例业务类维护在 `references`。需要把示例接入已有 Gate 或 ORM 时，参照同目录下的 [C/S 全栈开发](../deepcore-fullstack/SKILL.md)。
+读到 LFS 指针时还原同版本文件。缺注册时从 feature.json、模块生命周期和生成输入逐层排查。训练场景按 ID 可读但列表缺失时检查 scenes/dir.list。禁止用离线通过推断真实服务、数据库、Unity 和编辑器预览有效。

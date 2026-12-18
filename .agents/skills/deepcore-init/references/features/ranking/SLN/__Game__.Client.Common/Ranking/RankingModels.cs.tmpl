@@ -1,0 +1,53 @@
+namespace __Game__.Client.Common.Ranking;
+
+public class RankingEntryView
+{
+    public string SubjectId = string.Empty;
+    public long Score;
+    public long UpdatedAtUtcTicks;
+    public DateTime UpdatedAtUtc { get => new(UpdatedAtUtcTicks, DateTimeKind.Utc); set => UpdatedAtUtcTicks = value.Ticks; }
+}
+
+/// <summary>名次由服务端提供，客户端保留其全局名次和 long 分数。</summary>
+public class RankedEntry<TEntry> where TEntry : RankingEntryView
+{
+    public int Rank;
+    public TEntry Entry = default!;
+}
+
+public class RankingPage<TEntry> where TEntry : RankingEntryView
+{
+    public string BoardId = string.Empty;
+    public string SeasonId = string.Empty;
+    public int Offset;
+    public List<RankedEntry<TEntry>> Entries = new();
+}
+
+public class RankingSeasonSnapshot<TEntry> where TEntry : RankingEntryView
+{
+    public string BoardId = string.Empty;
+    public string SeasonId = string.Empty;
+    public long ClosedAtUtcTicks;
+    public DateTime ClosedAtUtc { get => new(ClosedAtUtcTicks, DateTimeKind.Utc); set => ClosedAtUtcTicks = value.Ticks; }
+    public List<RankedEntry<TEntry>> Entries = new();
+}
+
+/// <summary>只读排行榜接口；自己的身份由宿主绑定，不允许客户端提交分数或关闭赛季。</summary>
+public interface IRankingClientApi<TEntry> where TEntry : RankingEntryView
+{
+    Task<RankingPage<TEntry>> PageAsync(string boardId, string seasonId, int offset, int count, CancellationToken cancellationToken = default);
+    Task<RankedEntry<TEntry>?> GetMyRankAsync(string boardId, string seasonId, CancellationToken cancellationToken = default);
+    Task<int> CountAsync(string boardId, string seasonId, CancellationToken cancellationToken = default);
+    Task<RankingSeasonSnapshot<TEntry>?> GetSeasonSnapshotAsync(string boardId, string seasonId, CancellationToken cancellationToken = default);
+}
+
+public class RankingChangedNotification
+{
+    public string BoardId = string.Empty;
+    public string SeasonId = string.Empty;
+}
+
+public interface IRankingClientNotifications
+{
+    IDisposable Subscribe(Func<RankingChangedNotification, Task> handler);
+}

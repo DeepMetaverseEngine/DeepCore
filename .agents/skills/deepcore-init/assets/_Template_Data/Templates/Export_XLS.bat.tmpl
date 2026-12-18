@@ -1,0 +1,9 @@
+@echo off
+setlocal
+set "tool=%~dp0..\..\__Game__SLN\__Game__\__Game__.Tools\bin\Release\net10.0\__Game__.Tools.dll"
+if not exist "%tool%" (
+    echo Build __Game__.Tools in Release before exporting. 1>&2
+    exit /b 1
+)
+dotnet "%tool%" --export-tables "%~dp0..\GameEditor"
+exit /b %ERRORLEVEL%

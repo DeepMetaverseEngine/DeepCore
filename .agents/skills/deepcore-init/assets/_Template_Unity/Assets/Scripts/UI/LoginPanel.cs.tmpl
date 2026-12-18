@@ -1,0 +1,56 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace __Game__.Unity
+{
+    internal sealed partial class LoginPanel
+    {
+        private readonly ClientSession session;
+        private string account = "", token = "", name = "", status = "Local Gate";
+        private bool busy;
+        public LoginPanel(ClientSession session) { this.session = session; }
+
+        private async void Run(Func<Task<string>> operation)
+        {
+            busy = true;
+            try { status = await operation(); }
+            catch (Exception e) { status = e.Message; }
+            finally { token = ""; busy = false; }
+        }
+
+        public void Draw()
+        {
+            GUILayout.Label(status);
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && !busy;
+            if (session.Roles == null)
+            {
+                GUILayout.Label("Development account / token");
+                account = GUILayout.TextField(account);
+                token = GUILayout.PasswordField(token, '*');
+                if (GUILayout.Button("Login")) Run(() => session.LoginAsync(account, token));
+            }
+            else if (session.Client.Role.State == null)
+            {
+                foreach (var role in session.Roles)
+                    if (GUILayout.Button(role.name)) Run(() => session.EnterAsync(role.uuid));
+                GUILayout.Label("New role name");
+                name = GUILayout.TextField(name);
+                if (GUILayout.Button("Create and enter")) Run(() => session.CreateAsync(name));
+            }
+            else
+            {
+                if (GUILayout.Button("Query Role")) Run(async () => (await session.Client.Role.QueryAsync()).RoleId);
+                if (GUILayout.Button("Sync time")) Run(async () => $"Offset {await session.Client.Time.SyncAsync()} ms");
+                // <features:ui>
+            }
+            if (session.Roles != null && GUILayout.Button("Disconnect"))
+            {
+                session.Disconnect();
+                status = "Disconnected";
+            }
+            GUI.enabled = previous;
+        }
+    }
+}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Server/__Game__.Server.csproj" />
+    <!-- <features:logic-reference> -->
+    <ProjectReference Include="../__Game__.Gen.Server/__Game__.Gen.Server.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+    <ProjectReference Include="$(CoreRoot)MMO.Server/MMO.Server.csproj" />
+  </ItemGroup>
+</Project>

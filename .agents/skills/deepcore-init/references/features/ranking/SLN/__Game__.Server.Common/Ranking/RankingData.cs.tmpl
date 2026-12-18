@@ -1,0 +1,66 @@
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.Ranking;
+
+public enum RankingStatus { Success, Closed, NotFound, BelowMinimum }
+
+[PersistType]
+public class RankingEntryData : IObjectMapping
+{
+    [PersistField] public string SubjectId = string.Empty;
+    [PersistField] public long Score;
+    [PersistField] public long UpdatedAtUtcTicks;
+    public DateTime UpdatedAtUtc { get => new(UpdatedAtUtcTicks, DateTimeKind.Utc); set => UpdatedAtUtcTicks = value.Ticks; }
+}
+
+/// <summary>每个存储对应一个榜单及赛季；检查持久化身份，防止误用其他榜单的存储。</summary>
+[PersistType]
+public class RankingState<TEntry> : IObjectMapping where TEntry : RankingEntryData
+{
+    [PersistField] public long Revision;
+    [PersistField] public string? BoardId;
+    [PersistField] public string? SeasonId;
+    [PersistField] public HashMap<string, TEntry> Entries = new();
+    [PersistField] public bool IsClosed;
+    [PersistField] public long ClosedAtUtcTicks;
+    public DateTime? ClosedAtUtc => IsClosed ? new DateTime(ClosedAtUtcTicks, DateTimeKind.Utc) : null;
+    [PersistField] public List<TEntry> ClosedEntries = new();
+}
+
+public class RankedEntry<TEntry> where TEntry : RankingEntryData
+{
+    public int Rank { get; }
+    public TEntry Entry { get; }
+    public RankedEntry(int rank, TEntry entry) { Rank = rank; Entry = entry; }
+}
+
+public class RankingResult<TEntry> where TEntry : RankingEntryData
+{
+    public RankingStatus Status { get; }
+    public TEntry? Entry { get; }
+    public bool Succeeded => Status == RankingStatus.Success;
+    public RankingResult(RankingStatus status, TEntry? entry = null) { Status = status; Entry = entry; }
+}
+
+public class RankingSeasonSnapshot<TEntry> where TEntry : RankingEntryData
+{
+    public string BoardId { get; }
+    public string SeasonId { get; }
+    public DateTime ClosedAtUtc { get; }
+    public IReadOnlyList<RankedEntry<TEntry>> Entries { get; }
+    public RankingSeasonSnapshot(string boardId, string seasonId, DateTime closedAtUtc, IReadOnlyList<RankedEntry<TEntry>> entries)
+    { BoardId = boardId; SeasonId = seasonId; ClosedAtUtc = closedAtUtc; Entries = entries; }
+}
+
+public class RankingOptions
+{
+    /// <summary>null 允许所有 long 分数；设置下限后，低于下限的写入被拒绝且保留原值。</summary>
+    public long? MinimumScore { get; set; }
+}
+
+public class RankingDataFactory<TEntry> where TEntry : RankingEntryData, new()
+{
+    /// <summary>在可能重试的原子更新中调用，每次应返回新对象，不得进行外部 IO。</summary>
+    public virtual TEntry CreateEntry() => new();
+}

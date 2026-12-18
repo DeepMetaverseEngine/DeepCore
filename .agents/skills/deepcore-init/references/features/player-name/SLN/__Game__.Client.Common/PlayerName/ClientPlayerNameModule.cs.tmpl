@@ -1,0 +1,72 @@
+namespace __Game__.Client.Common.PlayerName;
+
+/// <summary>名称查询与自身名称缓存；名称合法性及唯一性始终以服务端为准。</summary>
+public class ClientPlayerNameModule<TName> : ClientModule where TName : PlayerNameView
+{
+    private readonly IPlayerNameClientApi<TName> api;
+    private TName? self;
+    private long selfRequest;
+
+    public ClientPlayerNameModule(IPlayerNameClientApi<TName> api)
+        => this.api = api ?? throw new ArgumentNullException(nameof(api));
+
+    public TName? Self => Copy(self);
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(async token => { await GetSelfAsync(token); }, cancellationToken);
+
+    public Task<TName?> GetSelfAsync(CancellationToken cancellationToken = default)
+    {
+        var request = ++selfRequest;
+        return RequestAsync(api.GetSelfAsync, value => { if (request == selfRequest) self = value; }, cancellationToken);
+    }
+
+    public Task<TName?> FindByPlayerAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        Required(playerId, nameof(playerId));
+        return RequestAsync(token => api.FindByPlayerAsync(playerId, token), cancellationToken: cancellationToken);
+    }
+
+    public Task<TName?> FindByNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        Required(name, nameof(name));
+        return RequestAsync(token => api.FindByNameAsync(name, token), cancellationToken: cancellationToken);
+    }
+
+    public Task<bool> ExistsAsync(string name, CancellationToken cancellationToken = default)
+    {
+        Required(name, nameof(name));
+        return RequestAsync(token => api.ExistsAsync(name, token), cancellationToken: cancellationToken);
+    }
+
+    /// <summary>改名成功后刷新自身信息；刷新故障通过 LastRefreshError 报告，不改写改名结果。</summary>
+    public async Task<PlayerNameChangeResult<TName>> RenameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        Required(name, nameof(name));
+        using var operation = LinkSession(cancellationToken);
+        cancellationToken = operation.Token;
+        var result = await RequestAsync(token => api.RenameAsync(new PlayerNameChangeRequest { Name = name }, token), value =>
+        {
+            if (!Succeeded(value.Status)) return;
+            ++selfRequest;
+            if (value.Name != null) self = value.Name;
+            Invalidate();
+        }, cancellationToken);
+        if (Succeeded(result.Status))
+        {
+            try { await RefreshAsync(cancellationToken); }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
+        }
+        return result;
+    }
+
+    protected override void ClearState() { self = null; ++selfRequest; }
+    private static bool Succeeded(PlayerNameChangeStatus status) => status is PlayerNameChangeStatus.Success or PlayerNameChangeStatus.Unchanged;
+    private static void Required(string value, string parameter)
+    { if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("名称或玩家标识不能为空。", parameter); }
+}
+
+public class ClientPlayerNameModule : ClientPlayerNameModule<PlayerNameView>
+{
+    public ClientPlayerNameModule(IPlayerNameClientApi<PlayerNameView> api) : base(api) { }
+}

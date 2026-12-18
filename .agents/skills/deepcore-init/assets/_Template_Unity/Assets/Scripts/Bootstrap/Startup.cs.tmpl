@@ -1,0 +1,45 @@
+using System;
+using System.IO;
+using UnityEngine;
+using __Game__.Client;
+using __Game__.Protocol.Data;
+
+namespace __Game__.Unity
+{
+    public sealed class Startup : MonoBehaviour
+    {
+        private __Game__GateClientManager manager;
+        private LoginPanel panel;
+        private __Game__GateClient client;
+        private string status = "Initializing";
+        private bool closed;
+
+        private async void Start()
+        {
+            try
+            {
+                var editor = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Data/GameEditor"));
+                var ready = await __Game__GateClientManager.OpenAsync(editor);
+                if (closed) { ready.Dispose(); return; }
+                manager = ready;
+                client = (__Game__GateClient)manager.CreateGateClient();
+                panel = new LoginPanel(new ClientSession(client, manager.ServerList.GetServer(__Game__ServerList.ServerId)));
+            }
+            catch (Exception error) { status = error.Message; }
+        }
+
+        private void Update() => client?.Update(Time.unscaledDeltaTime * 1000f);
+        private void OnGUI()
+        {
+            if (panel == null) GUILayout.Label(status);
+            else panel.Draw();
+        }
+
+        private void OnDestroy()
+        {
+            closed = true;
+            client?.Dispose();
+            manager?.Dispose();
+        }
+    }
+}

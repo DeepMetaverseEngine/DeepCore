@@ -1,0 +1,20 @@
+using DeepCore;
+using DeepCore.Template.NewtonJson;
+using DeepMetaGame.Data;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle;
+using __Game__.Generated.Client;
+
+internal static class ProjectData
+{
+    public static EditorTemplates Open(string editor)
+    {
+        new ReflectionTypes();
+        new NewtonJsonTemplateLoader(true);
+        TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+        ZoneDataFactory.Codec = new ClientCodec();
+        var templates = new __Game__DataFactory().CreateEditorTemplates(Path.Combine(editor, "data"));
+        templates.LoadAllTemplates();
+        return templates;
+    }
+}

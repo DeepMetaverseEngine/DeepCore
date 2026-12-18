@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <CodecSide>Server</CodecSide>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- <features:orm-reference> -->
+    <ProjectReference Include="../__Game__.Protocol.Server/__Game__.Protocol.Server.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepCrystal/DeepCrystal.csproj" />
+  </ItemGroup>
+  <Import Project="../__Game__.Gen/Generate.targets" />
+</Project>

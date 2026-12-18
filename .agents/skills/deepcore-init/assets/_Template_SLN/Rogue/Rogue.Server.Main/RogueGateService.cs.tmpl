@@ -1,0 +1,21 @@
+using DeepCrystal.RPC;
+using Gate.Server.Protocol;
+using Gate.Server.Service.Gate;
+
+namespace __Game__.ServerMain;
+
+// GateServer owns connection validation, token issuance and Connect dispatch.
+public sealed class __Game__GateService : GateServer
+{
+    public __Game__GateService(ServiceStartInfo start) : base(start) { }
+
+    [RpcHandler(typeof(SyncConnectToGateNotify))]
+    public override void rpc_OnHandleConnector(SyncConnectToGateNotify msg)
+    {
+        // Only the first ready transition opens this development Gate.
+        // Later heartbeats must not undo a server-close notification.
+        bool wasReady = isReady;
+        base.rpc_OnHandleConnector(msg);
+        if (!wasReady && isReady) ServerOpenFlag = true;
+    }
+}

@@ -1,0 +1,13 @@
+using DeepCore.Game3D.Host.Instance;
+
+namespace __Game__.Battle.Host.Spell;
+
+public class __Game__Spell : InstanceSpell
+{
+    public static __Game__Spell Create(InstanceZone zone, TAddSpell add)
+    {
+        var spell = zone.ObjectPool.AllocOrCreateAutoRelease<__Game__Spell>(static _ => new __Game__Spell(), zone);
+        spell.Init(zone, add);
+        return spell;
+    }
+}

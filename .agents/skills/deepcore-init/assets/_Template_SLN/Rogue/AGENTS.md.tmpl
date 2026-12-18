@@ -1,0 +1,60 @@
+# __Game__ 解决方案开发规范
+
+[解决方案](__Game__.slnx)通过 [Directory.Build.props](Directory.Build.props) 定位同级 DeepCore。项目默认 netstandard2.1，服务端和工具分别在 csproj 中声明宿主目标。不要把具体游戏规则写进框架或复用工具。
+
+## 16 个工程的边界
+
+| 工程 | 职责与入口 |
+| --- | --- |
+| __Game__.Battle | [战斗规范](__Game__.Battle/AGENTS.md)。共享模板、实体、条件、Host 与 Slave。 |
+| __Game__.BattleHost | [装配规范](__Game__.BattleHost/AGENTS.md)。跨玩法选择和运行时构造。 |
+| __Game__.Protocol.Data | [Data](__Game__.Protocol.Data/Data/RoleSnapshot.cs) 放共享状态，[Protocol/Client](__Game__.Protocol.Data/Protocol/Client/RoleProtocol.cs) 放对外请求、响应和推送。 |
+| __Game__.Protocol.Server | [Service](__Game__.Protocol.Server/Service/RoleSync.cs) 放内部消息，私有模型按需放本项目 Data。允许引用 Protocol.Data。 |
+| __Game__.Gen | [Program](__Game__.Gen/Program.cs) 分别选择消息、反射和映射输入。[Generate.targets](__Game__.Gen/Generate.targets) 按配置和目标框架生成到各自 obj。 |
+| __Game__.Gen.Client | [ClientCodec](__Game__.Gen.Client/ClientCodec.cs) 为 Unity、编辑器、工具与对外连接提供共享编解码器和反射。 |
+| __Game__.Gen.Server | [ServerCodec](__Game__.Gen.Server/ServerCodec.cs) 增加内部消息与 ORM，禁止进入 Unity。 |
+| __Game__.Client.Common | [ClientModule](__Game__.Client.Common/ClientModule.cs) 管通用组件的异步操作和缓存，[传输适配器](__Game__.Client.Common/DeepCoreClientTransport.cs) 封装 INetClient。可选业务按子目录组合。 |
+| __Game__.Client | [GateClient](__Game__.Client/__Game__GateClient.cs) 处理连接与模块注册，[管理器](__Game__.Client/__Game__GateClientManager.cs) 装配客户端数据和 Slave，Battle/ 提供本地战斗入口。 |
+| __Game__.Client.UnityAssets | [交付目标](__Game__.Client.UnityAssets/__Game__.Client.UnityAssets.csproj) 只复制 Unity 需要的程序集。 |
+| __Game__.Server.Common | [存储契约](__Game__.Server.Common/RoleStore.cs) 与选用的通用服务。共享模型仍归 Protocol.Data。 |
+| __Game__.Server | [服务端类库](__Game__.Server/AGENTS.md)。由启动工程和角色服务共享。负责 GateServerManager、验证器、服务器列表、角色映射、Area 节点和服务消息通道。 |
+| __Game__.Server.Main | [启动工程](__Game__.Server.Main/AGENTS.md)。读取配置，注册管理器、Launcher、Gate、Session 和 Logic，管理进程生命周期。 |
+| __Game__.Service.Logic | [Logic 服务](__Game__.Service.Logic/__Game__LogicService.cs) 按角色装配 Modules。处理权限、成本、状态、幂等与回包。 |
+| __Game__.Tools | [命令行入口](__Game__.Tools/Program.cs) 导表、写注册表二进制。项目烘焙和聚合包在这里增加独立命令。 |
+| __Game__.Win32Editor | [编辑器入口](__Game__.Win32Editor/Program.cs) 注册编解码、数据工厂、Host、Slave 和插件。构建发布程序及依赖到 Data/GameEditor/bin。 |
+
+## 服务端项目引用
+
+箭头指向被引用的项目。Server.Main 是文件夹名，启动程序集叫 __Game__.ServerMain。
+
+```text
+__Game__.ServerMain ──┬──→ __Game__.Service.Logic ──→ __Game__.Server
+                      └──────────────────────────────→ __Game__.Server
+__Game__.Server ──→ Gen.Client、Gen.Server、Protocol.Data、BattleHost、Gate.Server、MMO.Server
+__Game__.Server.Common ──→ DeepCrystal
+```
+
+Server 不引用游戏客户端、Logic 或启动工程。服务端公共能力放在 Server，跨项目的独立组件放在 Server.Common。两端共享的公开服表在 [Protocol.Data](__Game__.Protocol.Data/__Game__ServerList.cs)。
+
+## 连接和角色生命周期
+
+1. [启动服务](__Game__.Server.Main/__Game__LauncherService.cs) 继承 MMOLauncherService。复用 AreaManager、Area、Gate 与 Connect。主循环显式覆盖 Gate、Session、Logic 的类型映射。由 [服务管理器](__Game__.Server/__Game__GateServerManager.cs) 创建身份验证器、服务器列表、角色映射和战斗管理器。
+2. [Gate](__Game__.Server.Main/__Game__GateService.cs) 复用框架的连接校验和令牌分派。客户端连 Gate，再连 Connect，列举当前账号的角色并选角。[Session](__Game__.Server.Main/__Game__SessionService.cs) 核对账号角色索引、快照和主数据，调用基类完成授权、切换与重连。新业务禁止接受请求体指定的当前角色。
+3. [Logic](__Game__.Service.Logic/__Game__LogicService.cs) 由框架按角色启动。保留 base.OnInitModules 和 base.OnClearModules，复用内置 AreaModule。项目模块基类实现 ILogicModule。登录时用 OnClientEnterGameAsync 加载初始状态，断线用 OnSessionDisconnectAsync 暂停推送，重连用 OnSessionReconnectAsync 补发快照，保存用 OnSaveData 将变更并入框架提供的事务。服务释放时在 OnStopAsync 解除外部订阅。角色状态取 Service.RoleID 和框架加载的角色映射。
+4. 新建战斗时 Area 使用项目 ZoneHostFactory 创建服务端节点。MMOClientManager 创建 GateBattle 时注入对应 ZoneSlaveFactory。客户端持续 Update，关闭时释放模块、连接与管理器。
+
+## 成对增加模块
+
+以 [角色客户端](__Game__.Client/Modules/ClientRoleModule.cs) 和 [角色服务模块](__Game__.Service.Logic/Modules/RoleModule.cs) 为例。
+
+```text
+LoginPanel → ClientRoleModule.QueryAsync → GameSession → Connect → Session → Logic
+  ↑                                                                        ↓
+Changed / State ← RoleResponse.State ← RoleModule.Query(Service.RoleID)
+```
+
+1. 将类型编号声明在 [ProtocolHead](__Game__.Protocol.Data/Protocol/__Game__Protocol.cs)，为请求、回包和快照分配不冲突的消息号。沿用项目 Request、Response 和 Notify 基类。退役编号不得复用。
+2. 在 Client/Modules 添加 ClientBagModule，继承 [项目客户端基类](__Game__.Client/__Game__ClientModule.cs)，在 GateClient.OnInitModules 调用 AddModule。经 SendAsync 发送 QueryBag，成功后更新只属于本次会话的状态并通知 UI。ClearState 清空缓存，释放时取消外部订阅。断线或换角色后忽略旧请求。GateClient 会将进入游戏事件排到后续 Update。应等待 EnterAsync 收到 OnGameEntered，模块清理旧状态后再查询新角色。
+3. 在 Service.Logic/Modules 添加 BagModule，继承 [角色模块基类](__Game__.Service.Logic/__Game__LogicModule.cs)，在 OnInitModules 用当前服务实例构造，基类注册带 [RpcHandler] 的方法。示例签名为 `Task<BagResponse> Query(QueryBag request)`。用 Service.RoleID 校验、读写、回包。模块关系由协议连接。带 `ISessionProtocol` 的选角请求由 Session 自己处理，角色业务走已绑定的 Logic。需要推送时补上客户端 NotifyHandler。参照 [时间请求](__Game__.Client/Modules/ClientTimeModule.cs) 与 [服务端时钟](__Game__.Service.Logic/Modules/TimeModule.cs)。
+4. UI 只触发操作和显示结果。双端都能读的 RoleSnapshot 实现序列化与映射契约，服务端生成 RoleSnapshotMapping。PersistField 只标记持久化字段，不隐藏网络字段。私有内容留在内部模型中，RoleSync 只由服务端 codec 接受。
+5. 改动后按[根指南](../../AGENTS.md)检查编解码、非法身份、重复请求、旧快照、重新登录及实际落库。参见 [C/S 全栈开发](../DeepCore/.agents/skills/deepcore-fullstack/SKILL.md)。

@@ -1,0 +1,22 @@
+using DeepCore.IO;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+using __Game__.Battle;
+using __Game__.Client;
+using __Game__.Generated.Client;
+using __Game__.Generated.Server;
+using __Game__.Protocol;
+using __Game__.Protocol.Server;
+using __Game__.Battle.Host.API;
+
+internal static class MappingCheck
+{
+    public static void Run()
+    {
+        _ = AutoMappingConverter.AutoInstance;
+        if (MappingConverter.Instance is not AutoMappingConverter ||
+            typeof(RoleSnapshotMapping).Assembly != typeof(ServerCodec).Assembly ||
+            !typeof(MappingReference<RoleSnapshot>).IsAssignableFrom(typeof(RoleSnapshotMapping)))
+            throw new InvalidOperationException("Missing role mapping.");
+    }
+}

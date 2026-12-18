@@ -1,0 +1,49 @@
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.PlayerName;
+
+/// <summary>可派生的玩家名称数据。派生类型必须作为服务的 TRecord 参数使用。</summary>
+[PersistType]
+public class PlayerNameRecord : IObjectMapping
+{
+    [PersistField] public string PlayerId = string.Empty;
+    [PersistField] public string DisplayName = string.Empty;
+    [PersistField] public string NormalizedName = string.Empty;
+    [PersistField] public long ChangedAtUtcTicks;
+    public DateTime ChangedAtUtc { get => new(ChangedAtUtcTicks, DateTimeKind.Utc); set => ChangedAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class PlayerNameScope<TRecord> : IObjectMapping where TRecord : PlayerNameRecord, new()
+{
+    [PersistField] public HashMap<string, TRecord> Players = new();
+    [PersistField] public HashMap<string, string> Names = new();
+}
+
+/// <summary>同一存储中的所有索引在一次更新中提交，名称唯一性按 Scope 隔离。</summary>
+[PersistType]
+public class PlayerNameState<TRecord> : IObjectMapping where TRecord : PlayerNameRecord, new()
+{
+    [PersistField] public long Revision;
+    [PersistField] public HashMap<string, PlayerNameScope<TRecord>> Scopes = new();
+}
+
+public enum PlayerNameStatus { Success, Unchanged, InvalidName, NameTaken, AlreadyRegistered, NotFound }
+
+public sealed class PlayerNameResult<TRecord> where TRecord : PlayerNameRecord
+{
+    public PlayerNameStatus Status { get; }
+    public TRecord? Record { get; }
+    public bool Succeeded => Status is PlayerNameStatus.Success or PlayerNameStatus.Unchanged;
+    public PlayerNameResult(PlayerNameStatus status, TRecord? record = null) { Status = status; Record = record; }
+}
+
+public class PlayerNameOptions
+{
+    /// <summary>按 Unicode 文本元素计数，不按 UTF-16 代码单元计数。</summary>
+    public int MinimumLength { get; set; } = 1;
+    public int MaximumLength { get; set; } = 32;
+    /// <summary>同一持久化作用域必须使用固定规则；修改大小写策略前必须迁移名称双向索引。</summary>
+    public bool IgnoreCase { get; set; }
+}

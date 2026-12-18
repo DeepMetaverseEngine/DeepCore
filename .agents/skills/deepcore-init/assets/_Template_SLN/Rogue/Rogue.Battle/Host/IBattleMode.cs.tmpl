@@ -1,0 +1,17 @@
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.Game3D.Host.ZoneEditor;
+using DeepCore.Game3D.Host.ZoneRuntime;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle.Slave;
+
+namespace __Game__.Battle.Host;
+
+// A mode assembly references Battle. BattleHost composes the selected modes.
+public interface IBattleMode
+{
+    bool Matches(SceneData scene);
+    EditorScene CreateScene(InstanceZoneListener listener, __Game__HostFactory host,
+        EditorTemplates root, SceneData scene);
+    LocalBattle CreateRuntime(EditorTemplates root, __Game__HostFactory host,
+        __Game__ZoneSlaveFactory slave, SceneData scene, BattleStartInfo start);
+}

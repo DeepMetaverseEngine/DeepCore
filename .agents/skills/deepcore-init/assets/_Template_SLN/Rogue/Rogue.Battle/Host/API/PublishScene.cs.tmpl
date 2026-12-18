@@ -1,0 +1,20 @@
+using DeepCore.EventTrigger;
+using DeepCore.EventTrigger.Data;
+using DeepCore.GameData.EventTrigger;
+using DeepCore.GameData.Zone.ZoneEditor.EventTrigger;
+using DeepCore.IO;
+using DeepCore.Reflection;
+
+namespace __Game__.Battle.Host.API;
+
+[MessageType(BattleIds.PublishScene), Desc("广播当前场景", "[__Game__]")]
+public sealed class PublishScene : ZoneAbstractAction
+{
+    protected override void GetText(EventStringBuilder text) => text.AppendFormat("广播当前场景");
+
+    protected override object Run(IEventTriggerAdapter api, EventArguments args)
+    {
+        if (api.ZoneAPI is __Game__Zone zone) zone.PublishScene(0);
+        return null;
+    }
+}

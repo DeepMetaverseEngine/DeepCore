@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.Social;
+
+public enum SocialStatus
+{
+    Success, InvalidArgument, PlayerNotFound, SelfNotAllowed, AlreadyFriends, NotFriends, Blocked,
+    RequestExists, RequestNotFound, FriendCapacityReached, RequestCapacityReached, BlockCapacityReached,
+    GiftAlreadySent, GiftNotFound, GiftAlreadyClaimed, GiftNotClaimed
+}
+
+[PersistType]
+public class SocialRequest : IObjectMapping
+{
+    [PersistField] public string Id = "";
+    [PersistField] public string FromPlayerId = "";
+    [PersistField] public string ToPlayerId = "";
+    [PersistField] public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class SocialLink : IObjectMapping
+{
+    [PersistField] public string PlayerId = "";
+    [PersistField] public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class SocialGift : IObjectMapping
+{
+    [PersistField] public string Id = "";
+    [PersistField] public string FromPlayerId = "";
+    [PersistField] public string ToPlayerId = "";
+    [PersistField] public long SentAtUtcTicks;
+    [PersistField] public long ExpiresAtUtcTicks;
+    [PersistField] public long ClaimedAtUtcTicks = -1;
+    [PersistField] public long RewardAcknowledgedAtUtcTicks = -1;
+    public DateTime SentAtUtc { get => new(SentAtUtcTicks, DateTimeKind.Utc); set => SentAtUtcTicks = value.Ticks; }
+    public DateTime ExpiresAtUtc { get => new(ExpiresAtUtcTicks, DateTimeKind.Utc); set => ExpiresAtUtcTicks = value.Ticks; }
+    public DateTime? ClaimedAtUtc { get => ClaimedAtUtcTicks < 0 ? null : new DateTime(ClaimedAtUtcTicks, DateTimeKind.Utc); set => ClaimedAtUtcTicks = value?.Ticks ?? -1; }
+    /// <summary>Set only after the host has durably granted the reward using Id as its idempotency key.</summary>
+    public DateTime? RewardAcknowledgedAtUtc { get => RewardAcknowledgedAtUtcTicks < 0 ? null : new DateTime(RewardAcknowledgedAtUtcTicks, DateTimeKind.Utc); set => RewardAcknowledgedAtUtcTicks = value?.Ticks ?? -1; }
+}
+
+[PersistType]
+public class SocialPlayerState<TRequest, TLink, TGift> : IObjectMapping
+    where TRequest : SocialRequest where TLink : SocialLink where TGift : SocialGift
+{
+    [PersistField] public string PlayerId = "";
+    [PersistField] public long LastActiveAtUtcTicks;
+    public DateTime LastActiveAtUtc { get => new(LastActiveAtUtcTicks, DateTimeKind.Utc); set => LastActiveAtUtcTicks = value.Ticks; }
+    [PersistField] public HashMap<string, TRequest> Requests = new();
+    [PersistField] public HashMap<string, TLink> Friends = new();
+    [PersistField] public HashMap<string, TLink> Blocks = new();
+    [PersistField] public HashMap<string, TGift> SentGifts = new();
+    // Claimed gifts remain beyond expiry until the host acknowledges its durable reward grant.
+    [PersistField] public HashMap<string, TGift> ReceivedGifts = new();
+}
+
+public class SocialPlayerState : SocialPlayerState<SocialRequest, SocialLink, SocialGift> { }
+
+[PersistType]
+public class SocialState<TPlayer> : IObjectMapping where TPlayer : class, IObjectMapping
+{
+    [PersistField] public long Revision;
+    [PersistField] public HashMap<string, TPlayer> Players = new();
+}
+
+public class SocialState : SocialState<SocialPlayerState> { }
+
+public sealed class SocialResult<TGift> where TGift : SocialGift
+{
+    public SocialStatus Status { get; set; }
+    /// <summary>Batch outcomes per target. For multiple targets, inspect these even when Status is Success.</summary>
+    public Dictionary<string, SocialStatus> Items { get; set; } = new();
+    public List<string> ChangedPlayerIds { get; set; } = new();
+    /// <summary>Claim receipts. The host must grant rewards idempotently using gift.Id, including on claim retries.</summary>
+    public List<TGift> Gifts { get; set; } = new();
+    public List<Exception> NotificationErrors { get; } = new();
+}
+
+public sealed class SocialChangedEvent
+{
+    public string Operation { get; set; } = "";
+    public IReadOnlyList<string> PlayerIds { get; set; } = Array.Empty<string>();
+}
+
+public class SocialCandidate
+{
+    public string PlayerId { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public DateTime LastActiveAtUtc { get; set; }
+}
+
+/// <summary>Optional host directory. Recommendations still filter relationships and require registered players.</summary>
+public interface ISocialDirectory
+{
+    Task<IReadOnlyList<SocialCandidate>> SearchAsync(string query, int count, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SocialCandidate>> GetCandidatesAsync(string playerId, int count, CancellationToken cancellationToken);
+}
+
+public class SocialOptions
+{
+    public int FriendCapacity { get; set; } = 50;
+    public int RequestCapacity { get; set; } = 30;
+    public int BlockCapacity { get; set; } = 200;
+    public int RecommendationCount { get; set; } = 10;
+    public TimeSpan CandidateActivityLifetime { get; set; } = TimeSpan.FromDays(3);
+    internal SocialOptions CopyValidated()
+    {
+        if (FriendCapacity < 1 || RequestCapacity < 1 || BlockCapacity < 1 || RecommendationCount < 1 || CandidateActivityLifetime <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(SocialOptions));
+        return (SocialOptions)MemberwiseClone();
+    }
+}
+
+public class SocialPolicy
+{
+    // Called outside the transaction. Override for game-specific candidate ranking; no gameplay data is required.
+    public virtual IEnumerable<SocialCandidate> RankCandidates(IEnumerable<SocialCandidate> candidates)
+        => System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderByDescending(candidates, c => c.LastActiveAtUtc), c => c.PlayerId, StringComparer.Ordinal);
+}
+
+/// <summary>Pure factories may be retried by a conditional mapping transaction. All nested persisted types are generic.</summary>
+public class SocialDataFactory<TPlayer, TRequest, TLink, TGift>
+    where TPlayer : SocialPlayerState<TRequest, TLink, TGift>, new()
+    where TRequest : SocialRequest, new() where TLink : SocialLink, new() where TGift : SocialGift, new()
+{
+    public virtual TPlayer CreatePlayer(string id, DateTime now) => new() { PlayerId = id, LastActiveAtUtc = now };
+    public virtual TRequest CreateRequest(string id, string from, string to, DateTime now)
+        => new() { Id = id, FromPlayerId = from, ToPlayerId = to, CreatedAtUtc = now };
+    public virtual TLink CreateFriend(string playerId, DateTime now) => new() { PlayerId = playerId, CreatedAtUtc = now };
+    public virtual TLink CreateBlock(string playerId, DateTime now) => new() { PlayerId = playerId, CreatedAtUtc = now };
+    public virtual TGift CreateGift(string id, string from, string to, DateTime now)
+        => new() { Id = id, FromPlayerId = from, ToPlayerId = to, SentAtUtc = now, ExpiresAtUtc = now.Date.AddDays(1) };
+}
+
+public class SocialDataFactory : SocialDataFactory<SocialPlayerState, SocialRequest, SocialLink, SocialGift> { }

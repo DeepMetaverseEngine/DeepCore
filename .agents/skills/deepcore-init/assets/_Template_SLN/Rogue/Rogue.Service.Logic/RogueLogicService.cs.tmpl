@@ -1,0 +1,32 @@
+using DeepCrystal.RPC;
+using Gate.Server.Service.Logic;
+using __Game__.Server;
+using __Game__.Service.Logic.Modules;
+
+namespace __Game__.Service.Logic;
+
+public sealed class __Game__LogicService : MMOLogicService
+{
+    public __Game__LogicService(ServiceStartInfo start) : base(start) { }
+
+    private BusChannel bus;
+    public BusChannel BusChannel => bus ??= new BusChannel(this);
+    public RoleModule Role { get; private set; }
+    public TimeModule Time { get; private set; }
+
+    protected override void OnInitModules()
+    {
+        base.OnInitModules();
+        Role = new RoleModule(this);
+        Time = new TimeModule(this);
+        // <features:logic>
+    }
+
+    protected override void OnClearModules()
+    {
+        bus = null;
+        Time = null;
+        Role = null;
+        base.OnClearModules();
+    }
+}

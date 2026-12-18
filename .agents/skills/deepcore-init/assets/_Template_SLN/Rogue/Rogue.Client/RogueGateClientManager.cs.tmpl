@@ -1,0 +1,56 @@
+using DeepCore;
+using DeepCore.Concurrent;
+using DeepCore.PomeloClient;
+using DeepCore.Template.NewtonJson;
+using Gate.Client;
+using Gate.Client.Battle;
+using Gate.Data;
+using Gate.Data.Protocol;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.Generated.Client;
+using __Game__.Protocol.Data;
+
+namespace __Game__.Client;
+
+public sealed class __Game__GateClientManager : MMOClientManager
+{
+    public static async Task<__Game__GateClientManager> OpenAsync(string editorRoot)
+    {
+        new ReflectionTypes();
+        new NewtonJsonTemplateLoader(true);
+        TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+        ServerInfo.DEFAULT_SERVER_LIST_XML = __Game__ServerList.GetServerListText();
+        var manager = new __Game__GateClientManager();
+        try
+        {
+            await manager.InitAsync(new GateClientConfig
+            {
+                ClientCodecClass = typeof(global::__Game__.Generated.Client.ClientCodec).FullName,
+                BattleCodec = typeof(global::__Game__.Generated.Client.ClientCodec).FullName,
+                BattleDataFactory = typeof(__Game__DataFactory).FullName,
+                BattleEditorDir = editorRoot,
+                BattleIsClientModel = true
+            });
+            return manager;
+        }
+        catch { manager.Dispose(); throw; }
+    }
+
+    protected override Task<Properties> LoadLangPropertiesAsync(string path)
+        => string.IsNullOrWhiteSpace(path) ? Task.FromResult(new Properties()) : base.LoadLangPropertiesAsync(path);
+
+    public override GateClient CreateGateClient() => new __Game__GateClient();
+    public override DeepCore.NetClient.IClientAdapter CreateNetClientAdapter(string address, GateNetClient client)
+        => PomeloClientFactory.IOInstance.CreateAdapter(client);
+
+    protected override Task<BattleManager> CreateBattleManager(IRangeValue range)
+        => Task.FromResult<BattleManager>(new ProjectBattleManager());
+
+    private sealed class ProjectBattleManager : BattleManager
+    {
+        private readonly __Game__ZoneSlaveFactory slave = new();
+        public override GateBattle CreateBattle(GateClient client, ClientEnterZoneNotify entry)
+            => new GateBattle(client, slave, entry);
+    }
+}

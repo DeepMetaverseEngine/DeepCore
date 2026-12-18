@@ -1,0 +1,19 @@
+using DeepCore.Protocol;
+using DeepCrystal.RPC;
+using __Game__.Protocol.Data.Client;
+using __Game__.Server;
+
+namespace __Game__.Service.Logic.Modules;
+
+public sealed class TimeModule : __Game__LogicModule
+{
+    public TimeModule(__Game__LogicService service) : base(service) { }
+
+    [RpcHandler]
+    public Task<SyncServerTimeResponse> Query(SyncServerTimeRequest request) => Task.FromResult(new SyncServerTimeResponse
+    {
+        s2c_code = Response.CODE_OK,
+        ClientSendTime = request.ClientSendTime,
+        ServerTime = TimeUtil.UtcNowMs
+    });
+}

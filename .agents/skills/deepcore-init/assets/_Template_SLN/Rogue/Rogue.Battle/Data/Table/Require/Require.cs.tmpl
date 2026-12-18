@@ -1,0 +1,170 @@
+using DeepCore;
+using DeepCore.IO;
+
+namespace __Game__.Battle;
+
+[MessageType(MsgHead.RequireData)]
+public class RequireData : ISerializable
+{
+    public string[] key;
+    public int[] minval;
+    public int[] maxval;
+    public string[] text;
+}
+
+
+[MessageType(MsgHead.ItemGroupData)]
+public class ItemGroup : ISerializable
+{
+    public int ItemId;
+    public long Min;
+    public long Max;
+    public int Weight;
+}
+
+[MessageType(MsgHead.RequireResult)]
+public class RequireResult : ISerializable
+{
+    public bool result;
+    public int curVal;
+    public int minVal;
+    public int maxVal;
+    public string reason;
+}
+
+public class Require
+{
+    #region Difanition
+
+    public delegate Tuple<bool, int> CheckHandler(string key, int min, int max);
+
+    #endregion
+
+
+    private readonly HashMap<string, CheckHandler> map = new HashMap<string, CheckHandler>();
+
+    public void RegisterHandler(string key, CheckHandler handler)
+    {
+        try
+        {
+            map.Add(key, handler);
+        }
+        catch (Exception e)
+        {
+            throw new Exception($"RegisterHandler Error Key = [{key}] {e}");
+        }
+    }
+    public void UnRegistHandler(string key)
+    {
+        map.Remove(key);
+    }
+    public void Dispose()
+    {
+        map.Clear();
+    }
+    public bool CheckRequire(RequireData data, out string reason)
+    {
+        reason = null;
+
+        if (data?.key == null || data.maxval == null || data.minval == null)
+            return true;
+
+        string[] key = data.key;
+        int[] min = data.minval;
+        int[] max = data.maxval;
+        string[] text = data.text;
+
+        for (int i = 0; i < key.Length; i++)
+        {
+            try
+            {
+                var k = key[i];
+                if (string.IsNullOrEmpty(k) || k == "0")
+                    return true;
+
+                var prefix = k.Substring(0, 1);
+                k = k.Substring(1);
+                var handler = map.Get(prefix);
+
+                if (handler == null)
+                    return false;
+
+                var tuple = handler.Invoke(k, min[i], max[i]);
+
+                if (tuple.Item1 == false)
+                {
+                    if (text != null && i < text.Length)
+                        reason = text[i];
+                    return false;
+                }
+            }
+            catch (Exception)
+            {
+                throw new Exception($"checkRequire Error key={key[i]},min={min[i]},max={max[i]},reason{reason}");
+            }
+        }
+        return true;
+    }
+
+    public void CheckRequire(RequireData data, List<RequireResult> resultlist)
+    {
+        RequireResult rr = null;
+
+        if (data == null || data.key == null || data.maxval == null || data.minval == null)
+        {
+            rr = new RequireResult();
+            rr.result = true;
+            resultlist.Add(rr);
+            return;
+        }
+
+
+        string[] key = data.key;
+        int[] min = data.minval;
+        int[] max = data.maxval;
+        string[] text = data.text;
+
+        for (int i = 0; i < key.Length; i++)
+        {
+
+            try
+            {
+                var k = key[i];
+                if (string.IsNullOrEmpty(k) || k == "0")
+                {
+                    continue;
+                }
+
+                rr = new RequireResult();
+                var prefix = k[..1];
+                k = k.Substring(1);
+                var handler = map.Get(prefix);
+
+                if (handler == null)
+                {
+                    rr.result = false;
+                    rr.reason = "can not find require handler";
+                }
+                else
+                {
+                    var ret = handler.Invoke(k, min[i], max[i]);
+                    rr.result = ret.Item1;
+                    rr.curVal = ret.Item2;
+                    rr.maxVal = max[i];
+                    rr.minVal = min[i];
+                    if (text != null)
+                        rr.reason = text[i];
+                }
+            }
+            catch (Exception)
+            {
+                string info = string.Format("checkRequire Error key={0},min={1},max={2},reason{3}",
+                    key[i], min[i], max[i]);
+                throw new Exception(info);
+            }
+
+            resultlist.Add(rr);
+        }
+    }
+
+}

@@ -1,0 +1,196 @@
+namespace __Game__.Client.Common.Mail;
+
+/// <summary>缓存当前邮件页和已查询详情；通知只标记过期，数量始终来自服务端。</summary>
+public class ClientMailModule<TMail, TAttachment> : ClientModule
+    where TMail : MailView<TAttachment>
+    where TAttachment : class
+{
+    private readonly IMailClientApi<TMail, TAttachment> api;
+    private MailCounts counts = new();
+    private MailPage<TMail>? page;
+    private readonly Dictionary<string, TMail> mails = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> detailRequests = new(StringComparer.Ordinal);
+    private long cacheVersion;
+    private long pageRequest;
+    private long countsRequest;
+    private long detailRequest;
+
+    public ClientMailModule(IMailClientApi<TMail, TAttachment> api)
+    {
+        this.api = api ?? throw new ArgumentNullException(nameof(api));
+        Subscribe();
+    }
+
+    public MailCounts Counts => Copy(counts);
+    public MailPage<TMail>? Page => Copy(page);
+    public IReadOnlyList<TMail> CachedMails => Copy(mails.Values.ToList());
+
+    public TMail? GetCachedMail(string mailId)
+    {
+        Required(mailId);
+        return mails.TryGetValue(mailId, out var mail) ? Copy(mail) : null;
+    }
+
+    /// <summary>刷新当前页；未加载过分页时只刷新数量，并清除过期详情。</summary>
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(async token =>
+        {
+            ++cacheVersion;
+            var currentPage = page?.Page ?? 0;
+            var currentSize = page?.PageSize ?? 20;
+            if (currentPage > 0) await LoadPageAsync(currentPage, currentSize, token);
+            else
+            {
+                await GetCountsAsync(token);
+                await ApplyAsync(() => { mails.Clear(); detailRequests.Clear(); }, token);
+            }
+        }, cancellationToken);
+
+    public Task<MailCounts> GetCountsAsync(CancellationToken cancellationToken = default)
+    {
+        var version = cacheVersion;
+        var request = ++countsRequest;
+        return RequestAsync(api.GetCountsAsync, value =>
+        {
+            if (version == cacheVersion && request == countsRequest) counts = value;
+        }, cancellationToken);
+    }
+
+    /// <summary>换页替换当前页及详情缓存；较早发出的分页响应不能覆盖新页面。</summary>
+    public Task<MailPage<TMail>> LoadPageAsync(int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1) throw new ArgumentOutOfRangeException(nameof(pageNumber));
+        if (pageSize < 1) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        var version = cacheVersion;
+        var request = ++pageRequest;
+        var countRequest = ++countsRequest;
+        return RequestAsync(token => api.ListAsync(new MailPageRequest { Page = pageNumber, PageSize = pageSize }, token), value =>
+        {
+            if (version != cacheVersion || request != pageRequest) return;
+            page = value;
+            if (countRequest == countsRequest) counts = Copy(value.Counts);
+            mails.Clear();
+            detailRequests.Clear();
+            foreach (var mail in value.Items) mails[mail.Id] = Copy(mail);
+        }, cancellationToken);
+    }
+
+    public Task<TMail?> GetAsync(string mailId, CancellationToken cancellationToken = default)
+    {
+        Required(mailId);
+        var version = cacheVersion;
+        var request = ++detailRequest;
+        detailRequests[mailId] = request;
+        return RequestAsync(token => api.GetAsync(mailId, token), value =>
+        {
+            if (version != cacheVersion || !detailRequests.TryGetValue(mailId, out var latest) || request != latest) return;
+            if (value == null) mails.Remove(mailId); else mails[mailId] = value;
+            if (page != null)
+            {
+                var index = page.Items.FindIndex(item => item.Id == mailId);
+                if (index >= 0)
+                {
+                    var changed = value == null || page.Items[index].IsRead != value.IsRead || page.Items[index].ClaimState != value.ClaimState;
+                    if (value == null) page.Items.RemoveAt(index); else page.Items[index] = Copy(value);
+                    if (changed) MarkStale();
+                }
+            }
+        }, cancellationToken);
+    }
+
+    public Task<MailMutationResult> MarkReadAsync(IEnumerable<string> mailIds, CancellationToken cancellationToken = default)
+    {
+        var request = Ids(mailIds);
+        return MutateAsync(token => api.MarkReadAsync(request, token), cancellationToken);
+    }
+
+    public Task<MailMutationResult> DeleteAsync(IEnumerable<string> mailIds, CancellationToken cancellationToken = default)
+    {
+        var request = Ids(mailIds);
+        return MutateAsync(token => api.DeleteAsync(request, token), cancellationToken);
+    }
+
+    public Task<MailMutationResult> DeleteReadAsync(CancellationToken cancellationToken = default)
+        => MutateAsync(api.DeleteReadAsync, cancellationToken);
+
+    public async Task<MailClaimResult<TMail>> ClaimAsync(string mailId, CancellationToken cancellationToken = default)
+    {
+        Required(mailId);
+        using var operation = LinkSession(cancellationToken);
+        cancellationToken = operation.Token;
+        var result = await RequestAsync(token => api.ClaimAsync(mailId, token), _ => MarkStale(), cancellationToken);
+        await RefreshAfterCommandAsync(cancellationToken);
+        return result;
+    }
+
+    public Task<List<MailClaimResult<TMail>>> ClaimManyAsync(IEnumerable<string> mailIds, CancellationToken cancellationToken = default)
+    {
+        var request = Ids(mailIds);
+        return ClaimBatchAsync(token => api.ClaimManyAsync(request, token), cancellationToken);
+    }
+
+    public Task<List<MailClaimResult<TMail>>> ClaimAllAsync(CancellationToken cancellationToken = default)
+        => ClaimBatchAsync(api.ClaimAllAsync, cancellationToken);
+
+    /// <summary>供没有订阅接口的宿主传入通知；稍后调用 RefreshAsync 获取权威状态。</summary>
+    public Task NotifyChangedAsync(MailChangedNotification notification, CancellationToken cancellationToken = default)
+    {
+        if (notification == null) throw new ArgumentNullException(nameof(notification));
+        return ApplyAsync(Invalidate, cancellationToken);
+    }
+
+    protected override void OnReset() => Subscribe();
+    protected override void ClearState()
+    {
+        counts = new(); page = null; mails.Clear(); detailRequests.Clear();
+        ++cacheVersion; ++pageRequest; ++countsRequest; ++detailRequest;
+    }
+
+    private void Subscribe()
+    {
+        if (api is IMailClientNotifications notifications)
+            TrackSubscription(notifications.Subscribe(PushHandler<MailChangedNotification>(_ => Invalidate())));
+    }
+
+    private void MarkStale() { ++cacheVersion; Invalidate(); }
+
+    private async Task<MailMutationResult> MutateAsync(Func<CancellationToken, Task<MailMutationResult>> command, CancellationToken token)
+    {
+        using var operation = LinkSession(token);
+        token = operation.Token;
+        var result = await RequestAsync(command, value => { if (value.Status == MailMutationStatus.Success) MarkStale(); }, token);
+        if (result.Status == MailMutationStatus.Success) await RefreshAfterCommandAsync(token);
+        return result;
+    }
+
+    private async Task<List<MailClaimResult<TMail>>> ClaimBatchAsync(Func<CancellationToken, Task<List<MailClaimResult<TMail>>>> command, CancellationToken token)
+    {
+        using var operation = LinkSession(token);
+        token = operation.Token;
+        var result = await RequestAsync(command, _ => MarkStale(), token);
+        await RefreshAfterCommandAsync(token);
+        return result;
+    }
+
+    private async Task RefreshAfterCommandAsync(CancellationToken token)
+    {
+        try { await RefreshAsync(token); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { }
+    }
+
+    private static MailIdsRequest Ids(IEnumerable<string> ids)
+    {
+        if (ids == null) throw new ArgumentNullException(nameof(ids));
+        var values = ids.ToList();
+        foreach (var id in values) Required(id);
+        return new MailIdsRequest { MailIds = values.Distinct(StringComparer.Ordinal).ToList() };
+    }
+
+    private static void Required(string id)
+    { if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("邮件标识不能为空。", nameof(id)); }
+}
+
+public class ClientMailModule : ClientMailModule<MailView, MailAttachmentView>
+{
+    public ClientMailModule(IMailClientApi<MailView, MailAttachmentView> api) : base(api) { }
+}

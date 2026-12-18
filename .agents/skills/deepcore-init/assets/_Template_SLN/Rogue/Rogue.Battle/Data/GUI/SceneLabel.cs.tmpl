@@ -1,0 +1,43 @@
+using DeepCore.GUI.Data;
+using DeepCore.GUI.Display;
+using DeepCore.GUI.Display.SceneGraph.GUI;
+using DeepCore.GUI.SceneGraph;
+using DeepCore.IO;
+using DeepCore.Reflection;
+
+namespace __Game__.Battle;
+
+[MessageType(BattleIds.LabelMeta), Desc("场景标题", "[__Game__]")]
+public sealed class SceneLabelMeta : UEComponentMeta
+{
+    [Desc("预览文本")] public string Title = "";
+    [Desc("字体")] public UIFontMeta Font = new();
+    [Desc("样式")] public UITextStyleMeta Style = new();
+    public override string GetStringValue() => Title;
+}
+
+[UEInstance(typeof(SceneLabelMeta))]
+public sealed class SceneLabelNode : UEDisplayNode<SceneLabelMeta>
+{
+    private UITextLayer text;
+    public SceneLabelNode(UIFactory editor, SceneLabelMeta meta) : base(editor, meta) { }
+    public override string GetTextValue() => text?.Text ?? Meta.Title;
+
+    protected override void DoDecodeFields()
+    {
+        base.DoDecodeFields();
+        text = Editor.CreateTextLayer(Meta.Title, Meta.Font, Meta.Style);
+        AutoRelease(text);
+    }
+
+    protected override void DoBindData(string key, object value)
+    {
+        if (key == nameof(T_Scene.Title)) text.Text = value as string ?? Meta.Title;
+    }
+
+    protected override void OnDrawBegin(GraphicsArgs args)
+    {
+        base.OnDrawBegin(args);
+        text?.Render(args.Graphics, Rect.Bounds);
+    }
+}

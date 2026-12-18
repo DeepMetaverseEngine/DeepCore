@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(CoreRoot)DeepCore/DeepCore.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepCrystal/DeepCrystal.csproj" />
+    <ProjectReference Include="$(CoreRoot)Gate.Data/Gate.Data.csproj" />
+    <ProjectReference Include="$(CoreRoot)Gate.Server/Gate.Server.csproj" />
+    <ProjectReference Include="$(CoreRoot)MMO.Server/MMO.Server.csproj" />
+    <ProjectReference Include="../__Game__.BattleHost/__Game__.BattleHost.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Client/__Game__.Gen.Client.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Server/__Game__.Gen.Server.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+  </ItemGroup>
+</Project>

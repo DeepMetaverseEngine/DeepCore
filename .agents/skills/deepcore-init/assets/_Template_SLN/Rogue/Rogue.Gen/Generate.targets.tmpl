@@ -1,0 +1,32 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Gen/__Game__.Gen.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="$(CoreRoot)Gate.Data/Gate.Data.csproj" />
+    <ProjectReference Include="../__Game__.BattleHost/__Game__.BattleHost.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <GeneratorDir>$(MSBuildThisFileDirectory)bin/$(Configuration)/net10.0/</GeneratorDir>
+    <CodecTargetsFile>$(MSBuildThisFileFullPath)</CodecTargetsFile>
+  </PropertyGroup>
+  <!-- Each project has its own inputs and output folders, including during parallel builds. -->
+  <Target Name="GetSideOutputs">
+    <ItemGroup>
+      <SideOutput Include="$(IntermediateOutputPath)generated_ref/reflectible.cs" Condition="'$(CodecSide)' == 'Client'" />
+      <SideOutput Include="$(IntermediateOutputPath)generated_orm/auto.cs;$(IntermediateOutputPath)generated_orm/auto_t.cs" Condition="'$(CodecSide)' == 'Server'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="GenerateGameCode" DependsOnTargets="ResolveReferences;GetSideOutputs"
+          Inputs="$(MSBuildProjectFullPath);$(CodecTargetsFile);$(GeneratorDir)__Game__.Gen.dll;$(GeneratorDir)codegen.dll;@(ReferenceCopyLocalPaths)"
+          Outputs="$(IntermediateOutputPath)generated_msg/codec.hash.cs;@(SideOutput)">
+    <Copy SourceFiles="@(ReferenceCopyLocalPaths)" DestinationFolder="$(IntermediateOutputPath)inputs/" SkipUnchangedFiles="true" />
+    <Exec WorkingDirectory="$(IntermediateOutputPath)" Command="dotnet &quot;$(GeneratorDir)__Game__.Gen.dll&quot; $(CodecSide)" />
+  </Target>
+  <Target Name="CompileGameCode" BeforeTargets="CoreCompile" DependsOnTargets="GenerateGameCode">
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)generated_msg/**/*.cs" />
+      <Compile Include="$(IntermediateOutputPath)generated_ref/**/*.cs" Condition="'$(CodecSide)' == 'Client'" />
+      <Compile Include="$(IntermediateOutputPath)generated_orm/**/*.cs" Condition="'$(CodecSide)' == 'Server'" />
+    </ItemGroup>
+  </Target>
+</Project>

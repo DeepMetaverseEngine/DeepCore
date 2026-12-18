@@ -1,0 +1,206 @@
+namespace __Game__.Client.Common.Guild;
+
+/// <summary>
+/// 只缓存公开摘要和自身工会；所有身份及管理权限由接口实现验证。
+/// IsLoaded/IsStale 描述自身状态，变更后摘要缓存会清空，需要重新查询列表或摘要。
+/// </summary>
+public class ClientGuildModule<TGuild, TSummary> : ClientModule
+    where TGuild : GuildSummaryView
+    where TSummary : GuildSummaryView
+{
+    private readonly IGuildClientApi<TGuild, TSummary> api;
+    private readonly Dictionary<string, TSummary> summaries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> summaryRequests = new(StringComparer.Ordinal);
+    private List<TSummary> lastList = new();
+    private TGuild? myGuild;
+    private bool hasMyGuild;
+    private long nextRequest;
+    private long ownRequest;
+    private long listRequest;
+
+    public ClientGuildModule(IGuildClientApi<TGuild, TSummary> api)
+    {
+        this.api = api ?? throw new ArgumentNullException(nameof(api));
+        Subscribe();
+    }
+
+    public TGuild? MyGuild => Copy(myGuild);
+    public bool HasMyGuildState => hasMyGuild;
+    public IReadOnlyList<TSummary> LastList => Copy(lastList);
+
+    public TSummary? GetCachedSummary(string guildId)
+    {
+        Required(guildId, nameof(guildId));
+        return summaries.TryGetValue(guildId, out var value) ? Copy(value) : null;
+    }
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(async token => { await GetMyGuildAsync(token); }, cancellationToken);
+
+    public Task<TGuild?> GetMyGuildAsync(CancellationToken cancellationToken = default)
+    {
+        var request = ownRequest = ++nextRequest;
+        return RequestAsync(api.GetMyGuildAsync, value =>
+        {
+            if (request != ownRequest) return;
+            myGuild = value;
+            hasMyGuild = true;
+        }, cancellationToken);
+    }
+
+    public Task<TSummary?> GetSummaryAsync(string guildId, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId));
+        var request = ++nextRequest;
+        summaryRequests[guildId] = request;
+        return RequestAsync(async token =>
+        {
+            var value = await api.GetSummaryAsync(guildId, token);
+            if (value != null && !string.Equals(value.Id, guildId, StringComparison.Ordinal))
+                throw new InvalidOperationException("Guild summary belongs to a different guild.");
+            return value;
+        }, value =>
+        {
+            if (!summaryRequests.TryGetValue(guildId, out var latest) || request != latest) return;
+            if (value == null) summaries.Remove(guildId);
+            else summaries[guildId] = value;
+        }, cancellationToken);
+    }
+
+    public Task<List<TSummary>> ListAsync(int offset = 0, int count = 100, CancellationToken cancellationToken = default)
+    {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        var request = listRequest = ++nextRequest;
+        return RequestAsync(async token => await api.ListAsync(offset, count, token)
+            ?? throw new InvalidOperationException("Guild summary list is missing."), value =>
+        {
+            if (request != listRequest) return;
+            lastList = value;
+        }, cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> CreateAsync(GuildCreateRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        Required(request.Name, nameof(request.Name));
+        var input = Copy(request);
+        return Command(token => api.CreateAsync(input, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> EditAsync(GuildEditRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        Required(request.GuildId, nameof(request.GuildId));
+        var input = Copy(request);
+        return Command(token => api.EditAsync(input, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> ApplyAsync(string guildId, CancellationToken cancellationToken = default)
+    { Required(guildId, nameof(guildId)); return Command(token => api.ApplyAsync(guildId, token), cancellationToken); }
+
+    public Task<GuildResult<TGuild>> ReviewApplicationAsync(string guildId, string userId, bool accept, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        return Command(token => api.ReviewApplicationAsync(guildId, userId, accept, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> InviteAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        return Command(token => api.InviteAsync(guildId, userId, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> RespondToInvitationAsync(string guildId, bool accept, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId));
+        return Command(token => api.RespondToInvitationAsync(guildId, accept, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> JoinAsync(string guildId, CancellationToken cancellationToken = default)
+    { Required(guildId, nameof(guildId)); return Command(token => api.JoinAsync(guildId, token), cancellationToken); }
+
+    public Task<GuildResult<TGuild>> QuickJoinAsync(CancellationToken cancellationToken = default)
+        => Command(api.QuickJoinAsync, cancellationToken);
+
+    public Task<GuildResult<TGuild>> LeaveAsync(string guildId, CancellationToken cancellationToken = default)
+    { Required(guildId, nameof(guildId)); return Command(token => api.LeaveAsync(guildId, token), cancellationToken); }
+
+    public Task<GuildResult<TGuild>> KickAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        return Command(token => api.KickAsync(guildId, userId, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> AppointAsync(string guildId, string userId, GuildRole role, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        if (role != GuildRole.Member && role != GuildRole.Officer) throw new ArgumentOutOfRangeException(nameof(role));
+        return Command(token => api.AppointAsync(guildId, userId, role, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> TransferLeadershipAsync(string guildId, string userId, CancellationToken cancellationToken = default)
+    {
+        Required(guildId, nameof(guildId)); Required(userId, nameof(userId));
+        return Command(token => api.TransferLeadershipAsync(guildId, userId, token), cancellationToken);
+    }
+
+    public Task<GuildResult<TGuild>> DissolveAsync(string guildId, CancellationToken cancellationToken = default)
+    { Required(guildId, nameof(guildId)); return Command(token => api.DissolveAsync(guildId, token), cancellationToken); }
+
+    private async Task<GuildResult<TGuild>> Command(Func<CancellationToken, Task<GuildResult<TGuild>>> send, CancellationToken token)
+    {
+        using var operation = LinkSession(token);
+        var request = ownRequest = ++nextRequest;
+        var result = await RequestAsync(send, response =>
+        {
+            if (request == ownRequest && response.HasMyGuild)
+            {
+                myGuild = response.MyGuild;
+                hasMyGuild = true;
+            }
+            if (response.Status == GuildStatus.Success || response.Status == GuildStatus.InvitationExpired)
+            {
+                summaries.Clear(); summaryRequests.Clear(); lastList.Clear();
+                listRequest = ++nextRequest;
+                if (!response.HasMyGuild || request != ownRequest) Invalidate();
+            }
+        }, operation.Token);
+        if (result.Status == GuildStatus.Success && !result.HasMyGuild)
+        {
+            try { await RefreshAsync(operation.Token); }
+            catch (OperationCanceledException) { throw; }
+            // 命令已经成功；补刷错误由基类保留，调用者仍得到原命令结果。
+            catch (Exception) { }
+        }
+        return result;
+    }
+
+    private void Subscribe()
+    {
+        if (api is IGuildClientNotifications notifications)
+            TrackSubscription(notifications.Subscribe(PushHandler<GuildChangedNotification>(_ =>
+            {
+                ownRequest = ++nextRequest; listRequest = ++nextRequest;
+                summaries.Clear(); summaryRequests.Clear(); lastList.Clear();
+                Invalidate();
+            })));
+    }
+
+    protected override void OnReset() => Subscribe();
+
+    protected override void ClearState()
+    {
+        myGuild = null; hasMyGuild = false; lastList.Clear();
+        summaries.Clear(); summaryRequests.Clear();
+        ownRequest = ++nextRequest; listRequest = ++nextRequest;
+    }
+
+    private static void Required(string value, string name)
+    { if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Value is required.", name); }
+}
+
+public class ClientGuildModule : ClientGuildModule<GuildView, GuildSummaryView>
+{
+    public ClientGuildModule(IGuildClientApi<GuildView, GuildSummaryView> api) : base(api) { }
+}

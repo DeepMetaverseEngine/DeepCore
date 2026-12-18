@@ -1,0 +1,53 @@
+using DeepCore.IO;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+using __Game__.Battle;
+using __Game__.Client;
+using __Game__.Generated.Client;
+using __Game__.Generated.Server;
+using __Game__.Protocol;
+using __Game__.Protocol.Server;
+using __Game__.Battle.Host.API;
+
+internal static class ProtocolCheck
+{
+    public static void Run()
+    {
+        using var client = new IOStreamPool(new ClientCodec());
+        using var server = new IOStreamPool(new ServerCodec());
+        var state = new RoleSnapshot { RoleId = "role-a" };
+        if (!client.TryEncodeBinary(new QueryRole(), out var request) || server.DecodeBinary(request) is not QueryRole ||
+            !server.TryEncodeBinary(new RoleResponse { State = state }, out var reply) ||
+            client.DecodeBinary(reply) is not RoleResponse response || response.State.RoleId != state.RoleId)
+            throw new InvalidOperationException("Shared role protocol mismatch.");
+        var sync = new RoleSync { State = state };
+        if (!server.TryEncodeBinary(sync, out var packet) || server.DecodeBinary(packet) is not RoleSync restored ||
+            restored.State.RoleId != state.RoleId || client.TryEncodeBinary(sync, out _) || client.Factory.GetCodec(packet.Route) != null)
+            throw new InvalidOperationException("RoleSync must be server-only.");
+
+        CheckBattle();
+    }
+
+    static void CheckBattle()
+    {
+        using var client = new IOStreamPool(new ClientCodec());
+        using var server = new IOStreamPool(new ServerCodec());
+        if (!client.TryEncodeBinary(new QuerySceneAction { Sequence = 37 }, out var action) ||
+            server.DecodeBinary(action) is not QuerySceneAction query || query.Sequence != 37 ||
+            !server.TryEncodeBinary(new SceneInfoNotify { Sequence = 37, SceneId = 1001 }, out var notify) ||
+            client.DecodeBinary(notify) is not SceneInfoNotify info || info.Sequence != 37 || info.SceneId != 1001)
+            throw new InvalidOperationException("BattleAction/ZoneNotify codec mismatch.");
+        query.Release();
+        info.Release();
+
+        var codec = new PacketCodec();
+        if (codec.Read(codec.Write(new T_Scene { SceneId = 31, Title = "B" })) is not T_Scene { SceneId: 31, Title: "B" }
+            || codec.Read(codec.Write(new SceneLabelAbility { IncludeId = true })) is not SceneLabelAbility { IncludeId: true }
+            || codec.Read(codec.Write(new PublishScene())) is not PublishScene
+            || codec.Read(codec.Write(new GameUnitProperties { Label = "A" })) is not GameUnitProperties { Label: "A" }
+            || codec.Read(codec.Write(new SceneLabelMeta { Title = "C" })) is not SceneLabelMeta { Title: "C" }
+            || codec.Read(codec.Write(new LabelMatches { Expected = "D" })) is not LabelMatches { Expected: "D" })
+            throw new InvalidOperationException("A registered editor type failed the round trip.");
+        Console.WriteLine("PASS: battle messages, table, ability, unit properties, GUI meta and condition codec.");
+    }
+}

@@ -1,0 +1,37 @@
+# __Game__ 工程指南
+
+工作从本目录开始。首次生成源码后运行 `.\Build.ps1 -PublishSkills -Verify`。日常执行 `.\Build.ps1` 编译和导表。用 Visual Studio 打开 [游戏解决方案](__Game__SLN/__Game__/__Game__.slnx)。
+
+| 工作 | 入口 |
+| --- | --- |
+| C# 工程与服务 | [解决方案指南](__Game__SLN/__Game__/AGENTS.md)、[框架](__Game__SLN/DeepCore/AGENTS.md) |
+| 场景、单位与表格 | [数据与编辑器规范](Data/AGENTS.md)、[战斗开发规范](__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)、[玩法装配](__Game__SLN/__Game__/__Game__.BattleHost/AGENTS.md) |
+| 客户端和界面 | [Unity](__Game__Unity/AGENTS.md)、[FairyGUI](Data/FGUIEditor/AGENTS.md) |
+| 项目资料 | [美术源稿](Artist/AGENTS.md)、[文档](Docs/AGENTS.md) |
+
+## 开发服
+
+先读[服务端类库](__Game__SLN/__Game__/__Game__.Server/AGENTS.md)和[启动工程](__Game__SLN/__Game__/__Game__.Server.Main/AGENTS.md)。启动入口为 [Program.cs](__Game__SLN/__Game__/__Game__.Server.Main/Program.cs)。构建、导表和离线验收不要求数据库。真实联机使用独立的开发 Redis 与 MySQL。为当前进程注入以下环境变量，禁止提交连接串或令牌。
+
+| 环境变量 | 内容 |
+| --- | --- |
+| `__Game___REDIS` | DeepCrystal Redis 连接串和专用数据库编号。 |
+| `__Game___MYSQL_ORM`、`__Game___MYSQL_GATE` | ORM 冷存储与 Gate 业务库的 MySQL 连接串。 |
+| `__Game___DEV_ACCOUNT`、`__Game___DEV_TOKEN` | 本机开发账号和临时令牌。账号不能为空，令牌按 Gate 客户端默认签名方式校验。 |
+
+```powershell
+dotnet run --project .\__Game__SLN\__Game__\__Game__.Server.Main\__Game__.ServerMain.csproj -c Release --no-build
+```
+
+默认使用回环地址，Gate 19300、Connect 19301 和 19302。默认会向上查找本项目 Data/GameEditor，必要时将该目录作为程序首个参数传入。仅供本机开发。发布前接入正式身份验证、服务列表、网络和存储配置，替换 DevelopmentPassport。选角与业务身份始终以服务端会话为准。
+
+## 独立验收
+
+[初始化技能](__Game__SLN/DeepCore/.agents/skills/deepcore-init/SKILL.md) 在项目外生成验收程序。完成 Release 构建后从本目录执行。第二条需要另行启动开发服，可能创建开发角色。
+
+```powershell
+python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
+python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-gate
+```
+
+从 Unity Hub 打开 __Game__Unity，在 Startup 场景输入开发账号、令牌与新角色名。核对登录、选角、角色查询。切换角色、进区、断线重连、数据库回读和实际 Player 发布应各自记录。

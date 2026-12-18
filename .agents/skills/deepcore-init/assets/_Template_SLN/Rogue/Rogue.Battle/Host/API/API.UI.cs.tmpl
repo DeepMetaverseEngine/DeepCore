@@ -1,0 +1,33 @@
+using DeepCore.EventTrigger;
+using DeepCore.EventTrigger.Data;
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.GameData.EventTrigger;
+using DeepCore.GameData.Zone.ZoneEditor.EventTrigger;
+using DeepCore.Reflection;
+using DeepMetaGame.Data;
+
+namespace __Game__.Battle.Host.API
+{
+    [global::DeepCore.IO.MessageType(BattleIds.GuiSubUrlCheck)]
+    [Desc("(扩展)控制器UI控件名字比较", "[__Game__GUI]")]
+    public class GUISubUrlCheck : ZoneBooleanValue
+    {
+        [Desc("触发(扩展)的UI控制器名字")]
+        public AbstractValue<string> controlName = new StringValue.VALUE("text");
+        [Desc("(扩展)控制器")]
+        [ResourceID(ResourceType.GUIController)]
+        public string SubNameURL;
+
+        protected override void GetText(EventStringBuilder sw)
+        {
+            sw.AppendFormat("触发控件名字({0}是否是{1} ));", controlName, SubNameURL);
+        }
+        protected override bool GetValue(IEventTriggerAdapter api, EventArguments args)
+        {
+            return SubNameURL == controlName.GetValueAs(api, args);
+        }
+    }
+
+
+
+}

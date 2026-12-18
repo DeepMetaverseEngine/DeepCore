@@ -1,0 +1,20 @@
+using DeepCore.Threading;
+using DeepCrystal.ORM.Generic;
+using Gate.Data;
+
+namespace __Game__.Server;
+
+public sealed partial class __Game__GateServerManager
+{
+    protected override MappingManager CreateMapping() => new __Game__MappingManager();
+
+    public sealed class __Game__MappingManager : MappingManager
+    {
+        // Gate owns role creation and the storage keys. Gen.Server supplies the typed mappings.
+        public override MappingReference<ServerRoleData> CreateRoleDataMapping(string roleID, ITaskExecutor svc)
+            => new ServerRoleDataMapping(TYPE_ROLE_DATA, roleID, svc);
+
+        public override MappingReference<RoleSnap> CreateRoleSnapMapping(string roleID, ITaskExecutor svc)
+            => new RoleSnapMapping(TYPE_ROLE_SNAP_DATA, roleID, svc);
+    }
+}

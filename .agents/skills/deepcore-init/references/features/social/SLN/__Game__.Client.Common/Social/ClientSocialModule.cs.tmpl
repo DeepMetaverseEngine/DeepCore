@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace __Game__.Client.Common.Social;
+
+/// <summary>Owns only the current player's views. Pushes invalidate; explicit and post-command refreshes coalesce.</summary>
+public class ClientSocialModule<TSnapshot, TRequest, TLink, TGift, TCandidate> : ClientModule
+    where TSnapshot : SocialSnapshot<TRequest, TLink, TGift>, new()
+    where TRequest : SocialRequest where TLink : SocialLink where TGift : SocialGift where TCandidate : SocialCandidate
+{
+    private readonly ISocialClientApi<TSnapshot, TGift, TCandidate> api;
+    private readonly Func<DateTime> utcNow;
+    private TSnapshot snapshot = new();
+    private List<TCandidate> recommendations = new();
+    private List<TCandidate> searchResults = new();
+    private readonly HashSet<string> requestedThisSession = new(StringComparer.Ordinal);
+    private object sessionMarker = new();
+    private long searchVersion;
+    private long recommendationVersion;
+
+    public ClientSocialModule(ISocialClientApi<TSnapshot, TGift, TCandidate> api, Func<DateTime>? utcNow = null)
+    {
+        this.api = api ?? throw new ArgumentNullException(nameof(api));
+        this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+        BindNotifications();
+    }
+
+    public TSnapshot GetSnapshot()
+    {
+        var result = Copy(snapshot);
+        var now = utcNow();
+        foreach (var id in result.SentGifts.Where(g => g.Value.ExpiresAtUtc <= now).Select(g => g.Key).ToArray()) result.SentGifts.Remove(id);
+        foreach (var id in result.ReceivedGifts.Where(g => g.Value.ExpiresAtUtc <= now &&
+                     (!g.Value.ClaimedAtUtc.HasValue || g.Value.RewardAcknowledgedAtUtc.HasValue)).Select(g => g.Key).ToArray()) result.ReceivedGifts.Remove(id);
+        return result;
+    }
+
+    public IReadOnlyList<TCandidate> GetRecommendations() => Copy(recommendations);
+    public IReadOnlyList<TCandidate> GetSearchResults() => Copy(searchResults);
+    public bool WasRequestedThisSession(string targetId) => requestedThisSession.Contains(targetId);
+    public bool IsFriend(string playerId) => snapshot.Friends.ContainsKey(playerId);
+    public bool IsBlocked(string playerId) => snapshot.Blocks.ContainsKey(playerId);
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+        => RefreshCoreAsync(token => RequestAsync(api.GetSnapshotAsync, value =>
+        {
+            if (value == null || string.IsNullOrEmpty(value.PlayerId)) throw new InvalidOperationException("Social snapshot has no player identity.");
+            if (!string.IsNullOrEmpty(snapshot.PlayerId) && snapshot.PlayerId != value.PlayerId)
+                throw new InvalidOperationException("Reset the module before changing the authenticated player.");
+            snapshot = value;
+            requestedThisSession.RemoveWhere(id => snapshot.Friends.ContainsKey(id) || snapshot.Blocks.ContainsKey(id));
+        }, token), cancellationToken);
+
+    public Task<SocialResult<TGift>> RequestFriendAsync(string targetId, CancellationToken cancellationToken = default)
+    {
+        ValidateId(targetId);
+        return ChangeAsync(token => api.RequestFriendAsync(targetId, token), result =>
+        {
+            var status = result.Items.TryGetValue(targetId, out var item) ? item : result.Status;
+            if (status == SocialStatus.Success || status == SocialStatus.RequestExists) requestedThisSession.Add(targetId);
+        }, cancellationToken);
+    }
+
+    public Task<SocialResult<TGift>> AcceptFriendsAsync(IEnumerable<string>? requesterIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(requesterIds); return ChangeAsync(token => api.AcceptFriendsAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> AcceptFriendAsync(string requesterId, CancellationToken cancellationToken = default)
+        => AcceptFriendsAsync(new[] { requesterId }, cancellationToken);
+    public Task<SocialResult<TGift>> RejectRequestsAsync(IEnumerable<string>? requesterIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(requesterIds); return ChangeAsync(token => api.RejectRequestsAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> DeleteFriendsAsync(IEnumerable<string>? friendIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(friendIds); return ChangeAsync(token => api.DeleteFriendsAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> DeleteFriendAsync(string friendId, CancellationToken cancellationToken = default)
+        => DeleteFriendsAsync(new[] { friendId }, cancellationToken);
+    public Task<SocialResult<TGift>> BlockAsync(string targetId, CancellationToken cancellationToken = default)
+    { ValidateId(targetId); return ChangeAsync(token => api.BlockAsync(targetId, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> UnblockAsync(IEnumerable<string>? targetIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(targetIds); return ChangeAsync(token => api.UnblockAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> SendGiftsAsync(IEnumerable<string>? recipientIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(recipientIds); return ChangeAsync(token => api.SendGiftsAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> SendGiftAsync(string recipientId, CancellationToken cancellationToken = default)
+        => SendGiftsAsync(new[] { recipientId }, cancellationToken);
+    public Task<SocialResult<TGift>> ClaimGiftsAsync(IEnumerable<string>? giftIds = null, CancellationToken cancellationToken = default)
+    { var ids = CopyIds(giftIds); return ChangeAsync(token => api.ClaimGiftsAsync(ids, token), null, cancellationToken); }
+    public Task<SocialResult<TGift>> ClaimGiftAsync(string giftId, CancellationToken cancellationToken = default)
+        => ClaimGiftsAsync(new[] { giftId }, cancellationToken);
+
+    public Task<IReadOnlyList<TCandidate>> RecommendAsync(CancellationToken cancellationToken = default)
+    {
+        var version = ++recommendationVersion;
+        return RequestAsync(token => api.RecommendAsync(token), value =>
+        { if (version == recommendationVersion) recommendations = value.ToList(); }, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<TCandidate>> SearchAsync(string query, int count = 20, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query)) throw new ArgumentException("A search query is required.", nameof(query));
+        if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+        var version = ++searchVersion;
+        return RequestAsync(token => api.SearchAsync(query, count, token), value =>
+        { if (version == searchVersion) searchResults = value.ToList(); }, cancellationToken);
+    }
+
+    public SocialGiftView<TGift> GetGiftState(string friendId)
+    {
+        ValidateId(friendId);
+        var value = GetSnapshot();
+        var now = utcNow();
+        return new SocialGiftView<TGift>
+        {
+            CanSend = value.Friends.ContainsKey(friendId) && !value.Blocks.ContainsKey(friendId) && !value.SentGifts.ContainsKey(friendId),
+            Claimable = value.ReceivedGifts.Values.Where(g => g.FromPlayerId == friendId && !g.ClaimedAtUtc.HasValue && g.ExpiresAtUtc > now).ToList(),
+            PendingRewards = value.ReceivedGifts.Values.Where(g => g.FromPlayerId == friendId && g.ClaimedAtUtc.HasValue && !g.RewardAcknowledgedAtUtc.HasValue).ToList()
+        };
+    }
+
+    public int CanSendGiftCount()
+    {
+        var value = GetSnapshot();
+        return value.Friends.Keys.Count(id => !value.Blocks.ContainsKey(id) && !value.SentGifts.ContainsKey(id));
+    }
+
+    private async Task<SocialResult<TGift>> ChangeAsync(Func<CancellationToken, Task<SocialResult<TGift>>> command,
+        Action<SocialResult<TGift>>? apply, CancellationToken cancellationToken)
+    {
+        using var operation = LinkSession(cancellationToken);
+        cancellationToken = operation.Token;
+        var marker = sessionMarker;
+        var result = await RequestAsync(token =>
+        {
+            RequireSession(marker);
+            return command(token);
+        }, value => { apply?.Invoke(value); Invalidate(); }, cancellationToken);
+        RequireSession(marker);
+        var refresh = RefreshAsync(cancellationToken);
+        try { await refresh; }
+        catch (OperationCanceledException) { throw; }
+        // The command already completed. RefreshCoreAsync retains the failure and stale flag for recovery.
+        catch (Exception) { }
+        return result;
+    }
+
+    private void BindNotifications() => TrackSubscription(api.Subscribe(PushHandler<SocialChanged>(change =>
+    {
+        if (string.IsNullOrEmpty(snapshot.PlayerId) || change.PlayerIds.Count == 0 || change.PlayerIds.Contains(snapshot.PlayerId)) Invalidate();
+    })));
+
+    protected override void OnReset() => BindNotifications();
+    protected override void ClearState()
+    {
+        snapshot = new TSnapshot();
+        recommendations.Clear();
+        searchResults.Clear();
+        requestedThisSession.Clear();
+        sessionMarker = new object();
+        searchVersion++;
+        recommendationVersion++;
+    }
+
+    private void RequireSession(object marker)
+    {
+        if (!ReferenceEquals(marker, sessionMarker)) throw new OperationCanceledException("The social session changed.");
+    }
+
+    private static string[]? CopyIds(IEnumerable<string>? values)
+    {
+        if (values == null) return null;
+        var result = values.Distinct(StringComparer.Ordinal).ToArray();
+        foreach (var id in result) ValidateId(id);
+        return result;
+    }
+
+    private static void ValidateId(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A player or gift ID is required.", nameof(id));
+    }
+}
+
+public sealed class ClientSocialModule : ClientSocialModule<SocialSnapshot, SocialRequest, SocialLink, SocialGift, SocialCandidate>
+{
+    public ClientSocialModule(ISocialClientApi<SocialSnapshot, SocialGift, SocialCandidate> api, Func<DateTime>? utcNow = null)
+        : base(api, utcNow) { }
+}

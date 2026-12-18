@@ -1,0 +1,46 @@
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.Game3D.Host.ZoneEditor;
+using DeepCore.Game3D.Host.ZoneRuntime;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle;
+using __Game__.Battle.Host;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Runtime;
+
+namespace __Game__.BattleHost.Host;
+
+public class __Game__ZoneHostFactory : __Game__HostFactory
+{
+    // Register stateless mode adapters here. The default project has no game-specific modes.
+    private readonly IBattleMode[] modes = Array.Empty<IBattleMode>();
+
+    private IBattleMode SelectMode(SceneData scene)
+    {
+        IBattleMode selected = null;
+        foreach (var mode in modes)
+        {
+            if (!mode.Matches(scene)) continue;
+            if (selected != null)
+                throw new InvalidOperationException($"Scene {scene.ID} matches both {selected.GetType().Name} and {mode.GetType().Name}.");
+            selected = mode;
+        }
+        return selected;
+    }
+
+    // The editor preview and Area nodes also create scenes through this entry.
+    protected override EditorScene CreateEditorScene(InstanceZoneListener listener, EditorTemplates root, SceneData scene)
+    {
+        var mode = SelectMode(scene);
+        return mode == null ? base.CreateEditorScene(listener, root, scene)
+            : mode.CreateScene(listener, this, root, scene);
+    }
+
+    public LocalBattle CreateBattle(EditorTemplates root, SceneData scene,
+        __Game__ZoneSlaveFactory slave, BattleStartInfo start)
+    {
+        if (scene.ID != start.SceneId) throw new ArgumentException("Scene does not match the battle request.");
+        var mode = SelectMode(scene);
+        return mode == null ? new __Game__BattleRuntime(root, this, slave, scene, start)
+            : mode.CreateRuntime(root, this, slave, scene, start);
+    }
+}

@@ -1,0 +1,33 @@
+using DeepCore.Game3D.Slave;
+using DeepCore.Game3D.Slave.Layer;
+using DeepMetaGame.Data.Message;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Battle.Slave;
+
+public class __Game__ZoneSlave : LayerZone
+{
+    public int LastSequence { get; private set; }
+    public int SceneId { get; private set; }
+
+    public __Game__ZoneSlave(EditorTemplates root, ZoneSlaveFactory factory, ILayerZoneListener listener)
+        : base(root, factory, listener) { }
+
+    public void QueryScene(int sequence)
+    {
+        var action = ObjectPool.Alloc<QuerySceneAction>();
+        action.Sequence = sequence;
+        SendAction(action);
+    }
+
+    protected override void MainProcessMessage(IBattleMessage message)
+    {
+        // Copy fields before base forwards the message and releases its pooled instance.
+        if (message is SceneInfoNotify scene)
+        {
+            SceneId = scene.SceneId;
+            if (scene.Sequence > 0) LastSequence = scene.Sequence;
+        }
+        base.MainProcessMessage(message);
+    }
+}

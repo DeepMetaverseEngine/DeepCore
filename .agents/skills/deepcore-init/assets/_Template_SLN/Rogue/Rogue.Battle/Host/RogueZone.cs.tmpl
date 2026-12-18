@@ -1,0 +1,35 @@
+using __Game__.Battle.Host.Unit;
+using DeepCore.Game3D.Host;
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.Game3D.Host.ZoneEditor;
+using DeepMetaGame.Data.Message;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Battle.Host;
+
+public class __Game__Zone : EditorScene
+{
+    public string Title => ((__Game__DataCenter)Templates.DataCenter).SceneTitle(Data);
+
+    public __Game__Zone(InstanceZoneListener listener, ZoneHostFactory factory, EditorTemplates root, SceneData data)
+        : base(listener, factory, root, data)
+    {
+        OnProcessZoneAction += HandleAction;
+    }
+
+    private void HandleAction(InstanceZone zone, BattleAction action)
+    {
+        if (action is not QuerySceneAction query || query.sender is not __Game__Player player
+            || player.Zone != this || query.Sequence <= 0) return;
+        PublishScene(query.Sequence);
+    }
+
+    internal void PublishScene(int sequence)
+    {
+        // ZoneNotify is public to this zone. Never send private role data here.
+        var info = ObjectPool.Alloc<SceneInfoNotify>();
+        info.Sequence = sequence;
+        info.SceneId = Data.ID;
+        PostEvent(info);
+    }
+}

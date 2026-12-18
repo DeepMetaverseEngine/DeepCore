@@ -1,0 +1,12 @@
+using DeepCore.IO;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Generated.Server;
+
+public sealed class ServerCodec : MessageFactoryGenerator
+{
+    public ServerCodec() : base(new Serializer())
+    {
+        RegistExternalizableAssembly(typeof(Serializer), typeof(EditorTemplates).Assembly, typeof(__Game__.Battle.__Game__DataFactory).Assembly);
+    }
+}

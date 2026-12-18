@@ -1,0 +1,382 @@
+using System.Security.Cryptography;
+using System.Text;
+using DeepCore.ORM;
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.Mail;
+
+/// <summary>
+/// 独立邮箱服务。所有读写均同时限定作用域和收件人；数据库适配器负责原子状态提交。
+/// 更新回调仅执行确定性内存操作，奖励和通知都在提交之外执行。
+/// </summary>
+public class MailService<TMail, TAttachment, TBroadcast, TState>
+    where TMail : MailRecord<TAttachment>, new()
+    where TAttachment : class, IObjectMapping, new()
+    where TBroadcast : BroadcastMail<TMail>, new()
+    where TState : MailState<TMail, TBroadcast>, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly Func<DateTime> utcNow;
+    private readonly IMailAttachmentHandler<TMail>? attachmentHandler;
+    private readonly IMailNotificationSink? notifications;
+    private readonly int pageSize;
+    private readonly int maximumPageSize;
+    private readonly int maximumClaimBatchSize;
+    private readonly TimeSpan retention;
+
+    public MailService(string key, IMappingAdapter adapter, IConditions conditions, MailOptions? options = null, Func<DateTime>? utcNow = null,
+        IMailAttachmentHandler<TMail>? attachmentHandler = null, IMailNotificationSink? notifications = null, ITaskExecutor? executor = null)
+    {
+        this.key = string.IsNullOrWhiteSpace(key) ? throw new ArgumentException("必须指定存储键。", nameof(key)) : key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+        this.attachmentHandler = attachmentHandler;
+        this.notifications = notifications;
+        options ??= new MailOptions();
+        if (options.PageSize < 1 || options.MaximumPageSize < options.PageSize || options.MaximumClaimBatchSize < 1 || options.Retention <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(options));
+        pageSize = options.PageSize;
+        maximumPageSize = options.MaximumPageSize;
+        maximumClaimBatchSize = options.MaximumClaimBatchSize;
+        retention = options.Retention;
+    }
+
+    /// <summary>传入数据会克隆，不会被修改。幂等键按作用域和收件人隔离，删除后仍有效。</summary>
+    public async Task<MailPostResult> PostAsync(string scope, string recipientId, TMail draft, string? idempotencyKey = null, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        if (draft == null) throw new ArgumentNullException(nameof(draft));
+        var now = utcNow();
+        var prepared = PrepareMail(draft, scope, recipientId, Guid.NewGuid().ToString("N"), now);
+        var key = idempotencyKey == null ? null : Key("personal", scope, recipientId, idempotencyKey);
+        var result = await ChangeAsync((mapping, state) =>
+        {
+            if (key != null && state.Deliveries.TryGetValue(key, out var existing)) return (new MailPostResult(existing, false), false);
+            MailMappings(mapping).Put(prepared.Id, XmlUtil.CloneObject(prepared));
+            if (key != null) DeliveryMappings(mapping).Put(key, prepared.Id);
+            return (new MailPostResult(prepared.Id, true), true);
+        }, cancellationToken).ConfigureAwait(false);
+        if (notifications != null) await notifications.NotifyAsync(scope, recipientId, result.MailId, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    public Task<TMail?> GetAsync(string scope, string recipientId, string mailId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        return ReadAsync(state => state.Mails.TryGetValue(mailId, out var mail) && IsOwned(mail, scope, recipientId) && IsVisible(mail, now) ? XmlUtil.CloneObject(mail) : null, cancellationToken);
+    }
+
+    public Task<MailCounts> GetCountsAsync(string scope, string recipientId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        return ReadAsync(state => Count(OwnedVisible(state, scope, recipientId, now)), cancellationToken);
+    }
+
+    public Task<MailPage<TMail>> ListAsync(string scope, string recipientId, int page = 1, int? size = null, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        int requestedSize = size ?? pageSize;
+        if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
+        if (requestedSize < 1 || requestedSize > maximumPageSize) throw new ArgumentOutOfRangeException(nameof(size));
+        var now = utcNow();
+        return ReadAsync(state =>
+        {
+            var all = OwnedVisible(state, scope, recipientId, now).ToList();
+            long skip = ((long)page - 1) * requestedSize;
+            var items = skip > int.MaxValue ? new List<TMail>() : Order(all).Skip((int)skip).Take(requestedSize).Select(XmlUtil.CloneObject).ToList();
+            return new MailPage<TMail>(items, Count(all), page, requestedSize);
+        }, cancellationToken);
+    }
+
+    public Task<int> MarkReadAsync(string scope, string recipientId, IEnumerable<string> mailIds, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var ids = CopyIds(mailIds);
+        var now = utcNow();
+        return ChangeAsync((mapping, state) =>
+        {
+            int changed = 0;
+            foreach (var id in ids)
+                if (state.Mails.TryGetValue(id, out var mail) && IsOwned(mail, scope, recipientId) && IsVisible(mail, now) && !mail.IsRead)
+                { MailMappings(mapping).Get(id).SetField(nameof(MailRecord<TAttachment>.IsRead), true); changed++; }
+            return (changed, changed > 0);
+        }, cancellationToken);
+    }
+
+    /// <summary>领取中的邮件不可删除。默认还保护尚未领取的附件，调用方可显式允许丢弃。</summary>
+    public Task<int> DeleteAsync(string scope, string recipientId, IEnumerable<string> mailIds, bool allowUnclaimedAttachments = false, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var ids = CopyIds(mailIds);
+        return ChangeAsync((mapping, state) =>
+        {
+            int changed = 0;
+            foreach (var id in ids)
+                if (state.Mails.TryGetValue(id, out var mail) && IsOwned(mail, scope, recipientId) && CanDelete(mail, allowUnclaimedAttachments))
+                { MailMappings(mapping).Remove(id); changed++; }
+            return (changed, changed > 0);
+        }, cancellationToken);
+    }
+
+    public Task<int> DeleteReadAsync(string scope, string recipientId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        return ChangeAsync((mapping, state) =>
+        {
+            var ids = state.Mails.Values.Where(mail => IsOwned(mail, scope, recipientId) && mail.IsRead && CanDelete(mail, false)).Select(mail => mail.Id).ToList();
+            foreach (var id in ids) MailMappings(mapping).Remove(id);
+            return (ids.Count, ids.Count > 0);
+        }, cancellationToken);
+    }
+
+    /// <summary>清理此邮箱的过期邮件；领取中的记录保留到发奖结果确认。</summary>
+    public Task<int> DeleteExpiredAsync(string scope, string recipientId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        return ChangeAsync((mapping, state) =>
+        {
+            var ids = state.Mails.Values.Where(mail => IsOwned(mail, scope, recipientId) && IsExpired(mail, now) && mail.ClaimState != MailClaimState.Pending).Select(mail => mail.Id).ToList();
+            foreach (var id in ids) MailMappings(mapping).Remove(id);
+            return (ids.Count, ids.Count > 0);
+        }, cancellationToken);
+    }
+
+    public async Task<MailClaimResult<TMail>> ClaimAsync(string scope, string recipientId, string mailId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        var prepared = await ChangeAsync((mapping, state) =>
+        {
+            if (!state.Mails.TryGetValue(mailId, out var mail) || !IsOwned(mail, scope, recipientId)) return (ClaimResult(MailClaimStatus.NotFound), false);
+            if (mail.ClaimState == MailClaimState.Claimed) return (ClaimResult(MailClaimStatus.AlreadyClaimed, mail), false);
+            if (mail.ClaimState != MailClaimState.Pending && IsExpired(mail, now)) return (ClaimResult(MailClaimStatus.Expired), false);
+            if (mail.Attachments.Count == 0) return (ClaimResult(MailClaimStatus.NoAttachments, mail), false);
+            if (attachmentHandler == null) return (ClaimResult(MailClaimStatus.HandlerRequired, mail), false);
+            if (mail.ClaimState == MailClaimState.Pending && mail.ClaimOperationId != null) return (ClaimResult(MailClaimStatus.Claimed, mail), false);
+            var mailMapping = MailMappings(mapping).Get(mailId);
+            mailMapping.SetField(nameof(MailRecord<TAttachment>.ClaimOperationId), mail.ClaimOperationId ?? Key("mail-claim", scope, recipientId, mail.Id));
+            mailMapping.SetField(nameof(MailRecord<TAttachment>.ClaimState), MailClaimState.Pending);
+            return (ClaimResult(MailClaimStatus.Claimed, mailMapping.Data), true);
+        }, cancellationToken).ConfigureAwait(false);
+        if (prepared.Status != MailClaimStatus.Claimed) return prepared;
+        var pending = prepared.Mail!;
+        // 发生异常或取消时保留 Pending。再次领取使用同一操作 ID，由宿主幂等完成发奖。
+        await attachmentHandler!.GrantAsync(pending.ClaimOperationId!, XmlUtil.CloneObject(pending), cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync((mapping, state) =>
+        {
+            if (!state.Mails.TryGetValue(mailId, out var mail) || !IsOwned(mail, scope, recipientId) || mail.ClaimOperationId != pending.ClaimOperationId)
+                throw new InvalidOperationException("领取凭据已丢失，无法确认奖励。请检查存储适配器的原子性。");
+            if (mail.ClaimState == MailClaimState.Claimed) return (ClaimResult(MailClaimStatus.AlreadyClaimed, mail), false);
+            var mailMapping = MailMappings(mapping).Get(mailId);
+            mailMapping.SetField(nameof(MailRecord<TAttachment>.ClaimState), MailClaimState.Claimed);
+            mailMapping.SetField(nameof(MailRecord<TAttachment>.IsRead), true);
+            return (ClaimResult(MailClaimStatus.Claimed, mailMapping.Data), true);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>最多处理配置的批量上限；中途异常时已完成部分保持提交，重试安全。</summary>
+    public async Task<IReadOnlyList<MailClaimResult<TMail>>> ClaimAllAsync(string scope, string recipientId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        var ids = await ReadAsync(state => Order(OwnedVisible(state, scope, recipientId, now))
+            .Where(mail => mail.ClaimState != MailClaimState.Claimed && mail.Attachments.Count > 0)
+            .Take(maximumClaimBatchSize).Select(mail => mail.Id).ToList(), cancellationToken).ConfigureAwait(false);
+        var results = new List<MailClaimResult<TMail>>();
+        foreach (var id in ids) results.Add(await ClaimAsync(scope, recipientId, id, cancellationToken).ConfigureAwait(false));
+        return results;
+    }
+
+    /// <summary>按传入顺序领取指定邮件，重复 ID 会去重，超出批量上限时拒绝请求。</summary>
+    public async Task<IReadOnlyList<MailClaimResult<TMail>>> ClaimManyAsync(string scope, string recipientId, IEnumerable<string> mailIds, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var ids = CopyIds(mailIds);
+        if (ids.Length > maximumClaimBatchSize) throw new ArgumentOutOfRangeException(nameof(mailIds), "超过配置的批量领取上限。");
+        var results = new List<MailClaimResult<TMail>>();
+        foreach (var id in ids) results.Add(await ClaimAsync(scope, recipientId, id, cancellationToken).ConfigureAwait(false));
+        return results;
+    }
+
+    public Task<string> PublishBroadcastAsync(string scope, TBroadcast broadcast, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, nameof(scope));
+        if (broadcast == null) throw new ArgumentNullException(nameof(broadcast));
+        var prepared = XmlUtil.CloneObject(broadcast);
+        if (prepared.StartsAtUtc.Kind != DateTimeKind.Utc || prepared.EndsAtUtc.Kind != DateTimeKind.Utc || prepared.EndsAtUtc <= prepared.StartsAtUtc)
+            throw new ArgumentException("广播必须使用有效的 UTC 时间窗口。", nameof(broadcast));
+        if (prepared.Template == null) throw new ArgumentException("广播模板不能为空。", nameof(broadcast));
+        prepared.Scope = scope;
+        if (string.IsNullOrWhiteSpace(prepared.Id)) prepared.Id = Guid.NewGuid().ToString("N");
+        return ChangeAsync((mapping, state) =>
+        {
+            var key = Key(scope, prepared.Id);
+            if (state.Broadcasts.ContainsKey(key)) return (prepared.Id, false);
+            BroadcastMappings(mapping).Put(key, XmlUtil.CloneObject(prepared));
+            return (prepared.Id, true);
+        }, cancellationToken);
+    }
+
+    /// <summary>为登录玩家补发有效广播，时间窗口为 [StartsAtUtc, EndsAtUtc)。删除邮箱不会删除去重凭据。</summary>
+    public async Task<IReadOnlyList<string>> DeliverBroadcastsAsync(string scope, string recipientId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, recipientId);
+        var now = utcNow();
+        var ids = await ChangeAsync((mapping, state) =>
+        {
+            var delivered = new List<string>();
+            foreach (var broadcast in state.Broadcasts.Values)
+            {
+                if (broadcast.Scope != scope || now < broadcast.StartsAtUtc || now >= broadcast.EndsAtUtc || !IsBroadcastEligible(broadcast, recipientId)) continue;
+                var key = Key("broadcast", scope, recipientId, broadcast.Id);
+                if (state.Deliveries.ContainsKey(key)) continue;
+                var id = StableBroadcastMailId(key);
+                var mail = PrepareMail(CreateBroadcastMail(broadcast, recipientId), scope, recipientId, id, now);
+                mail.BroadcastId = broadcast.Id;
+                MailMappings(mapping).Put(id, mail);
+                DeliveryMappings(mapping).Put(key, id);
+                delivered.Add(id);
+            }
+            return (delivered, delivered.Count > 0);
+        }, cancellationToken).ConfigureAwait(false);
+        if (notifications != null)
+            foreach (var id in ids) await notifications.NotifyAsync(scope, recipientId, id, cancellationToken).ConfigureAwait(false);
+        return ids;
+    }
+
+    /// <summary>仅删除广播定义，已投递邮件和凭据仍保留。</summary>
+    public Task<bool> RemoveBroadcastAsync(string scope, string broadcastId, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, broadcastId);
+        return ChangeAsync((mapping, state) =>
+        {
+            var changed = BroadcastMappings(mapping).Remove(Key(scope, broadcastId));
+            return (changed, changed);
+        }, cancellationToken);
+    }
+
+    /// <summary>清理指定作用域已结束的广播定义，永久保留投递凭据防止重用 ID 后重复发放。</summary>
+    public Task<int> DeleteExpiredBroadcastsAsync(string scope, CancellationToken cancellationToken = default)
+    {
+        CheckIdentity(scope, nameof(scope));
+        var now = utcNow();
+        return ChangeAsync((mapping, state) =>
+        {
+            var keys = state.Broadcasts.Where(pair => pair.Value.Scope == scope && pair.Value.EndsAtUtc <= now).Select(pair => pair.Key).ToList();
+            foreach (var key in keys) BroadcastMappings(mapping).Remove(key);
+            return (keys.Count, keys.Count > 0);
+        }, cancellationToken);
+    }
+
+    /// <summary>覆盖方法必须是确定性的，不得发奖、发通知或访问外部服务。</summary>
+    protected virtual bool IsBroadcastEligible(TBroadcast broadcast, string recipientId) => true;
+    protected virtual TMail CreateBroadcastMail(TBroadcast broadcast, string recipientId) => XmlUtil.CloneObject(broadcast.Template);
+
+    protected virtual TMail PrepareMail(TMail draft, string scope, string recipientId, string id, DateTime now)
+    {
+        var mail = XmlUtil.CloneObject(draft);
+        if (mail.ExpiresAtUtc.HasValue && mail.ExpiresAtUtc.Value.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("邮件过期时间必须为 UTC。", nameof(draft));
+        mail.Id = id;
+        mail.Scope = scope;
+        mail.RecipientId = recipientId;
+        mail.SentAtUtc = now;
+        mail.ExpiresAtUtc ??= now.Add(retention);
+        mail.IsRead = false;
+        mail.ClaimState = MailClaimState.Unclaimed;
+        mail.ClaimOperationId = null;
+        mail.BroadcastId = null;
+        mail.Attachments ??= new List<TAttachment>();
+        return mail;
+    }
+
+    private async Task<TResult> ReadAsync<TResult>(Func<TState, TResult> read, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var mapping = new MappingReference<TState>(key, executor, adapter);
+        var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return read(state ?? new TState());
+    }
+
+    private async Task<TResult> ChangeAsync<TResult>(Func<MappingReference<TState>, TState, (TResult Result, bool Changed)> change, CancellationToken token)
+    {
+        for (int attempt = 0; attempt < 128; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            using var mapping = new MappingReference<TState>(key, executor, adapter);
+            var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+            bool create = state == null;
+            if (create) mapping.Data = state = new TState();
+            long revision = state!.Revision;
+            var outcome = change(mapping, state);
+            if (!outcome.Changed) return outcome.Result;
+            mapping.SetField(nameof(MailState<TMail, TBroadcast>.Revision), checked(revision + 1));
+            token.ThrowIfCancellationRequested();
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor,
+                create ? conditions.KeyNotExists(key) : conditions.HashEqual(key, nameof(MailState<TMail, TBroadcast>.Revision), revision));
+            mapping.BatchFlush(transaction);
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return outcome.Result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // 仅同事务探针也取消时按条件冲突重试，调用者取消仍向上传播。
+                token.ThrowIfCancellationRequested();
+            }
+            await Task.Delay(Math.Min(attempt + 1, 10), token).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("邮件更新在 128 次重试后仍有并发冲突。");
+    }
+
+    private static MappingDictionary<string, TMail, MappingReference<TMail>> MailMappings(MappingReference<TState> mapping)
+        => (MappingDictionary<string, TMail, MappingReference<TMail>>)mapping.GetMappingField(nameof(MailState<TMail, TBroadcast>.Mails));
+    private static MappingDictionary<string, TBroadcast, MappingReference<TBroadcast>> BroadcastMappings(MappingReference<TState> mapping)
+        => (MappingDictionary<string, TBroadcast, MappingReference<TBroadcast>>)mapping.GetMappingField(nameof(MailState<TMail, TBroadcast>.Broadcasts));
+    private static SimpleWrapperHashMap<string, string> DeliveryMappings(MappingReference<TState> mapping)
+        => (SimpleWrapperHashMap<string, string>)mapping.GetWrapperField(nameof(MailState<TMail, TBroadcast>.Deliveries));
+    private static MailClaimResult<TMail> ClaimResult(MailClaimStatus status, TMail? mail = null)
+        => new(status, mail == null ? null : XmlUtil.CloneObject(mail));
+
+    private static bool IsOwned(TMail mail, string scope, string recipientId) => mail.Scope == scope && mail.RecipientId == recipientId;
+    private static bool IsExpired(TMail mail, DateTime now) => mail.ExpiresAtUtc.HasValue && now >= mail.ExpiresAtUtc.Value;
+    private static bool IsVisible(TMail mail, DateTime now) => mail.ClaimState == MailClaimState.Pending || !IsExpired(mail, now);
+    private static bool CanDelete(TMail mail, bool allowUnclaimed) => mail.ClaimState != MailClaimState.Pending && (allowUnclaimed || mail.Attachments.Count == 0 || mail.ClaimState == MailClaimState.Claimed);
+    private static IEnumerable<TMail> OwnedVisible(TState state, string scope, string recipientId, DateTime now) => state.Mails.Values.Where(mail => IsOwned(mail, scope, recipientId) && IsVisible(mail, now));
+    private static IOrderedEnumerable<TMail> Order(IEnumerable<TMail> mails) => mails.OrderBy(mail => mail.IsRead).ThenBy(mail => mail.ClaimState).ThenByDescending(mail => mail.SentAtUtc).ThenBy(mail => mail.Id, StringComparer.Ordinal);
+    private static MailCounts Count(IEnumerable<TMail> mails) { var rows = mails.ToList(); return new MailCounts(rows.Count, rows.Count(mail => !mail.IsRead)); }
+    private static string[] CopyIds(IEnumerable<string> ids) => (ids ?? throw new ArgumentNullException(nameof(ids))).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+    private static string Key(params string[] parts) => string.Concat(parts.Select(part => part.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + part));
+    private static string StableBroadcastMailId(string key)
+    {
+        using var hash = SHA256.Create();
+        return "broadcast-" + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-", string.Empty);
+    }
+    private static void CheckIdentity(string scope, string recipientId)
+    {
+        if (string.IsNullOrWhiteSpace(scope)) throw new ArgumentException("邮件作用域不能为空。", nameof(scope));
+        if (string.IsNullOrWhiteSpace(recipientId)) throw new ArgumentException("收件人标识不能为空。", nameof(recipientId));
+    }
+}
+
+public class MailService : MailService<MailRecord<MailAttachment>, MailAttachment, BroadcastMail<MailRecord<MailAttachment>>, MailState<MailRecord<MailAttachment>, BroadcastMail<MailRecord<MailAttachment>>>>
+{
+    public MailService(string key, IMappingAdapter adapter, IConditions conditions,
+        MailOptions? options = null, Func<DateTime>? utcNow = null, IMailAttachmentHandler<MailRecord<MailAttachment>>? attachmentHandler = null,
+        IMailNotificationSink? notifications = null, ITaskExecutor? executor = null)
+        : base(key, adapter, conditions, options, utcNow, attachmentHandler, notifications, executor) { }
+}

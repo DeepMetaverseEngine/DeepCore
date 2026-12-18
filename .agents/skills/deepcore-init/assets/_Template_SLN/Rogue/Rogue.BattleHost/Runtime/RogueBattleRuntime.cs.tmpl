@@ -1,0 +1,14 @@
+using DeepCore.Game3D.Host.ZoneRuntime;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+
+namespace __Game__.BattleHost.Runtime;
+
+public class __Game__BattleRuntime : LocalBattleSinglePlay
+{
+    public __Game__BattleRuntime(EditorTemplates root, __Game__ZoneHostFactory host,
+        __Game__ZoneSlaveFactory slave, SceneData scene, BattleStartInfo start)
+        : base(root, host, slave, scene, actorTemplateID: start.ActorTemplateId) { }
+}

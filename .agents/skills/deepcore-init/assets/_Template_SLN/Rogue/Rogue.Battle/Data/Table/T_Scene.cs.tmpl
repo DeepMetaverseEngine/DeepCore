@@ -1,0 +1,22 @@
+using DeepCore;
+using DeepCore.IO;
+using DeepCore.Reflection;
+using DeepMetaGame.Data;
+
+namespace __Game__.Battle;
+
+[MessageType(BattleIds.SceneRow), Desc("场景索引")]
+public sealed class T_Scene : IBaseFuncData
+{
+    [Desc("场景编号")] public int SceneId;
+    [Desc("显示名称")] public string Title;
+}
+
+public sealed partial class __Game__DataCenter
+{
+    public TableBase<int, T_Scene> Scenes { get; private set; }
+
+    [RegistTableAction]
+    public void LoadScenes() =>
+        Scenes = ListenSheet<int, T_Scene>("T_Scene.xlsx", "Scenes", nameof(T_Scene.SceneId));
+}

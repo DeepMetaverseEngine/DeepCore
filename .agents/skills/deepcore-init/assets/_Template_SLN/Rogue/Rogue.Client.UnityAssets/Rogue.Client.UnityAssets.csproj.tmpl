@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Client/__Game__.Client.csproj" />
+  </ItemGroup>
+  <Target Name="StageUnityClient" AfterTargets="Build">
+    <ItemGroup>
+      <UnityAssembly Include="$(TargetDir)__Game__.*.dll;$(TargetDir)DeepCore*.dll;$(TargetDir)DeepMetaGame*.dll;$(TargetDir)MMO.Client.dll;$(TargetDir)Gate.Client.dll;$(TargetDir)Gate.Data.dll;$(TargetDir)Newtonsoft.Json.dll"
+                     Exclude="$(TargetPath)" />
+      <Forbidden Include="@(UnityAssembly)" Condition="'%(UnityAssembly.Filename)' == '__Game__.Gen.Server' or '%(UnityAssembly.Filename)' == '__Game__.Protocol.Server' or '%(UnityAssembly.Filename)' == '__Game__.Server.Common' or '%(UnityAssembly.Filename)' == '__Game__.Server' or '%(UnityAssembly.Filename)' == '__Game__.ServerMain' or '%(UnityAssembly.Filename)' == '__Game__.Service.Logic'" />
+    </ItemGroup>
+    <Error Condition="'@(Forbidden)' != ''" Text="Server dependency in Unity inputs: @(Forbidden)" />
+    <Copy SourceFiles="@(UnityAssembly)" DestinationFolder="$(WorkspaceRoot)__Game__Unity/Assets/Plugins/Library" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

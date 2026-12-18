@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.Chat;
+
+public enum ChatStatus { Success, InvalidArgument, Forbidden, Muted, RateLimited, ContentRejected }
+
+[PersistType]
+public class ChatMessage<TCitation> : IObjectMapping where TCitation : ChatCitation
+{
+    [PersistField] public string Id = "";
+    [PersistField] public string ChannelId = "";
+    [PersistField] public string AuthorId = "";
+    [PersistField] public string AuthorName = "";
+    [PersistField] public string Kind = "text";
+    [PersistField] public string Content = "";
+    [PersistField] public long Sequence;
+    [PersistField] public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    [PersistField] public TCitation? Citation;
+}
+
+public class ChatMessage : ChatMessage<ChatCitation> { }
+
+[PersistType]
+public class ChatCitation : IObjectMapping
+{
+    [PersistField] public string MessageId = "";
+    [PersistField] public string AuthorId = "";
+    [PersistField] public string AuthorName = "";
+    [PersistField] public string Kind = "";
+    [PersistField] public string Content = "";
+}
+
+[PersistType]
+public class ChatSenderState : IObjectMapping
+{
+    [PersistField] public long MuteUntilUtcTicks;
+    [PersistField] public long LastSentAtUtcTicks;
+    [PersistField] public long CounterDayUtcTicks;
+    public DateTime MuteUntilUtc { get => new(MuteUntilUtcTicks, DateTimeKind.Utc); set => MuteUntilUtcTicks = value.Ticks; }
+    public DateTime LastSentAtUtc { get => new(LastSentAtUtcTicks, DateTimeKind.Utc); set => LastSentAtUtcTicks = value.Ticks; }
+    public DateTime CounterDayUtc { get => new(CounterDayUtcTicks, DateTimeKind.Utc); set => CounterDayUtcTicks = value.Ticks; }
+    [PersistField] public string LastContent = "";
+    [PersistField] public string LastKind = "";
+    [PersistField] public int RepeatCount;
+    [PersistField] public int ProhibitedCount;
+}
+
+[PersistType]
+public class ChatChannelState<TMessage, TSender> : IObjectMapping where TMessage : class, IObjectMapping where TSender : ChatSenderState
+{
+    [PersistField] public string Id = "";
+    [PersistField] public long NextSequence;
+    // Message IDs are native mapping keys; adding a message does not rewrite existing history.
+    [PersistField] public HashMap<string, TMessage> Messages = new();
+    [PersistField] public HashMap<string, TSender> Senders = new();
+}
+
+public class ChatChannelState : ChatChannelState<ChatMessage, ChatSenderState> { }
+
+[PersistType]
+public class ChatState<TChannel> : IObjectMapping where TChannel : class, IObjectMapping
+{
+    [PersistField] public long Revision;
+    [PersistField] public HashMap<string, TChannel> Channels = new();
+}
+
+public class ChatState : ChatState<ChatChannelState> { }
+
+public class ChatSendRequest
+{
+    public string ChannelId = "";
+    public string AuthorId = "";
+    public string AuthorName = "";
+    public string Kind = "text";
+    public string Content = "";
+    public string? CitationMessageId;
+}
+
+public sealed class ChatSendResult<TMessage> where TMessage : class
+{
+    public ChatStatus Status { get; set; }
+    public TMessage? Message { get; set; }
+    public DateTime MuteUntilUtc { get; set; }
+    public DateTime LastSentAtUtc { get; set; }
+    /// <summary>The message is already committed when a notification fails; do not resend it.</summary>
+    public List<Exception> NotificationErrors { get; } = new();
+}
+
+public sealed class ChatHistoryResult<TMessage>
+{
+    public ChatStatus Status { get; set; }
+    public List<TMessage> Messages { get; set; } = new();
+    public bool HasMore { get; set; }
+}
+
+public sealed class ChatContentResult
+{
+    public bool Accepted { get; set; } = true;
+    public string Content { get; set; } = "";
+    public bool ContainsProhibitedContent { get; set; }
+}
+
+public class ChatOptions
+{
+    public int HistoryCapacity { get; set; } = 1000;
+    public int PageSize { get; set; } = 10;
+    public TimeSpan HistoryLifetime { get; set; } = TimeSpan.FromDays(30);
+    public TimeSpan SendInterval { get; set; } = TimeSpan.FromSeconds(1);
+    public int MaximumContentLength { get; set; } = 2000;
+    public int RepeatMuteThreshold { get; set; } = 5;
+    public TimeSpan RepeatMuteDuration { get; set; } = TimeSpan.FromMinutes(3);
+    public int ProhibitedMuteThreshold { get; set; } = 3;
+    public TimeSpan ProhibitedMuteDuration { get; set; } = TimeSpan.FromMinutes(5);
+
+    internal ChatOptions CopyValidated()
+    {
+        if (HistoryCapacity < 1 || PageSize < 1 || PageSize > HistoryCapacity || HistoryLifetime <= TimeSpan.Zero ||
+            SendInterval < TimeSpan.Zero || MaximumContentLength < 1 || RepeatMuteThreshold < 1 ||
+            ProhibitedMuteThreshold < 1 || RepeatMuteDuration < TimeSpan.Zero || ProhibitedMuteDuration < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(ChatOptions));
+        return (ChatOptions)MemberwiseClone();
+    }
+}
+
+/// <summary>Override rules for channel membership, message kinds and moderation. Default channels are public.</summary>
+public class ChatPolicy
+{
+    public virtual Task<bool> AuthorizeAsync(string playerId, string channelId, bool sending, CancellationToken cancellationToken)
+        => Task.FromResult(true);
+    public virtual Task<ChatContentResult> FilterAsync(ChatSendRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new ChatContentResult { Content = request.Content.Trim() });
+    // Must be deterministic and free of side effects: a conditional transaction may be retried.
+    public virtual TimeSpan GetSendInterval(string channelId, ChatOptions options) => options.SendInterval;
+}
+
+/// <summary>Every persisted nested object is created here. Overrides must be pure and may return derived models.</summary>
+public class ChatDataFactory<TChannel, TMessage, TSender, TCitation>
+    where TChannel : ChatChannelState<TMessage, TSender>, new()
+    where TMessage : ChatMessage<TCitation>, new()
+    where TSender : ChatSenderState, new()
+    where TCitation : ChatCitation, new()
+{
+    public virtual TChannel CreateChannel(string id) => new() { Id = id };
+    public virtual TSender CreateSender() => new();
+    public virtual TMessage CreateMessage(ChatSendRequest request, string content, string id, DateTime now)
+        => new() { Id = id, ChannelId = request.ChannelId, AuthorId = request.AuthorId, AuthorName = request.AuthorName,
+            Kind = request.Kind, Content = content, CreatedAtUtc = now };
+    public virtual TCitation CreateCitation(TMessage message)
+        => new() { MessageId = message.Id, AuthorId = message.AuthorId, AuthorName = message.AuthorName,
+            Kind = message.Kind, Content = message.Content };
+}
+
+public class ChatDataFactory : ChatDataFactory<ChatChannelState, ChatMessage, ChatSenderState, ChatCitation> { }

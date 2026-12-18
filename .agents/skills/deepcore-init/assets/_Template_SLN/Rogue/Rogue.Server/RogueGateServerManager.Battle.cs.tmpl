@@ -1,0 +1,18 @@
+using DeepCore.Game3D.Host.ZoneServer;
+using DeepCore.Game3D.Host.ZoneServer.Interface;
+using Gate.Server.Protocol;
+using __Game__.BattleHost.Host;
+
+namespace __Game__.Server;
+
+public sealed partial class __Game__GateServerManager
+{
+    protected override BattleManager CreateBattleManager() => new ProjectBattleManager();
+
+    private sealed class ProjectBattleManager : BattleManager
+    {
+        private readonly __Game__ZoneHostFactory host = new();
+        public override ZoneNode CreateZoneNode(IZoneNodeServer server, CreateZoneNodeRequest input)
+            => host.CreateServerZoneNode(server, DataRoot);
+    }
+}

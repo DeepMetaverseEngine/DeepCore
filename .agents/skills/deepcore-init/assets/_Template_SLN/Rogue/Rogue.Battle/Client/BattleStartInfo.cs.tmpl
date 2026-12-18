@@ -1,0 +1,12 @@
+using DeepCore.IO;
+using DeepMetaGame.Data;
+
+namespace __Game__.Battle;
+
+// Portable input for a single run. Resolve the IDs against the loaded templates.
+[MessageType(BattleIds.BattleStart)]
+public sealed class BattleStartInfo : IBaseFuncData
+{
+    public int SceneId;
+    public int ActorTemplateId;
+}

@@ -1,0 +1,18 @@
+using DeepMetaGame.Data;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Battle;
+
+public class __Game__DataFactory : SimpleDataFactory
+{
+    public __Game__DataFactory()
+    {
+        // GetType().GetNestedTypes() in SimpleDataFactory omits inherited nested types.
+        foreach (var type in typeof(SimpleDataFactory).GetNestedTypes())
+            if (type != typeof(SimpleUnitProperties)) RegistPropertiesType(type);
+        RegistPropertiesType(typeof(GameUnitProperties), typeof(GameGlobalConfig));
+    }
+
+    public override EditorDataCenter CreateDataCenter(EditorTemplates root) =>
+        new __Game__DataCenter(root.EditorRoot);
+}

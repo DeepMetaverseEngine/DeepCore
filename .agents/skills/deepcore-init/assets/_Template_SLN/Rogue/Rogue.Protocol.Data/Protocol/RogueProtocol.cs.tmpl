@@ -1,0 +1,15 @@
+using DeepCore.Protocol;
+
+namespace __Game__.Protocol.Data;
+
+public abstract class __Game__Request : Request { }
+public abstract class __Game__Response : Response { }
+public abstract class __Game__Notify : Notify { }
+
+public enum ProtocolHead
+{
+    QueryRole = 0x411002,
+    RoleResponse = 0x411003,
+    SyncServerTimeRequest = 0x411010,
+    SyncServerTimeResponse = 0x411011
+}

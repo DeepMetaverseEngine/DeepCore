@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ActionGroups>
+  <ActionGroup GroupName="登录">
+    <ActionList ActionName="上下线测试" ActionGroup="登录">
+      <SubAction>登出</SubAction>
+      <SubAction>等待30秒</SubAction>
+      <SubAction>登录</SubAction>
+      <SubAction>获取背包数据</SubAction>
+      <SubAction>等待30秒</SubAction>
+      <SubAction>使用道具</SubAction>
+      <SubAction>登出</SubAction>
+      <SubAction>等待30秒</SubAction>
+      <SubAction>登录</SubAction>
+      <SubAction>等待1分钟</SubAction>
+    </ActionList>
+  </ActionGroup>
+</ActionGroups>

@@ -1,0 +1,65 @@
+using System;
+using System.IO;
+using Newtonsoft.Json;
+using System.Security.Cryptography;
+using System.Text;
+using __Game__.Battle;
+using __Game__.Protocol;
+
+namespace __Game__.Service.Logic.Modules;
+
+// This single-process sample has one writer. Coins and the claimed cursor share a file commit.
+public sealed class SignInStore
+{
+    private readonly __Game__DataCenter data;
+    private static readonly object gate = new();
+    private readonly string directory;
+    private readonly Func<DateTimeOffset> utcNow;
+
+    public SignInStore(__Game__DataCenter data, string directory, Func<DateTimeOffset> utcNow)
+    {
+        this.data = data;
+        if (data.SignInDays.Count != 7) throw new InvalidDataException("Expected seven sign-in days.");
+        for (int day = 1; day <= data.SignInDays.Count; day++)
+            if (!data.SignInDays.TryGetValue(day, out var row) || row.Coins < 0)
+                throw new InvalidDataException($"Invalid T_SignIn.xlsx/Days row {day}.");
+        this.directory = Directory.CreateDirectory(directory).FullName;
+        this.utcNow = utcNow;
+    }
+
+    public SignInSnapshot Handle(string role, bool claim)
+    {
+        lock (gate)
+        {
+            using var hash = SHA256.Create();
+            string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(role))).Replace("-", "");
+            string path = Path.Combine(directory, key + ".json");
+            var state = File.Exists(path)
+                ? JsonConvert.DeserializeObject<SignInSnapshot>(File.ReadAllText(path)) ?? throw new InvalidDataException(path)
+                : new SignInSnapshot();
+            var today = utcNow().UtcDateTime.Date;
+            bool advanced = today > state.LastDay && state.UnlockedDays < data.SignInDays.Count;
+            if (advanced)
+            {
+                state.LastDay = today;
+                state.UnlockedDays++;
+            }
+
+            bool hasRewards = claim && state.ClaimedDays < state.UnlockedDays;
+            if (hasRewards)
+            {
+                while (state.ClaimedDays < state.UnlockedDays)
+                    state.Coins = checked(state.Coins + data.SignInDays.Get(++state.ClaimedDays).Coins);
+            }
+
+            if (advanced || hasRewards)
+            {
+                string next = path + ".tmp";
+                File.WriteAllText(next, JsonConvert.SerializeObject(state));
+                if (File.Exists(path)) File.Replace(next, path, null);
+                else File.Move(next, path);
+            }
+            return state;
+        }
+    }
+}

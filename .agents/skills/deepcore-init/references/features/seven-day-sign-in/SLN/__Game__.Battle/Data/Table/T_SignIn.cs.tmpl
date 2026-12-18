@@ -1,0 +1,21 @@
+using DeepCore;
+using DeepCore.IO;
+using DeepMetaGame.Data;
+
+namespace __Game__.Battle;
+
+[MessageType(0x410006)]
+public sealed class T_SignIn : IBaseFuncData
+{
+    public int Day;
+    public int Coins;
+}
+
+public sealed partial class __Game__DataCenter
+{
+    public TableBase<int, T_SignIn> SignInDays { get; private set; }
+
+    [RegistTableAction]
+    public void LoadSignIn() =>
+        SignInDays = ListenSheet<int, T_SignIn>("T_SignIn.xlsx", "Days", nameof(T_SignIn.Day));
+}

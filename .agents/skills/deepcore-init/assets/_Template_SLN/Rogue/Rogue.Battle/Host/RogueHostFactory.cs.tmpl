@@ -1,0 +1,28 @@
+using DeepCore.Game3D.Host.Instance;
+using DeepCore.Game3D.Host.Simple;
+using DeepCore.Game3D.Host.ZoneEditor;
+using DeepMetaGame.Data.Template;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle.Host.Item;
+using __Game__.Battle.Host.Buff;
+using __Game__.Battle.Host.Spell;
+using __Game__.Battle.Host.Unit;
+
+namespace __Game__.Battle.Host;
+
+public class __Game__HostFactory : SimpleZoneHostFactory
+{
+    protected override EditorScene CreateEditorScene(InstanceZoneListener listener, EditorTemplates root, SceneData data)
+        => new __Game__Zone(listener, this, root, data);
+
+    public override InstanceUnit CreateUnit(InstanceZone zone, TAddUnit add)
+    {
+        var type = add.overrideType.GetValueOrDefault(UnitType.TYPE_NA);
+        if (type == UnitType.TYPE_NA) type = add.info.UType;
+        return type == UnitType.TYPE_PLAYER ? new __Game__Player(zone, add) : base.CreateUnit(zone, add);
+    }
+
+    public override InstanceItem CreateItem(InstanceZone zone, TAddItem add) => new __Game__Item(zone, add);
+    public override InstanceSpell CreateSpell(InstanceZone zone, TAddSpell add) => __Game__Spell.Create(zone, add);
+    public override InstanceUnit.EquipBuff CreateUnitBuffState(InstanceUnit owner, TAddBuff add) => __Game__Buff.Create(owner, add);
+}

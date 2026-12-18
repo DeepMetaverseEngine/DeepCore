@@ -1,0 +1,75 @@
+#if WITH_SIGN_IN
+using DeepCore.IO;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+using __Game__.Battle;
+using __Game__.Client;
+using __Game__.Generated.Client;
+using __Game__.Generated.Server;
+using __Game__.Protocol;
+using __Game__.Protocol.Server;
+using __Game__.Battle.Host.API;
+using __Game__.Service.Logic.Modules;
+
+internal static class SignInCheck
+{
+    public static async Task RunAsync(__Game__DataCenter tables)
+    {
+        CheckCodecs();
+        if (typeof(SignInSnapshotMapping).Assembly != typeof(ServerCodec).Assembly)
+            throw new InvalidOperationException("Expected a server-only mapping.");
+        var directory = Directory.CreateTempSubdirectory("sign-in-check-");
+        try
+        {
+            var clock = new SampleClock();
+            var store = new SignInStore(tables, directory.FullName, clock.GetUtcNow);
+            int total = 0;
+            for (int day = 1; day <= 7; day++)
+            {
+                total += tables.SignInDays.Get(day).Coins;
+                var claims = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => store.Handle("a", true))));
+                foreach (var claim in claims) Check(claim, day, day, total);
+                store.Handle("b", false);
+                clock.Advance();
+            }
+            var reopened = new SignInStore(tables, directory.FullName, clock.GetUtcNow);
+            Check(reopened.Handle("a", true), 7, 7, total);
+            Check(reopened.Handle("b", false), 7, 0, 0);
+            Check(reopened.Handle("b", true), 7, 7, total);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+    static void CheckCodecs()
+    {
+        using var client = new IOStreamPool(new ClientCodec());
+        using var server = new IOStreamPool(new ServerCodec());
+        var state = new SignInSnapshot { UnlockedDays = 4, ClaimedDays = 2, Coins = 30 };
+        if (!client.TryEncodeBinary(new ClaimSignIn(), out var request) || server.DecodeBinary(request) is not ClaimSignIn ||
+            !server.TryEncodeBinary(new SignInResponse { State = state }, out var reply) ||
+            client.DecodeBinary(reply) is not SignInResponse response)
+            throw new InvalidOperationException("Client and server disagree on the shared sign-in protocol.");
+        Check(response.State, 4, 2, 30);
+
+        var sync = new SignInSync { RoleId = "role-a", State = state };
+        if (!server.TryEncodeBinary(sync, out var packet) ||
+            server.DecodeBinary(packet) is not SignInSync restored || restored.RoleId != sync.RoleId ||
+            client.TryEncodeBinary(sync, out _) || client.Factory.GetCodec(packet.Route) != null)
+            throw new InvalidOperationException("Expected the internal sign-in message only in the server codec.");
+        Check(restored.State, 4, 2, 30);
+        Console.WriteLine("PASS: shared messages round-trip and internal messages are server-only.");
+    }
+
+    static void Check(SignInSnapshot state, int unlocked, int claimed, int coins)
+    {
+        if (state.UnlockedDays != unlocked || state.ClaimedDays != claimed || state.Coins != coins)
+            throw new InvalidOperationException($"Expected {unlocked}/{claimed}/{coins}, got {state.UnlockedDays}/{state.ClaimedDays}/{state.Coins}.");
+    }
+
+    sealed class SampleClock : TimeProvider
+    {
+        private DateTimeOffset now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance() => now = now.AddDays(1);
+    }
+}
+#endif

@@ -1,0 +1,14 @@
+# __Game__Unity 开发入口
+
+打开 `Assets/Scenes/Startup.unity`。场景、脚本和资源的 `.meta` 必须一起提交，保留 GUID。源工程开发时从相邻的 `Data/GameEditor` 加载数据。发布 Player 时应切换为项目资源提供器。
+
+| 目录 | 职责 |
+| --- | --- |
+| `Assets/Scripts/Bootstrap` | 启动管理器，驱动每帧 Update，退出释放连接和数据根。 |
+| `Client` | 选择服务器、登录、选角与重连编排。使用纯 C# 模块，无业务存储。 |
+| `UI` | 控件、输入、订阅和状态显示。LoginPanel 是开发入口，登录后列出当前账号角色，可选角或输入新名字创角。EnterAsync 等待 GateClient.OnGameEntered 完成模块重置，再查询角色和校时。断开连接后可重新登录。 |
+| `Battle`、`View` | 战斗视图接入和角色、相机、音效、特效表现。权威状态由 Host 更新，视图读取 Slave。 |
+| `Assets/Art` | Unity 导入的美术资源。可编辑源稿放在游戏根目录 Artist。 |
+| `Assets/Plugins/Library` | 由 __Game__.Client.UnityAssets 构建交付。禁止放入服务端 DLL 或直接修改产物。 |
+
+首次构建、开发账号和服务配置见[工程指南](../AGENTS.md)。不要将登录令牌写入场景、资源包或项目配置。

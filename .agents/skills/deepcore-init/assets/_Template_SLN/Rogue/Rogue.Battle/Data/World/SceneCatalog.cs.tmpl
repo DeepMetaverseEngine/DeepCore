@@ -1,0 +1,21 @@
+using System.IO;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Battle;
+
+public static class SceneCatalog
+{
+    public static T_Scene RequireScene(this __Game__DataCenter center, int id)
+    {
+        if (!center.Scenes.TryGetValue(id, out var row) || !row.HasTitle(id))
+            throw new InvalidDataException($"T_Scene.xlsx/Scenes requires a title for SceneId={id}.");
+        return row;
+    }
+
+    public static string SceneTitle(this __Game__DataCenter center, SceneData scene)
+    {
+        var row = center.RequireScene(scene.ID);
+        return scene.Abilities.TryGetComponentAs<SceneLabelAbility>(out var label) && label.IncludeId
+            ? $"{row.SceneId} · {row.Title}" : row.Title;
+    }
+}

@@ -1,0 +1,15 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace __Game__.Client.Common.Chat;
+
+/// <summary>Host-owned transport; requests and notifications contain detached, authenticated views.</summary>
+public interface IChatClientApi<TMessage> where TMessage : class
+{
+    Task<ChatSendResult<TMessage>> SendAsync(ChatSendRequest request, CancellationToken cancellationToken);
+    Task<ChatHistoryResult<TMessage>> GetHistoryAsync(string channelId, string? beforeMessageId, CancellationToken cancellationToken);
+    IDisposable Subscribe(Func<TMessage, Task> observer);
+}
+
+public interface IChatClientApi : IChatClientApi<ChatMessage> { }

@@ -1,0 +1,8 @@
+namespace __Game__.Server.Common;
+
+// Role identities come from the authenticated service, never the request body.
+public interface IRoleStore<T>
+{
+    Task<T> ReadAsync(string roleId, CancellationToken cancellationToken);
+    Task SaveAsync(string roleId, T value, CancellationToken cancellationToken);
+}

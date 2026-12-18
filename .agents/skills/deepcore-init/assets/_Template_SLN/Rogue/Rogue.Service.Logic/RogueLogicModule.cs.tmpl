@@ -1,0 +1,20 @@
+using DeepCrystal.ORM;
+using DeepCrystal.RPC;
+using Gate.Server.Protocol;
+using Gate.Server.Service.Logic;
+using __Game__.Battle;
+
+namespace __Game__.Service.Logic;
+
+public abstract class __Game__LogicModule : MMOLogicModule<__Game__LogicService>, ILogicModule
+{
+    protected __Game__LogicModule(__Game__LogicService service) : base(service) { }
+
+    protected IRemoteService Session => Service.Session;
+    protected static __Game__DataCenter DataCenter => (__Game__DataCenter)DataRoot.DataCenter;
+
+    public virtual Task OnClientEnterGameAsync() => Task.CompletedTask;
+    public virtual Task OnSessionDisconnectAsync(SessionDisconnectNotify notify) => Task.CompletedTask;
+    public virtual Task OnSessionReconnectAsync(SessionReconnectNotify notify) => Task.CompletedTask;
+    public virtual void OnSaveData(IObjectTransaction transaction) { }
+}

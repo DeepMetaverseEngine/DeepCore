@@ -50,9 +50,9 @@ flowchart TD
 | `Rogue.Core` 的编辑器数据扩展 | `DeepMetaGame.Data/ZoneDataFactory.cs`、`Template/` 下的模板 | 项目共享战斗数据、`RegistPropertiesType`。Rogue 示例为 `Rogue.Battle/Data/RogueZoneDataFactory.cs` |
 | `Rogue.Core.Host` | `DeepMetaGame.Host/ZoneHostFactory.cs`、`InstanceZoneFormula.cs` | 宿主工厂与具体玩法。Rogue 示例为 `Rogue.BattleHost/Host/RogueZoneHostFactory.cs` |
 | `Rogue.Core.Slave` | `DeepMetaGame.Slave/ZoneSlaveFactory.cs`、`Runtime/AbstractBattle.cs` | 项目 Slave 工厂和显示订阅。Rogue 示例为 `Rogue.Battle/Slave/RogueZoneSlaveFactory.cs` |
-| `Rogue.Gen`、`Rogue.GenClient` | `DeepTools.CodeGen` 与项目选定的输入类型 | 生成程序、客户端和服务端实际引用的生成程序集。也可共享一份生成代码 |
+| `Rogue.Gen`、`Rogue.GenClient` | `DeepTools.CodeGen` 与项目选定的输入类型 | 共享类型放在协议层。两端分别生成编解码器，ORM 仅进入服务端 |
 | `Rogue.Win32Editor`、`SimpleBattleRoot` | 发行版编辑器 DLL、`DeepMetaGame.UnityAssets` 中的启动脚本 | `GameEditorLauncher.Main` 的调用方、项目引导类、预览配置 |
 
-这些项目名只作查找示范。其他游戏可从[随库提供的工厂](../../deepcore-init/assets/workspace/__Game__SLN/__Game__/__Game__.Battle/BattleFactories.cs)和[编辑器启动程序](../../deepcore-init/assets/workspace/__Game__SLN/__Game__/__Game__.Win32Editor/Program.cs)读到同样的职责。`__Game__` 是初始化时替换的名称。
+这些项目名只作查找示范。其他游戏可从[初始化技能](../../deepcore-init/SKILL.md)进入[模板清单](../../deepcore-init/assets/init.json)。从[战斗开发规范](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle/AGENTS.md.tmpl)看战斗工厂与扩展，从[编辑器入口](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)追踪启动流程。生成后以新工程中展开的文件为准。
 
 **练习**　给一个单位新增可调的减速倍率。先查已有 Buff 与模板字段，再决定是否新加属性。新增属性时，依次验证编辑器可写回、Host 实际速度改变、Slave 位置更新、状态到期恢复。只有需要跨局保留的成长才继续追到角色服务。详见[战斗扩展](../../deepcore-battle-extension/SKILL.md)。

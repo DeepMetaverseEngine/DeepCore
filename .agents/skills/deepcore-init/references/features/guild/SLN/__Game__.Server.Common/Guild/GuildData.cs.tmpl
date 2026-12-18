@@ -1,0 +1,113 @@
+using DeepCore;
+using DeepCore.ORM;
+
+namespace __Game__.Server.Common.Guild;
+
+public enum GuildRole { Member, Officer, Leader }
+
+[Flags]
+public enum GuildPermission { None = 0, Edit = 1, Approve = 2, Invite = 4, Kick = 8, Appoint = 16, Dissolve = 32 }
+
+public enum GuildStatus
+{
+    Success, NotFound, AlreadyMember, NotMember, Forbidden, Full, ApprovalRequired,
+    ApplicationNotFound, InvitationNotFound, InvitationExpired, JoinRejected,
+    RoleLimitReached, LeaderMustTransfer, InvalidOperation, DuplicateId
+}
+
+[PersistType]
+public class GuildMemberData : IObjectMapping
+{
+    [PersistField] public string UserId = string.Empty;
+    [PersistField] public GuildRole Role;
+    [PersistField] public long JoinedAtUtcTicks;
+    public DateTime JoinedAtUtc { get => new(JoinedAtUtcTicks, DateTimeKind.Utc); set => JoinedAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class GuildApplicationData : IObjectMapping
+{
+    [PersistField] public string UserId = string.Empty;
+    [PersistField] public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class GuildInvitationData : IObjectMapping
+{
+    [PersistField] public string UserId = string.Empty;
+    [PersistField] public string InviterId = string.Empty;
+    [PersistField] public long CreatedAtUtcTicks;
+    [PersistField] public long ExpiresAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    public DateTime ExpiresAtUtc { get => new(ExpiresAtUtcTicks, DateTimeKind.Utc); set => ExpiresAtUtcTicks = value.Ticks; }
+}
+
+[PersistType]
+public class GuildData<TMember, TApplication, TInvitation> : IObjectMapping
+    where TMember : GuildMemberData where TApplication : GuildApplicationData where TInvitation : GuildInvitationData
+{
+    [PersistField] public string Id = string.Empty;
+    [PersistField] public string Name = string.Empty;
+    [PersistField] public string Notice = string.Empty;
+    [PersistField] public string LeaderId = string.Empty;
+    [PersistField] public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    [PersistField] public bool RequiresApproval;
+    [PersistField] public int MemberLimit;
+    [PersistField] public HashMap<string, TMember> Members = new();
+    [PersistField] public HashMap<string, TApplication> Applications = new();
+    [PersistField] public HashMap<string, TInvitation> Invitations = new();
+}
+
+public class GuildData : GuildData<GuildMemberData, GuildApplicationData, GuildInvitationData> { }
+
+/// <summary>每个存储对应一个独立工会范围；工会数据与角色所属索引一起原子提交。</summary>
+[PersistType]
+public class GuildState<TGuild> : IObjectMapping where TGuild : class, IObjectMapping
+{
+    [PersistField] public long Revision;
+    [PersistField] public HashMap<string, TGuild> Guilds = new();
+    [PersistField] public HashMap<string, string> Memberships = new();
+}
+
+public class GuildResult<TGuild> where TGuild : class
+{
+    public GuildStatus Status { get; }
+    public TGuild? Guild { get; }
+    public bool Succeeded => Status == GuildStatus.Success;
+    public GuildResult(GuildStatus status, TGuild? guild = null) { Status = status; Guild = guild; }
+}
+
+public class GuildOptions
+{
+    public int MemberLimit { get; set; } = 50;
+    public int OfficerLimit { get; set; } = 3;
+    public TimeSpan InvitationLifetime { get; set; } = TimeSpan.FromDays(7);
+}
+
+/// <summary>工厂每次返回新对象。工厂和策略可能因存储条件竞争而重试，不得进行外部 IO。</summary>
+public class GuildDataFactory<TGuild, TMember, TApplication, TInvitation>
+    where TGuild : GuildData<TMember, TApplication, TInvitation>, new()
+    where TMember : GuildMemberData, new()
+    where TApplication : GuildApplicationData, new()
+    where TInvitation : GuildInvitationData, new()
+{
+    public virtual TGuild CreateGuild() => new();
+    public virtual TMember CreateMember() => new();
+    public virtual TApplication CreateApplication() => new();
+    public virtual TInvitation CreateInvitation() => new();
+}
+
+public class GuildPolicy<TGuild, TMember, TApplication, TInvitation>
+    where TGuild : GuildData<TMember, TApplication, TInvitation>
+    where TMember : GuildMemberData where TApplication : GuildApplicationData where TInvitation : GuildInvitationData
+{
+    public virtual bool CanJoin(TGuild guild, string userId) => true;
+    public virtual bool HasPermission(TGuild guild, TMember member, GuildPermission permission)
+    {
+        if (member.Role == GuildRole.Leader) return true;
+        var allowed = GuildPermission.Approve | GuildPermission.Invite | GuildPermission.Kick;
+        return member.Role == GuildRole.Officer && (allowed & permission) == permission;
+    }
+}

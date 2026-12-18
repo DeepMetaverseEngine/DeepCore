@@ -1,0 +1,10 @@
+using DeepCrystal.RPC;
+using Gate.Server.Launcher;
+
+namespace __Game__.ServerMain;
+
+// The MMO launcher starts AreaManager, Area, Gate and the two Connect listeners once.
+public sealed class __Game__LauncherService : MMOLauncherService
+{
+    public __Game__LauncherService(ServiceStartInfo start) : base(start) { }
+}

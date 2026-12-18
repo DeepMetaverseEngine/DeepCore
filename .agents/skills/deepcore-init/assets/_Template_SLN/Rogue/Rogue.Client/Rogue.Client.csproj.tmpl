@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Client.Common/__Game__.Client.Common.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Client/__Game__.Gen.Client.csproj" />
+    <ProjectReference Include="../__Game__.BattleHost/__Game__.BattleHost.csproj" />
+    <ProjectReference Include="$(CoreRoot)MMO.Client/MMO.Client.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepCore.Net/DeepCore.Net.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepCore.Template.NewtonJson/DeepCore.Template.NewtonJson.csproj" />
+  </ItemGroup>
+</Project>

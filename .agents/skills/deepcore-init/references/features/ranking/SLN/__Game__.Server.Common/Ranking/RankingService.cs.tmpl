@@ -1,0 +1,251 @@
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.Ranking;
+
+/// <summary>
+/// 使用完整 long 精度，按分数降序、UTC 更新时间升序、主体 ID 的 ordinal 顺序排列。
+/// 查询、个人名次和结算使用同一排序。读取范围为一个榜单赛季，写入只标记变动条目。
+/// 使用原生 Mapping 条件事务；同一个 key 只属于一个榜单赛季。
+/// </summary>
+public class RankingService<TEntry> where TEntry : RankingEntryData, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly string boardId;
+    private readonly string seasonId;
+    private readonly long? minimumScore;
+    private readonly RankingDataFactory<TEntry> factory;
+    private readonly Func<DateTime> clock;
+
+    public RankingService(string key, IMappingAdapter adapter, IConditions conditions, string boardId, string seasonId = "",
+        RankingOptions? options = null, RankingDataFactory<TEntry>? factory = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+    {
+        Required(key, nameof(key));
+        this.key = key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        Required(boardId, nameof(boardId));
+        this.boardId = boardId;
+        this.seasonId = seasonId ?? throw new ArgumentNullException(nameof(seasonId));
+        minimumScore = options?.MinimumScore;
+        this.factory = factory ?? new();
+        this.clock = utcNow ?? (() => DateTime.UtcNow);
+    }
+
+    /// <summary>updateData 修改派生字段，可能因条件竞争重试，不得进行外部 IO。</summary>
+    public Task<RankingResult<TEntry>> SetAsync(string subjectId, long score, Action<TEntry>? updateData = null, CancellationToken cancellationToken = default)
+        => Write(subjectId, _ => score, updateData, cancellationToken);
+
+    /// <summary>不存在的条目从 initialScore 起算后加上 delta；溢出抛出异常且不提交。</summary>
+    public Task<RankingResult<TEntry>> AddAsync(string subjectId, long delta, long initialScore = 0,
+        Action<TEntry>? updateData = null, CancellationToken cancellationToken = default)
+        => Write(subjectId, entry => checked((entry?.Score ?? initialScore) + delta), updateData, cancellationToken);
+
+    public Task<RankingResult<TEntry>> RemoveAsync(string subjectId, CancellationToken cancellationToken = default)
+    {
+        Required(subjectId, nameof(subjectId));
+        return MutateAsync(mapping =>
+        {
+            var state = mapping.Data;
+            if (state.ClosedAtUtc.HasValue) return new RankingResult<TEntry>(RankingStatus.Closed);
+            if (!state.Entries.TryGetValue(subjectId, out var entry)) return new RankingResult<TEntry>(RankingStatus.NotFound);
+            var result = new RankingResult<TEntry>(RankingStatus.Success, XmlUtil.CloneObject(entry));
+            mapping.Entries.Remove(subjectId);
+            mapping.Changed = true;
+            return result;
+        }, cancellationToken);
+    }
+
+    public Task<RankedEntry<TEntry>?> RankAsync(string subjectId, CancellationToken cancellationToken = default)
+    {
+        Required(subjectId, nameof(subjectId));
+        return ReadAsync(state =>
+        {
+            CheckScope(state);
+            var entries = Ordered(state);
+            var index = entries.FindIndex(e => string.Equals(e.SubjectId, subjectId, StringComparison.Ordinal));
+            return index < 0 ? null : new RankedEntry<TEntry>(index + 1, XmlUtil.CloneObject(entries[index]));
+        }, cancellationToken);
+    }
+
+    /// <summary>offset 从 0 开始，返回名次从 1 开始。</summary>
+    public Task<List<RankedEntry<TEntry>>> PageAsync(int offset, int count, CancellationToken cancellationToken = default)
+    {
+        if (offset < 0 || count < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        return ReadAsync(state =>
+        {
+            CheckScope(state);
+            return Ordered(state).Skip(offset).Take(count)
+                .Select((entry, index) => new RankedEntry<TEntry>(offset + index + 1, XmlUtil.CloneObject(entry))).ToList();
+        }, cancellationToken);
+    }
+
+    public Task<List<RankedEntry<TEntry>>> TopAsync(int count, CancellationToken cancellationToken = default) => PageAsync(0, count, cancellationToken);
+
+    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+        => ReadAsync(state => { CheckScope(state); return state.ClosedAtUtc.HasValue ? state.ClosedEntries.Count : state.Entries.Count; }, cancellationToken);
+
+    /// <summary>分数区间包含两个端点；排除条目不改变其余条目的全局名次。</summary>
+    public Task<List<RankedEntry<TEntry>>> ScoreRangeAsync(long minimum, long maximum, IEnumerable<string>? excluded = null, CancellationToken cancellationToken = default)
+    {
+        if (minimum > maximum) throw new ArgumentException("Minimum exceeds maximum.", nameof(minimum));
+        var exclusions = new HashSet<string>(excluded ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        return ReadAsync(state =>
+        {
+            CheckScope(state);
+            return Ordered(state).Select((entry, index) => new RankedEntry<TEntry>(index + 1, entry))
+                .Where(row => row.Entry.Score >= minimum && row.Entry.Score <= maximum && !exclusions.Contains(row.Entry.SubjectId))
+                .Select(row => new RankedEntry<TEntry>(row.Rank, XmlUtil.CloneObject(row.Entry))).ToList();
+        }, cancellationToken);
+    }
+
+    /// <summary>无放回均匀抽样。随机操作在读取完成后执行，不进入可能重试的存储回调。</summary>
+    public async Task<List<RankedEntry<TEntry>>> RandomInScoreRangeAsync(long minimum, long maximum, int count,
+        IEnumerable<string>? excluded = null, CancellationToken cancellationToken = default)
+    {
+        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        var candidates = await ScoreRangeAsync(minimum, maximum, excluded, cancellationToken).ConfigureAwait(false);
+        var take = Math.Min(count, candidates.Count);
+        using var random = System.Security.Cryptography.RandomNumberGenerator.Create();
+        for (var index = 0; index < take; index++)
+        {
+            var selected = index + Next(random, candidates.Count - index);
+            var temp = candidates[index]; candidates[index] = candidates[selected]; candidates[selected] = temp;
+        }
+        return candidates.Take(take).ToList();
+    }
+
+    /// <summary>原子关闭写入并持久化完整有序结算；重复调用返回最初的结算快照。</summary>
+    public Task<RankingSeasonSnapshot<TEntry>> CloseSeasonAsync(CancellationToken cancellationToken = default)
+    {
+        var now = clock();
+        return MutateAsync(mapping =>
+        {
+            var state = mapping.Data;
+            if (!state.ClosedAtUtc.HasValue)
+            {
+                var settlement = Ordered(state).Select(entry => XmlUtil.CloneObject(entry)).ToList();
+                mapping.SetField(nameof(state.ClosedEntries), settlement);
+                mapping.SetField(nameof(state.ClosedAtUtcTicks), now.Ticks);
+                mapping.SetField(nameof(state.IsClosed), true);
+                mapping.Changed = true;
+            }
+            return Snapshot(state);
+        }, cancellationToken);
+    }
+
+    public Task<RankingSeasonSnapshot<TEntry>?> GetSeasonSnapshotAsync(CancellationToken cancellationToken = default)
+        => ReadAsync(state => { CheckScope(state); return state.ClosedAtUtc.HasValue ? Snapshot(state) : null; }, cancellationToken);
+
+    private Task<RankingResult<TEntry>> Write(string subjectId, Func<TEntry?, long> scoreFactory, Action<TEntry>? updateData, CancellationToken token)
+    {
+        Required(subjectId, nameof(subjectId));
+        var now = clock();
+        return MutateAsync(mapping =>
+        {
+            var state = mapping.Data;
+            if (state.ClosedAtUtc.HasValue) return new RankingResult<TEntry>(RankingStatus.Closed);
+            state.Entries.TryGetValue(subjectId, out var current);
+            var score = scoreFactory(current);
+            if (minimumScore.HasValue && score < minimumScore.Value) return new RankingResult<TEntry>(RankingStatus.BelowMinimum);
+            var entry = current ?? factory.CreateEntry();
+            updateData?.Invoke(entry);
+            entry.SubjectId = subjectId; entry.Score = score; entry.UpdatedAtUtc = now;
+            if (current == null) mapping.Entries.Add(subjectId, entry);
+            else mapping.Entries.SetFieldDirty(subjectId);
+            mapping.Changed = true;
+            return new RankingResult<TEntry>(RankingStatus.Success, XmlUtil.CloneObject(entry));
+        }, token);
+    }
+
+    private async Task<TResult> ReadAsync<TResult>(Func<RankingState<TEntry>, TResult> read, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var mapping = new BoardMapping(key, executor, adapter);
+        var state = await mapping.LoadDataAsync().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return read(state ?? new RankingState<TEntry>());
+    }
+
+    private async Task<TResult> MutateAsync<TResult>(Func<BoardMapping, TResult> mutation, CancellationToken token)
+    {
+        for (var attempt = 0; attempt < 128; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            using var mapping = new BoardMapping(key, executor, adapter);
+            var existing = await mapping.LoadDataAsync().ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var revision = existing?.Revision ?? 0;
+            if (existing == null) mapping.Data = new RankingState<TEntry> { BoardId = boardId, SeasonId = seasonId };
+            CheckScope(mapping.Data);
+            var result = mutation(mapping);
+            if (!mapping.Changed) return result;
+            mapping.SetField(nameof(RankingState<TEntry>.Revision), checked(revision + 1));
+            var condition = existing == null ? conditions.KeyNotExists(key) : conditions.HashEqual(key, nameof(RankingState<TEntry>.Revision), revision);
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor, condition);
+            mapping.BatchFlush(transaction);
+            token.ThrowIfCancellationRequested();
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // 原生条件失败会取消整个队列；只处理同事务探针也被取消的情况。
+                token.ThrowIfCancellationRequested();
+            }
+            // BatchFlush 已消费脏标记，竞争失败后必须丢弃 Mapping 并重新读取。
+            await Task.Delay(Math.Min(attempt + 1, 10), token).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Ranking board remained busy after 128 transaction attempts.");
+    }
+
+    private sealed class BoardMapping : MappingReference<RankingState<TEntry>>
+    {
+        public bool Changed;
+        public BoardMapping(string key, ITaskExecutor executor, IMappingAdapter adapter) : base(key, executor, adapter) { }
+        public MappingDictionary<string, TEntry, MappingReference<TEntry>> Entries
+            => (MappingDictionary<string, TEntry, MappingReference<TEntry>>)GetMappingField(nameof(RankingState<TEntry>.Entries));
+    }
+
+    private void CheckScope(RankingState<TEntry> state)
+    {
+        if (state.BoardId != null && (!string.Equals(state.BoardId, boardId, StringComparison.Ordinal) || !string.Equals(state.SeasonId, seasonId, StringComparison.Ordinal)))
+            throw new InvalidOperationException("The mapping key belongs to a different board or season. Supply a separate key for each scope.");
+    }
+
+    private static List<TEntry> Ordered(RankingState<TEntry> state)
+        => state.ClosedAtUtc.HasValue ? state.ClosedEntries.ToList() : state.Entries.Values
+            .OrderByDescending(entry => entry.Score).ThenBy(entry => entry.UpdatedAtUtc).ThenBy(entry => entry.SubjectId, StringComparer.Ordinal).ToList();
+
+    private RankingSeasonSnapshot<TEntry> Snapshot(RankingState<TEntry> state)
+        => new(boardId, seasonId, state.ClosedAtUtc!.Value, state.ClosedEntries
+            .Select((entry, index) => new RankedEntry<TEntry>(index + 1, XmlUtil.CloneObject(entry))).ToList());
+
+    private static int Next(System.Security.Cryptography.RandomNumberGenerator random, int maximum)
+    {
+        // 拒绝采样避免取模偏差，并支持全部正 Int32 范围。
+        var bytes = new byte[4];
+        var limit = uint.MaxValue - (uint.MaxValue % (uint)maximum);
+        uint value;
+        do { random.GetBytes(bytes); value = BitConverter.ToUInt32(bytes, 0); } while (value >= limit);
+        return (int)(value % (uint)maximum);
+    }
+
+    private static void Required(string value, string name) { if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Value is required.", name); }
+}
+
+public class RankingService : RankingService<RankingEntryData>
+{
+    public RankingService(string key, IMappingAdapter adapter, IConditions conditions, string boardId, string seasonId = "",
+        RankingOptions? options = null, RankingDataFactory<RankingEntryData>? factory = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+        : base(key, adapter, conditions, boardId, seasonId, options, factory, utcNow, executor) { }
+}

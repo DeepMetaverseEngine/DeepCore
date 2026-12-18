@@ -1,0 +1,51 @@
+using System;
+using System.IO;
+using DeepCore;
+using DeepCore.Game3D.Host.ZoneRuntime;
+using DeepCore.Template.NewtonJson;
+using DeepMetaGame.Data;
+using __Game__.Battle;
+using __Game__.Generated.Client;
+
+using __Game__.Battle.Host;
+using __Game__.Battle.Host.Unit;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+using DeepMetaGame.Data.ZoneEditor;
+
+internal static class BattleCheck
+{
+    public static void Run(EditorTemplates templates, int sceneId)
+    {
+        var host = new __Game__ZoneHostFactory();
+        var slave = new __Game__ZoneSlaveFactory();
+        if (!templates.ListScenes().Contains(sceneId))
+            throw new InvalidDataException($"Scene {sceneId} is missing from scenes/dir.list.");
+        var scene = templates.LoadScene(sceneId);
+        if (scene == null || !scene.TryGetStartTestUnit(templates.Templates, out _, out _, out var unit))
+            throw new InvalidDataException($"Scene {sceneId} needs a spawn region and a test actor.");
+        var start = new BattleStartInfo { SceneId = scene.ID, ActorTemplateId = unit.ID };
+        using var battle = host.CreateBattle(templates, scene, slave, start);
+        battle.Start();
+        for (int frame = 0; frame < 120 && battle.Layer.Actor == null; frame++)
+        {
+            battle.BeginUpdate(16);
+            battle.Update();
+        }
+        if (battle.Zone is not __Game__Zone zone || battle is not LocalBattleSinglePlay single
+            || single.ActorPlayer is not __Game__Player
+            || battle.Layer is not __Game__ZoneSlave layer || layer.Actor?.TemplateID != unit.ID)
+            throw new InvalidOperationException("Player did not reach both Host and Slave.");
+        Console.WriteLine($"PASS: scene {scene.ID}, Host and Slave actor {unit.ID}.");
+        layer.QueryScene(1);
+        for (int frame = 0; frame < 120 && layer.LastSequence != 1; frame++)
+        {
+            battle.BeginUpdate(16);
+            battle.Update();
+        }
+        if (layer.LastSequence != 1 || layer.SceneId != start.SceneId ||
+            ((__Game__DataCenter)layer.DataCenter).SceneTitle(scene) != zone.Title)
+            throw new InvalidOperationException("Scene query or table lookup failed.");
+        Console.WriteLine($"PASS: __Game__ZoneSlave -> __Game__Zone -> __Game__ZoneSlave, scene {layer.SceneId} = {zone.Title}.");
+    }
+}

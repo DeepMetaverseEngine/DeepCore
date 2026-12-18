@@ -1,0 +1,21 @@
+using DeepCore.Protocol;
+using __Game__.Protocol;
+
+namespace __Game__.Client.Modules;
+
+public sealed class ClientSignInModule : __Game__ClientModule
+{
+    public ClientSignInModule(__Game__GateClient client) : base(client) { }
+    public SignInSnapshot State { get; private set; }
+    public event Action<SignInSnapshot> Changed;
+    protected override void ClearState() => State = null;
+    public Task<SignInSnapshot> QueryAsync() => UpdateAsync(new QuerySignIn());
+    public Task<SignInSnapshot> ClaimAsync() => UpdateAsync(new ClaimSignIn());
+
+    private async Task<SignInSnapshot> UpdateAsync(Request request)
+    {
+        State = (await SendAsync<SignInResponse>(request)).State ?? throw new InvalidDataException("Missing sign-in state.");
+        Changed?.Invoke(State);
+        return State;
+    }
+}

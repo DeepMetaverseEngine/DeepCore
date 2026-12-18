@@ -1,0 +1,20 @@
+# __Game__.Server.Main 启动工程
+
+目录名为 `__Game__.Server.Main`，[项目文件](__Game__.ServerMain.csproj)和程序集使用 `__Game__.ServerMain`。这是 net10.0 可执行程序。直接引用 [Server 类库](../__Game__.Server/AGENTS.md) 与 [Service.Logic](../__Game__.Service.Logic/__Game__LogicService.cs)，并负责选择本次进程的服务实现。
+
+| 入口 | 职责 |
+| --- | --- |
+| [Program.cs](Program.cs) | 初始化反射、数据加载器、ORM 和服务列表，找到 GameEditor，连接退出信号并进入主循环。 |
+| [ServerSettings](Configuration/ServerSettings.cs) | 读取进程环境与目录参数。开发连接串、令牌和数据库配置不写入共享协议、源码或日志。 |
+| [GateMainLoop](__Game__GateMainLoop.cs) | 绑定客户端与服务端管理器、两套 codec、战斗数据工厂、监听地址、认证工厂和服务类型。Gate 对外使用 Gen.Client，内部 RPC 使用 Gen.Server。 |
+| [Launcher](__Game__LauncherService.cs) | 保留 MMOLauncherService 创建 AreaManager、Area、Gate 和 Connect 的流程。新独立服务按需增加项目引用、类型映射及启动与关闭处理。 |
+| [Gate](__Game__GateService.cs) | 处理初始连接与令牌分派。先调用基类更新 Connect 状态，开发服只在首个 Connector 就绪时开启，后续心跳不能覆盖关服通知。需要登录前换码时扩展 Acceptor_CreateViewSession，其他消息继续交给框架。提供方与验证器实现在 Server。 |
+| [Session](__Game__SessionService.cs) | 使用 Server 注册的映射检查账号索引、快照和角色主数据，再交给基类处理进入、切换与重连。保留 MMOSessionService 对 Area 的路由。 |
+
+其他进程入口可以构造 ServerSettings 并复用公开的 __Game__GateMainLoop。控制台使用 FromEnvironment 选择开发身份验证器。接入正式身份服务时传入自己的 __Game__ServerConfig 工厂，并完成与 Program 相同的反射、模板和 ORM 初始化。
+
+## 新功能放在哪里
+
+新增角色请求和响应时，按[解决方案指南](../AGENTS.md)添加 Client 与 Service.Logic 的成对模块。模块复用 Server 的服务能力。仅新增独立服务或更换启动实现时才需要改主循环。
+
+开发环境、启动命令和联机验收见[根指南](../../../AGENTS.md)。正式部署时更换身份提供方、服务目录、网络与存储配置。不要把运营凭据、证书、游戏资源或本机数据库进程管理脚本打进工程模板。

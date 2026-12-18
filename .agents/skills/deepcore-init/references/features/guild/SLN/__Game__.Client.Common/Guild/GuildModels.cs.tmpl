@@ -1,0 +1,119 @@
+namespace __Game__.Client.Common.Guild;
+
+public enum GuildRole { Member, Officer, Leader }
+
+public enum GuildStatus
+{
+    Success, NotFound, AlreadyMember, NotMember, Forbidden, Full, ApprovalRequired,
+    ApplicationNotFound, InvitationNotFound, InvitationExpired, JoinRejected,
+    RoleLimitReached, LeaderMustTransfer, InvalidOperation, DuplicateId
+}
+
+/// <summary>公开工会摘要，不包含成员、申请和邀请等内部信息。</summary>
+public class GuildSummaryView
+{
+    public string Id = string.Empty;
+    public string Name = string.Empty;
+    public string Notice = string.Empty;
+    public string LeaderId = string.Empty;
+    public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    public bool RequiresApproval;
+    public int MemberLimit;
+    public int MemberCount;
+}
+
+public class GuildMemberView
+{
+    public string UserId = string.Empty;
+    public GuildRole Role;
+    public long JoinedAtUtcTicks;
+    public DateTime JoinedAtUtc { get => new(JoinedAtUtcTicks, DateTimeKind.Utc); set => JoinedAtUtcTicks = value.Ticks; }
+}
+
+public class GuildApplicationView
+{
+    public string UserId = string.Empty;
+    public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+public class GuildInvitationView
+{
+    public string UserId = string.Empty;
+    public string InviterId = string.Empty;
+    public long CreatedAtUtcTicks;
+    public long ExpiresAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    public DateTime ExpiresAtUtc { get => new(ExpiresAtUtcTicks, DateTimeKind.Utc); set => ExpiresAtUtcTicks = value.Ticks; }
+}
+
+/// <summary>当前认证玩家自己的工会详情；宿主按玩家权限裁剪申请和邀请。</summary>
+public class GuildView<TMember, TApplication, TInvitation> : GuildSummaryView
+    where TMember : GuildMemberView
+    where TApplication : GuildApplicationView
+    where TInvitation : GuildInvitationView
+{
+    public Dictionary<string, TMember> Members = new(StringComparer.Ordinal);
+    public Dictionary<string, TApplication> Applications = new(StringComparer.Ordinal);
+    public Dictionary<string, TInvitation> Invitations = new(StringComparer.Ordinal);
+}
+
+public class GuildView : GuildView<GuildMemberView, GuildApplicationView, GuildInvitationView> { }
+
+public class GuildCreateRequest
+{
+    public string Name = string.Empty;
+    public string Notice = string.Empty;
+    public bool RequiresApproval;
+}
+
+public class GuildEditRequest
+{
+    public string GuildId = string.Empty;
+    public string Notice = string.Empty;
+    public bool RequiresApproval;
+}
+
+/// <summary>HasMyGuild 为 true 表示携带权威自身状态；MyGuild 为空表示当前没有工会。</summary>
+public class GuildResult<TGuild> where TGuild : GuildSummaryView
+{
+    public GuildStatus Status;
+    public bool HasMyGuild;
+    public TGuild? MyGuild;
+}
+
+/// <summary>通知只使缓存失效，不凭通知推断加入、退出或管理权限。</summary>
+public class GuildChangedNotification
+{
+    public string? GuildId;
+}
+
+/// <summary>所有操作的 actor 由宿主认证会话绑定；管理权限必须由服务端验证。</summary>
+public interface IGuildClientApi<TGuild, TSummary>
+    where TGuild : GuildSummaryView
+    where TSummary : GuildSummaryView
+{
+    Task<TSummary?> GetSummaryAsync(string guildId, CancellationToken cancellationToken = default);
+    Task<List<TSummary>> ListAsync(int offset, int count, CancellationToken cancellationToken = default);
+    Task<TGuild?> GetMyGuildAsync(CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> CreateAsync(GuildCreateRequest request, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> EditAsync(GuildEditRequest request, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> ApplyAsync(string guildId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> ReviewApplicationAsync(string guildId, string userId, bool accept, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> InviteAsync(string guildId, string userId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> RespondToInvitationAsync(string guildId, bool accept, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> JoinAsync(string guildId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> QuickJoinAsync(CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> LeaveAsync(string guildId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> KickAsync(string guildId, string userId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> AppointAsync(string guildId, string userId, GuildRole role, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> TransferLeadershipAsync(string guildId, string userId, CancellationToken cancellationToken = default);
+    Task<GuildResult<TGuild>> DissolveAsync(string guildId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>可选通知来源；释放订阅后宿主应停止投递。</summary>
+public interface IGuildClientNotifications
+{
+    IDisposable Subscribe(Func<GuildChangedNotification, Task> handler);
+}

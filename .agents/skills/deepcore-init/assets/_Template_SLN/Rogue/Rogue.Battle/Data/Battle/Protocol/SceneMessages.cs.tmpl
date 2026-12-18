@@ -1,0 +1,32 @@
+using DeepCore.IO;
+using DeepMetaGame.Data.Message;
+
+namespace __Game__.Battle;
+
+// The sender can ask for information but cannot choose the authoritative scene.
+[MessageType(BattleIds.QueryScene)]
+public sealed class QuerySceneAction : BattleAction
+{
+    public int Sequence;
+    public override void WriteExternal(IOutputStream output) => output.PutS32(Sequence);
+    public override void ReadExternal(IInputStream input) => Sequence = input.GetS32();
+    protected override void OnDisposing() => Sequence = 0;
+}
+
+[MessageType(BattleIds.SceneInfo)]
+public sealed class SceneInfoNotify : ZoneNotify
+{
+    public int Sequence;
+    public int SceneId;
+    public override void WriteExternal(IOutputStream output)
+    {
+        output.PutS32(Sequence);
+        output.PutS32(SceneId);
+    }
+    public override void ReadExternal(IInputStream input)
+    {
+        Sequence = input.GetS32();
+        SceneId = input.GetS32();
+    }
+    protected override void OnDisposing() => Sequence = SceneId = 0;
+}

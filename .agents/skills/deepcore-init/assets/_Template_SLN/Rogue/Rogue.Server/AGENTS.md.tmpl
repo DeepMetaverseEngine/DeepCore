@@ -1,0 +1,22 @@
+# __Game__.Server 服务端类库
+
+[本工程](__Game__.Server.csproj)使用 netstandard2.1，供 [Server.Main](../__Game__.Server.Main/AGENTS.md) 和 [角色 Logic](../__Game__.Service.Logic/__Game__LogicService.cs) 共同引用。它不引用启动工程、具体 Service 或游戏 Client。双端编解码和 ORM 由 Gen.Client 与 Gen.Server 提供。Unity 不接收本程序集。
+
+## 修改入口
+
+| 需求 | 具体做法 |
+| --- | --- |
+| 修改身份验证 | [管理器](__Game__GateServerManager.cs)继承 MMOServerManager。启动工程把 PassportManager 的工厂传给[服务配置](__Game__ServerConfig.cs)。Gate 初始化时通过 CreatePassport 调用工厂。开发阶段使用 [DevelopmentPassport](DevelopmentPassport.cs)。正式渠道由这里实现验证，在启动工程选择提供方、读取凭据。 |
+| 添加或修改服务器 | 双端从 [Protocol.Data 的列表](../__Game__.Protocol.Data/__Game__ServerList.cs)读取公开地址和区服编号。[ServerList 分部](__Game__GateServerManager.ServerList.cs)按 RealmID 加载并校验客户端选择的区服。服务器列表中禁止放入密钥和数据库配置。 |
+| 扩展角色及快照 | [Mapping 分部](__Game__GateServerManager.Mapping.cs)在 CreateMapping 注入项目映射工厂。使用框架的角色与快照键、当前服务执行器和 Gen.Server 生成的 ServerRoleDataMapping、RoleSnapMapping。Session 和 Logic 调用同一组工厂。 |
+| 扩展战斗节点 | [Battle 分部](__Game__GateServerManager.Battle.cs)将 Area 的建区请求转给 [BattleHost](../__Game__.BattleHost/AGENTS.md)。实体和玩法的分派由战斗工厂维护。 |
+| 统一服务时间 | [TimeUtil](TimeUtil.cs)提供 UTC 时间与毫秒时间戳。[TimeModule](../__Game__.Service.Logic/Modules/TimeModule.cs)回传服务器时间，由客户端计算网络延迟和时差。 |
+| 服务间发布与订阅 | [BusChannel](BusChannel.cs)与服务实例绑定，首次使用时创建 IChannel，由当前服务回收。用同一个委托订阅和退订，跨服务消息按需放在 Protocol.Server。业务主题由接入模块定义。 |
+
+### 角色扩展示例
+
+1. 先决定新字段的读者。客户端也读取的角色快照在 Protocol.Data 定义，纯服务端记录放在 Protocol.Server。持久化由 Gen.Server 按标记生成。
+2. 需要项目派生角色时，在 Mapping 分部成对扩展 `CreateRoleData`、`CreateRoleSnap` 以及相应的两个映射创建方法。复用框架的账号与角色键。新建、读取和保存使用同一类型，保留历史存档兼容。
+3. 由 Session 检查账号归属，Logic 在角色服务中更新主数据并同步快照。角色数量、初始物品、奖励、平台验证规则由游戏决定。
+
+可复用的聊天、邮件等组件放在同级 Server.Common。它只引用 DeepCrystal，独立于本游戏的 Gate 运行环境。不要为复用组件引入启动工程。

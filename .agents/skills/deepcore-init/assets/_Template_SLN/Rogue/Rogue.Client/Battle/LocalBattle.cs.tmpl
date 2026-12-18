@@ -1,0 +1,16 @@
+using BattleRuntime = DeepCore.Game3D.Host.ZoneRuntime.LocalBattle;
+using DeepMetaGame.Data.ZoneEditor;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+
+namespace __Game__.Client.Battle;
+
+public static class LocalBattle
+{
+    public static BattleRuntime Create(EditorTemplates root, BattleStartInfo start)
+    {
+        var scene = root.LoadScene(start.SceneId) ?? throw new InvalidDataException("Unknown battle scene.");
+        return new __Game__ZoneHostFactory().CreateBattle(root, scene, new __Game__ZoneSlaveFactory(), start);
+    }
+}

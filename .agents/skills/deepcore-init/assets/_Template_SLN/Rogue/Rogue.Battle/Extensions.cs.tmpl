@@ -1,0 +1,11 @@
+using System;
+using DeepMetaGame.Data.Template;
+
+namespace __Game__.Battle;
+
+public static class BattleExtensions
+{
+    public static GameUnitProperties GameProperties(this UnitInfo unit) =>
+        unit.Properties as GameUnitProperties
+        ?? throw new InvalidOperationException($"Unit {unit.ID} requires GameUnitProperties. Check __Game__DataFactory and saved XML.");
+}

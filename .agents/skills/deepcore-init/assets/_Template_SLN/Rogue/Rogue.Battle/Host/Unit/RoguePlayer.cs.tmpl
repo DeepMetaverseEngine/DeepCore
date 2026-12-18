@@ -1,0 +1,12 @@
+using DeepCore.Game3D.Host.Instance;
+
+namespace __Game__.Battle.Host.Unit;
+
+public class __Game__Player : InstancePlayer
+{
+    public string Label { get; }
+    public __Game__Player(InstanceZone zone, TAddUnit add) : base(zone, add)
+    {
+        Label = add.info.GameProperties().Label;
+    }
+}

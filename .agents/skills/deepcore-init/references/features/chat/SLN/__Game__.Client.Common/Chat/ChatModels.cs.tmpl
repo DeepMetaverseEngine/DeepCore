@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+
+namespace __Game__.Client.Common.Chat;
+
+public enum ChatStatus { Success, InvalidArgument, Forbidden, Muted, RateLimited, ContentRejected }
+
+public class ChatCitation
+{
+    public string MessageId = "";
+    public string AuthorId = "";
+    public string AuthorName = "";
+    public string Kind = "";
+    public string Content = "";
+}
+
+public class ChatMessage<TCitation> where TCitation : ChatCitation
+{
+    public string Id = "";
+    public string ChannelId = "";
+    public string AuthorId = "";
+    public string AuthorName = "";
+    public string Kind = "text";
+    public string Content = "";
+    public long Sequence;
+    public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+    public TCitation? Citation;
+}
+
+public class ChatMessage : ChatMessage<ChatCitation> { }
+
+/// <summary>The authenticated transport supplies the author's identity on the server.</summary>
+public class ChatSendRequest
+{
+    public string ChannelId = "";
+    public string Kind = "text";
+    public string Content = "";
+    public string? CitationMessageId;
+}
+
+public class ChatSendResult<TMessage> where TMessage : class
+{
+    public ChatStatus Status;
+    public TMessage? Message;
+    public long MuteUntilUtcTicks;
+    public long LastSentAtUtcTicks;
+    public DateTime MuteUntilUtc { get => new(MuteUntilUtcTicks, DateTimeKind.Utc); set => MuteUntilUtcTicks = value.Ticks; }
+    public DateTime LastSentAtUtc { get => new(LastSentAtUtcTicks, DateTimeKind.Utc); set => LastSentAtUtcTicks = value.Ticks; }
+}
+
+public class ChatHistoryResult<TMessage> where TMessage : class
+{
+    public ChatStatus Status;
+    public List<TMessage> Messages = new();
+    public bool HasMore;
+}
+
+public class ChatChannelView<TMessage> where TMessage : class
+{
+    public string ChannelId = "";
+    /// <summary>Oldest first, ordered by the channel's server sequence.</summary>
+    public List<TMessage> Messages = new();
+    public bool IsLoaded;
+    public bool IsLoading;
+    public bool IsSending;
+    public bool HasMore = true;
+    public string? OldestMessageId;
+    public long MuteUntilUtcTicks;
+    public long LastSentAtUtcTicks;
+    public DateTime MuteUntilUtc { get => new(MuteUntilUtcTicks, DateTimeKind.Utc); set => MuteUntilUtcTicks = value.Ticks; }
+    public DateTime LastSentAtUtc { get => new(LastSentAtUtcTicks, DateTimeKind.Utc); set => LastSentAtUtcTicks = value.Ticks; }
+}
+
+public class ChatClientOptions
+{
+    public int MessageCapacity = 1000;
+    public TimeSpan SendInterval = TimeSpan.Zero;
+}

@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+
+namespace __Game__.Client.Common.Social;
+
+public enum SocialStatus
+{
+    Success, InvalidArgument, PlayerNotFound, SelfNotAllowed, AlreadyFriends, NotFriends, Blocked,
+    RequestExists, RequestNotFound, FriendCapacityReached, RequestCapacityReached, BlockCapacityReached,
+    GiftAlreadySent, GiftNotFound, GiftAlreadyClaimed, GiftNotClaimed
+}
+
+public class SocialRequest
+{
+    public string Id = "";
+    public string FromPlayerId = "";
+    public string ToPlayerId = "";
+    public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+public class SocialLink
+{
+    public string PlayerId = "";
+    public long CreatedAtUtcTicks;
+    public DateTime CreatedAtUtc { get => new(CreatedAtUtcTicks, DateTimeKind.Utc); set => CreatedAtUtcTicks = value.Ticks; }
+}
+
+public class SocialGift
+{
+    public string Id = "";
+    public string FromPlayerId = "";
+    public string ToPlayerId = "";
+    public long SentAtUtcTicks;
+    public long ExpiresAtUtcTicks;
+    public long ClaimedAtUtcTicks = -1;
+    public DateTime SentAtUtc { get => new(SentAtUtcTicks, DateTimeKind.Utc); set => SentAtUtcTicks = value.Ticks; }
+    public DateTime ExpiresAtUtc { get => new(ExpiresAtUtcTicks, DateTimeKind.Utc); set => ExpiresAtUtcTicks = value.Ticks; }
+    public DateTime? ClaimedAtUtc { get => ClaimedAtUtcTicks < 0 ? null : new DateTime(ClaimedAtUtcTicks, DateTimeKind.Utc); set => ClaimedAtUtcTicks = value?.Ticks ?? -1; }
+    /// <summary>Read-only server view; reward acknowledgement is never a client command.</summary>
+    public long RewardAcknowledgedAtUtcTicks = -1;
+    public DateTime? RewardAcknowledgedAtUtc { get => RewardAcknowledgedAtUtcTicks < 0 ? null : new DateTime(RewardAcknowledgedAtUtcTicks, DateTimeKind.Utc); set => RewardAcknowledgedAtUtcTicks = value?.Ticks ?? -1; }
+}
+
+public class SocialSnapshot<TRequest, TLink, TGift>
+    where TRequest : SocialRequest where TLink : SocialLink where TGift : SocialGift
+{
+    public string PlayerId = "";
+    public Dictionary<string, TRequest> Requests = new(StringComparer.Ordinal);
+    public Dictionary<string, TLink> Friends = new(StringComparer.Ordinal);
+    public Dictionary<string, TLink> Blocks = new(StringComparer.Ordinal);
+    public Dictionary<string, TGift> SentGifts = new(StringComparer.Ordinal);
+    public Dictionary<string, TGift> ReceivedGifts = new(StringComparer.Ordinal);
+}
+
+public class SocialSnapshot : SocialSnapshot<SocialRequest, SocialLink, SocialGift> { }
+
+public class SocialCandidate
+{
+    public string PlayerId = "";
+    public string DisplayName = "";
+    public long LastActiveAtUtcTicks;
+    public DateTime LastActiveAtUtc { get => new(LastActiveAtUtcTicks, DateTimeKind.Utc); set => LastActiveAtUtcTicks = value.Ticks; }
+}
+
+public class SocialResult<TGift> where TGift : SocialGift
+{
+    public SocialStatus Status;
+    /// <summary>Batch results are authoritative per item, including partial failures.</summary>
+    public Dictionary<string, SocialStatus> Items = new(StringComparer.Ordinal);
+    public List<TGift> Gifts = new();
+}
+
+public class SocialChanged
+{
+    public string Operation = "";
+    public List<string> PlayerIds = new();
+}
+
+public class SocialGiftView<TGift> where TGift : SocialGift
+{
+    public bool CanSend;
+    public List<TGift> Claimable = new();
+    public List<TGift> PendingRewards = new();
+}

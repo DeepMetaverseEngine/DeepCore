@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants Condition="'$(DeepCoreCheckSignIn)' == 'true'">$(DefineConstants);WITH_SIGN_IN</DefineConstants>
+    <ClientOutput>$(DeepCoreSampleProjects)/__Game__.Client/bin/Release/netstandard2.1</ClientOutput>
+    <ServerOutput>$(DeepCoreSampleProjects)/__Game__.Server.Main/bin/Release/net10.0</ServerOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(ServerOutput)/*.dll" />
+  </ItemGroup>
+</Project>

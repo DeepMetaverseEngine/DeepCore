@@ -1,0 +1,27 @@
+using DeepCore.Protocol;
+using DeepCrystal.RPC;
+using __Game__.Protocol;
+using __Game__.Server;
+
+namespace __Game__.Service.Logic.Modules;
+
+public sealed class SignInModule : __Game__LogicModule
+{
+    private readonly SignInStore store;
+    public SignInModule(__Game__LogicService service) : base(service)
+    {
+        var root = Environment.GetEnvironmentVariable("__Game___ROLE_STORE")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "__Game__", "sign-in");
+        store = new SignInStore(DataCenter, root, () => TimeUtil.UtcNow);
+    }
+
+    [RpcHandler]
+    public Task<SignInResponse> Query(QuerySignIn request) => Respond(false);
+    [RpcHandler]
+    public Task<SignInResponse> Claim(ClaimSignIn request) => Respond(true);
+    private Task<SignInResponse> Respond(bool claim) => Task.FromResult(new SignInResponse
+    {
+        s2c_code = Response.CODE_OK,
+        State = store.Handle(Service.RoleID, claim)
+    });
+}

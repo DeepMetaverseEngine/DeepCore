@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>__Game__.ServerMain</AssemblyName>
+    <RootNamespace>__Game__.ServerMain</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.Client/__Game__.Client.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Client/__Game__.Gen.Client.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Server/__Game__.Gen.Server.csproj" />
+    <ProjectReference Include="../__Game__.Protocol.Data/__Game__.Protocol.Data.csproj" />
+    <ProjectReference Include="../__Game__.Server/__Game__.Server.csproj" />
+    <ProjectReference Include="../__Game__.Service.Logic/__Game__.Service.Logic.csproj" />
+    <ProjectReference Include="$(CoreRoot)MMO.Server.Main/MMO.Server.Main.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepCore.Template.NewtonJson/DeepCore.Template.NewtonJson.csproj" />
+  </ItemGroup>
+</Project>

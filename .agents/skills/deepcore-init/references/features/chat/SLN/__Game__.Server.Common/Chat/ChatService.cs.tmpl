@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using DeepCore.ORM;
+using DeepCore.Threading;
+using DeepCore.Xml;
+using DeepCrystal.ORM;
+using DeepCrystal.ORM.Generic;
+
+namespace __Game__.Server.Common.Chat;
+
+/// <summary>
+/// A mapping scope contains all channels managed by this service. No timer or transport is owned here.
+/// Bind executor to the host service. Subscribe, subscription disposal and Dispose run in that executor's queue.
+/// The default executor is suitable only when the caller already serializes subscription access.
+/// </summary>
+public class ChatService<TState, TChannel, TMessage, TSender, TCitation> : IDisposable
+    where TState : ChatState<TChannel>, new()
+    where TChannel : ChatChannelState<TMessage, TSender>, new()
+    where TMessage : ChatMessage<TCitation>, new()
+    where TSender : ChatSenderState, new()
+    where TCitation : ChatCitation, new()
+{
+    private readonly string key;
+    private readonly IMappingAdapter adapter;
+    private readonly IConditions conditions;
+    private readonly ITaskExecutor executor;
+    private readonly Func<DateTime> clock;
+    private readonly ChatOptions options;
+    private readonly ChatPolicy policy;
+    private readonly ChatDataFactory<TChannel, TMessage, TSender, TCitation> factory;
+    private readonly List<Subscription> subscriptions = new();
+    private bool disposed;
+
+    public ChatService(string key, IMappingAdapter adapter, IConditions conditions, ChatOptions? options = null, ChatPolicy? policy = null,
+        ChatDataFactory<TChannel, TMessage, TSender, TCitation>? factory = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+    {
+        this.key = string.IsNullOrWhiteSpace(key) ? throw new ArgumentException("A mapping key is required.", nameof(key)) : key;
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        this.conditions = conditions ?? throw new ArgumentNullException(nameof(conditions));
+        this.executor = executor ?? ITaskExecutor.Default;
+        this.options = (options ?? new ChatOptions()).CopyValidated();
+        this.policy = policy ?? new ChatPolicy();
+        this.factory = factory ?? new ChatDataFactory<TChannel, TMessage, TSender, TCitation>();
+        this.clock = utcNow ?? (() => DateTime.UtcNow);
+    }
+
+    public async Task<ChatSendResult<TMessage>> SendAsync(ChatSendRequest request, CancellationToken cancellationToken = default)
+    {
+        await executor.Execute(ThrowIfDisposed).ConfigureAwait(false);
+        if (request == null || string.IsNullOrWhiteSpace(request.ChannelId) || string.IsNullOrWhiteSpace(request.AuthorId) ||
+            string.IsNullOrWhiteSpace(request.Kind) || request.Content == null)
+            return new ChatSendResult<TMessage> { Status = ChatStatus.InvalidArgument };
+        request = XmlUtil.CloneObject(request);
+        if (!await policy.AuthorizeAsync(request.AuthorId, request.ChannelId, true, cancellationToken).ConfigureAwait(false))
+            return new ChatSendResult<TMessage> { Status = ChatStatus.Forbidden };
+        var filtered = await policy.FilterAsync(request, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The content filter returned null.");
+        var now = clock();
+        var id = Guid.NewGuid().ToString("N");
+        var interval = policy.GetSendInterval(request.ChannelId, options);
+        if (interval < TimeSpan.Zero) throw new InvalidOperationException("The send interval cannot be negative.");
+        var result = await UpdateAsync(mapping =>
+        {
+            var channelMapping = EnsureChannel(mapping, request.ChannelId);
+            var channel = channelMapping.Data;
+            Prune(channelMapping, now);
+            var senders = Map<TSender>(channelMapping, nameof(channel.Senders));
+            var senderMapping = senders.Get(request.AuthorId) ?? senders.Add(request.AuthorId, factory.CreateSender());
+            var sender = senderMapping.Data;
+            if (sender.CounterDayUtc != now.Date)
+            {
+                senderMapping.SetField(nameof(sender.CounterDayUtcTicks), now.Date.Ticks);
+                senderMapping.SetField(nameof(sender.RepeatCount), 0);
+                senderMapping.SetField(nameof(sender.ProhibitedCount), 0);
+            }
+            ChatSendResult<TMessage> Failure(ChatStatus status) => new() { Status = status, MuteUntilUtc = sender.MuteUntilUtc, LastSentAtUtc = sender.LastSentAtUtc };
+            if (sender.MuteUntilUtc > now) return Failure(ChatStatus.Muted);
+            if (sender.LastSentAtUtc != default && now - sender.LastSentAtUtc < interval) return Failure(ChatStatus.RateLimited);
+            if (filtered.ContainsProhibitedContent)
+            {
+                senderMapping.SetField(nameof(sender.ProhibitedCount), sender.ProhibitedCount + 1);
+                if (sender.ProhibitedCount >= options.ProhibitedMuteThreshold)
+                {
+                    senderMapping.SetField(nameof(sender.MuteUntilUtcTicks), (now + options.ProhibitedMuteDuration).Ticks);
+                    return Failure(ChatStatus.Muted);
+                }
+            }
+            if (!filtered.Accepted || string.IsNullOrWhiteSpace(filtered.Content) || filtered.Content.Length > options.MaximumContentLength)
+                return Failure(ChatStatus.ContentRejected);
+            var repeating = sender.LastSentAtUtc != default && sender.LastKind == request.Kind && sender.LastContent == filtered.Content;
+            senderMapping.SetField(nameof(sender.RepeatCount), repeating ? sender.RepeatCount + 1 : 0);
+            if (sender.RepeatCount >= options.RepeatMuteThreshold)
+            {
+                senderMapping.SetField(nameof(sender.RepeatCount), 0);
+                senderMapping.SetField(nameof(sender.MuteUntilUtcTicks), (now + options.RepeatMuteDuration).Ticks);
+                return Failure(ChatStatus.Muted);
+            }
+            var message = factory.CreateMessage(request, filtered.Content, id, now);
+            if (!string.IsNullOrEmpty(request.CitationMessageId))
+            {
+                var cited = channel.Messages.Values.FirstOrDefault(m => m.Id == request.CitationMessageId);
+                if (cited != null) message.Citation = factory.CreateCitation(cited);
+            }
+            message.Sequence = checked(channel.NextSequence + 1);
+            channelMapping.SetField(nameof(channel.NextSequence), message.Sequence);
+            Map<TMessage>(channelMapping, nameof(channel.Messages)).Add(message.Id, message);
+            Prune(channelMapping, now);
+            senderMapping.SetField(nameof(sender.LastSentAtUtcTicks), now.Ticks);
+            senderMapping.SetField(nameof(sender.LastContent), filtered.Content);
+            senderMapping.SetField(nameof(sender.LastKind), request.Kind);
+            return new ChatSendResult<TMessage> { Status = ChatStatus.Success, Message = XmlUtil.CloneObject(message), LastSentAtUtc = now, MuteUntilUtc = sender.MuteUntilUtc };
+        }, cancellationToken).ConfigureAwait(false);
+        if (result.Message != null)
+        {
+            var observers = await executor.Execute(() => disposed ? Array.Empty<Subscription>()
+                : subscriptions.Where(s => s.ChannelId == request.ChannelId).ToArray()).ConfigureAwait(false);
+            foreach (var observer in observers)
+            {
+                // The callback may await external work. Re-enter the owner queue for each subscription check.
+                try
+                {
+                    // Start in the owner queue, then observe the original task (including cancellation).
+                    var delivery = await executor.Execute<Task>(() => observer.DeliverAsync(result.Message)).ConfigureAwait(false);
+                    await delivery.ConfigureAwait(false);
+                }
+                catch (Exception error) { result.NotificationErrors.Add(error); }
+            }
+        }
+        return result;
+    }
+
+    public async Task<ChatHistoryResult<TMessage>> GetHistoryAsync(string playerId, string channelId, string? beforeMessageId = null,
+        IEnumerable<string>? blockedPlayerIds = null, CancellationToken cancellationToken = default)
+    {
+        await executor.Execute(ThrowIfDisposed).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(playerId) || string.IsNullOrWhiteSpace(channelId))
+            return new ChatHistoryResult<TMessage> { Status = ChatStatus.InvalidArgument };
+        if (!await policy.AuthorizeAsync(playerId, channelId, false, cancellationToken).ConfigureAwait(false))
+            return new ChatHistoryResult<TMessage> { Status = ChatStatus.Forbidden };
+        var blocked = new HashSet<string>(blockedPlayerIds ?? Array.Empty<string>(), StringComparer.Ordinal);
+        var now = clock();
+        return await ReadAsync(state =>
+        {
+            var result = new ChatHistoryResult<TMessage>();
+            if (!state.Channels.TryGetValue(channelId, out var channel)) return result;
+            var messages = channel.Messages.Values.Where(m => m.CreatedAtUtc >= now - options.HistoryLifetime)
+                .OrderByDescending(m => m.Sequence).Take(options.HistoryCapacity).ToList();
+            var index = string.IsNullOrEmpty(beforeMessageId) ? -1 : messages.FindIndex(m => m.Id == beforeMessageId);
+            if (!string.IsNullOrEmpty(beforeMessageId) && index < 0) return result;
+            var visible = messages.Skip(index + 1).Where(m => !blocked.Contains(m.AuthorId)).Take(options.PageSize + 1).ToList();
+            result.HasMore = visible.Count > options.PageSize;
+            result.Messages = visible.Take(options.PageSize).Select(message => XmlUtil.CloneObject(message)).ToList();
+            foreach (var message in result.Messages)
+                if (message.Citation != null && blocked.Contains(message.Citation.AuthorId)) message.Citation = null;
+            return result;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Trusted host operation; administrative permissions are the caller's responsibility.</summary>
+    public async Task<bool> SetMuteAsync(string channelId, string playerId, DateTime untilUtc, CancellationToken cancellationToken = default)
+    {
+        await executor.Execute(ThrowIfDisposed).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(channelId) || string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("Channel and player IDs are required.");
+        if (untilUtc != default && untilUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("Mute time must be UTC.", nameof(untilUtc));
+        return await UpdateAsync(mapping =>
+        {
+            var channel = EnsureChannel(mapping, channelId);
+            var senders = Map<TSender>(channel, nameof(ChatChannelState.Senders));
+            var sender = senders.Get(playerId) ?? senders.Add(playerId, factory.CreateSender());
+            sender.SetField(nameof(ChatSenderState.MuteUntilUtcTicks), untilUtc.Ticks);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> PurgeAsync(CancellationToken cancellationToken = default)
+    {
+        await executor.Execute(ThrowIfDisposed).ConfigureAwait(false);
+        var now = clock();
+        return await UpdateAsync(mapping => Map<TChannel>(mapping, nameof(ChatState.Channels)).Values.Sum(channel => Prune(channel, now)), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Call and dispose the returned registration in the host executor's queue. An in-flight callback may finish after disposal.</summary>
+    public IDisposable Subscribe(string channelId, Func<TMessage, Task> observer, Func<string, bool>? isBlocked = null)
+    {
+        if (string.IsNullOrWhiteSpace(channelId)) throw new ArgumentException("A channel ID is required.", nameof(channelId));
+        ThrowIfDisposed();
+        var subscription = new Subscription(this, channelId, observer ?? throw new ArgumentNullException(nameof(observer)), isBlocked);
+        subscriptions.Add(subscription);
+        return subscription;
+    }
+
+    /// <summary>Call in the host executor's queue. In-flight operations may complete; pending notifications are skipped.</summary>
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        var toDispose = subscriptions.ToArray();
+        subscriptions.Clear();
+        foreach (var subscription in toDispose) subscription.Dispose();
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (disposed) throw new ObjectDisposedException(GetType().Name);
+    }
+
+    private MappingReference<TChannel> EnsureChannel(ChatMapping mapping, string id)
+    {
+        var channels = Map<TChannel>(mapping, nameof(ChatState.Channels));
+        return channels.Get(id) ?? channels.Add(id, factory.CreateChannel(id));
+    }
+
+    private int Prune(MappingReference<TChannel> mapping, DateTime now)
+    {
+        var messages = Map<TMessage>(mapping, nameof(ChatChannelState.Messages));
+        var retained = new HashSet<string>(mapping.Data.Messages.Values.Where(m => m.CreatedAtUtc >= now - options.HistoryLifetime)
+            .OrderByDescending(m => m.Sequence).Take(options.HistoryCapacity).Select(m => m.Id), StringComparer.Ordinal);
+        var removals = messages.Keys.Where(id => !retained.Contains(id)).ToArray();
+        foreach (var id in removals) messages.Remove(id);
+        return removals.Length;
+    }
+
+    private static MappingDictionary<string, T, MappingReference<T>> Map<T>(MappingReference mapping, string field)
+        where T : IObjectMapping, new() => (MappingDictionary<string, T, MappingReference<T>>)mapping.GetMappingField(field);
+
+    private sealed class ChatMapping : MappingReference<TState>
+    {
+        public ChatMapping(string key, ITaskExecutor executor, IMappingAdapter adapter) : base(key, executor, adapter) { }
+    }
+
+    private async Task<TResult> ReadAsync<TResult>(Func<TState, TResult> read, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var mapping = new ChatMapping(key, executor, adapter);
+        var data = await mapping.LoadDataAsync().ConfigureAwait(false) ?? new TState();
+        cancellationToken.ThrowIfCancellationRequested();
+        // The callback detaches selected records before disposal clears native collection wrappers.
+        return read(data);
+    }
+
+    private async Task<TResult> UpdateAsync<TResult>(Func<ChatMapping, TResult> update, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 128; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var mapping = new ChatMapping(key, executor, adapter);
+            var data = await mapping.LoadDataAsync().ConfigureAwait(false);
+            var existed = data != null;
+            var revision = data?.Revision ?? 0;
+            if (!existed) mapping.Data = new TState();
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = update(mapping);
+            mapping.SetField(nameof(ChatState.Revision), checked(revision + 1));
+            var condition = existed ? conditions.HashEqual(key, nameof(ChatState.Revision), revision) : conditions.KeyNotExists(key);
+            using var transaction = adapter.CreateExecutableObjectTransaction(executor, condition);
+            mapping.BatchFlush(transaction);
+            var probe = transaction.Database.KeyExistsAsync(key);
+            transaction.Enqueue(probe);
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (await transaction.ExecuteAsync().ConfigureAwait(false)) return result;
+            }
+            catch (TaskCanceledException) when (probe.IsCanceled)
+            {
+                // Native conditional transactions cancel all queued commands when their condition fails.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            await Task.Delay(Math.Min(attempt + 1, 10), cancellationToken).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Chat mapping remained in conflict after 128 attempts: " + key);
+    }
+
+    private sealed class Subscription : IDisposable
+    {
+        private ChatService<TState, TChannel, TMessage, TSender, TCitation>? owner;
+        private Func<TMessage, Task>? observer;
+        private Func<string, bool>? isBlocked;
+        public string ChannelId { get; }
+        public Subscription(ChatService<TState, TChannel, TMessage, TSender, TCitation> owner, string channelId, Func<TMessage, Task> observer, Func<string, bool>? isBlocked)
+        { this.owner = owner; ChannelId = channelId; this.observer = observer; this.isBlocked = isBlocked; }
+        public Task DeliverAsync(TMessage message)
+        {
+            var callback = observer;
+            var blocked = isBlocked;
+            if (callback == null || blocked?.Invoke(message.AuthorId) == true) return Task.CompletedTask;
+            var copy = XmlUtil.CloneObject(message);
+            if (copy.Citation != null && blocked?.Invoke(copy.Citation.AuthorId) == true) copy.Citation = null;
+            return callback(copy);
+        }
+        public void Dispose()
+        {
+            observer = null;
+            isBlocked = null;
+            var previousOwner = owner;
+            owner = null;
+            previousOwner?.subscriptions.Remove(this);
+        }
+    }
+}
+
+public sealed class ChatService : ChatService<ChatState, ChatChannelState, ChatMessage, ChatSenderState, ChatCitation>
+{
+    public ChatService(string key, IMappingAdapter adapter, IConditions conditions, ChatOptions? options = null, ChatPolicy? policy = null,
+        ChatDataFactory? factory = null, Func<DateTime>? utcNow = null, ITaskExecutor? executor = null)
+        : base(key, adapter, conditions, options, policy, factory, utcNow, executor) { }
+}

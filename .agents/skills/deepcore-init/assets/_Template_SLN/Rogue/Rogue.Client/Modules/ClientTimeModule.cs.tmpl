@@ -1,0 +1,20 @@
+using __Game__.Protocol.Data.Client;
+
+namespace __Game__.Client.Modules;
+
+public sealed class ClientTimeModule : __Game__ClientModule
+{
+    public ClientTimeModule(__Game__GateClient client) : base(client) { }
+    public long? OffsetMs { get; private set; }
+    protected override void ClearState() => OffsetMs = null;
+
+    public async Task<long> SyncAsync()
+    {
+        var sent = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var reply = await SendAsync<SyncServerTimeResponse>(new SyncServerTimeRequest { ClientSendTime = sent });
+        if (reply.ClientSendTime != sent) throw new InvalidOperationException("Unexpected time reply.");
+        long elapsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - sent;
+        OffsetMs = reply.ServerTime - sent - elapsed / 2;
+        return OffsetMs.Value;
+    }
+}

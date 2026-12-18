@@ -1,0 +1,48 @@
+using DeepFrozen.RPC.Remote.InAppImpl;
+using Gate.Server;
+using Gate.Server.Launcher;
+using __Game__.Battle;
+using __Game__.Client;
+using __Game__.Protocol.Data;
+using __Game__.Server;
+using __Game__.ServerMain.Configuration;
+using __Game__.Service.Logic;
+
+namespace __Game__.ServerMain;
+
+public sealed class __Game__GateMainLoop : MMOMainLoop
+{
+    private readonly string gateConnection;
+
+    public __Game__GateMainLoop(ServerSettings settings, string editor)
+    {
+        RpcAppFactoryType = typeof(InAppRpcAppFactory);
+        StartServiceName = nameof(__Game__LauncherService);
+        StartServiceType = typeof(__Game__LauncherService);
+        GateClientManagerType = typeof(__Game__GateClientManager);
+        GateServerManagerType = typeof(__Game__GateServerManager);
+        ClientCodec = typeof(global::__Game__.Generated.Client.ClientCodec);
+        ServerCodec = typeof(global::__Game__.Generated.Server.ServerCodec);
+        BattleCodec = ClientCodec;
+        BattleDataFactory = typeof(__Game__DataFactory);
+        BattleRoot = editor;
+        GateListenHost = __Game__ServerList.LocalHost;
+        GateListenPort = __Game__ServerList.GatePort;
+        GateServerManager.EnableProxyProtocolV2 = false;
+        ServerConfig = settings.Gate;
+        ServerConfig.RealmID = __Game__ServerList.RealmId;
+        RedisConnectionString = settings.Redis;
+        MySQLConnectionString = settings.MySqlOrm;
+        gateConnection = settings.MySqlGate;
+        ServiceMapping.Put(GateServerManager.ServerNameManager.GateServerType, typeof(__Game__GateService).FullName);
+        ServiceMapping.Put(GateServerManager.ServerNameManager.SessionServiceType, typeof(__Game__SessionService).FullName);
+        ServiceMapping.Put(GateServerManager.ServerNameManager.LogicServiceType, typeof(__Game__LogicService).FullName);
+    }
+
+    public override void MainLoopSingleService()
+    {
+        // The base bootstrap logs every public ServerConfig field before calling this method.
+        ServerConfig.MySQLConnectorString = gateConnection;
+        base.MainLoopSingleService();
+    }
+}

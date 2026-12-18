@@ -1,0 +1,19 @@
+using __Game__.Protocol;
+
+namespace __Game__.Client.Modules;
+
+public sealed class ClientRoleModule : __Game__ClientModule
+{
+    public ClientRoleModule(__Game__GateClient client) : base(client) { }
+    public RoleSnapshot State { get; private set; }
+    public event Action<RoleSnapshot> Changed;
+    protected override void ClearState() => State = null;
+
+    public async Task<RoleSnapshot> QueryAsync()
+    {
+        var result = await SendAsync<RoleResponse>(new QueryRole());
+        State = result.State ?? throw new InvalidOperationException("Missing role snapshot.");
+        Changed?.Invoke(State);
+        return State;
+    }
+}

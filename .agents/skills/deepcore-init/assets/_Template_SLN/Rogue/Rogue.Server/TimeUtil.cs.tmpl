@@ -1,0 +1,8 @@
+namespace __Game__.Server;
+
+// Shared service time in UTC. Keep deployment settings and client offsets out of the game clock.
+public static class TimeUtil
+{
+    public static DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+    public static long UtcNowMs => UtcNow.ToUnixTimeMilliseconds();
+}

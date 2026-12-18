@@ -1,0 +1,41 @@
+param(
+    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
+    [switch]$PublishSkills,
+    [switch]$Verify,
+    [switch]$VerifyWindow
+)
+$ErrorActionPreference = 'Stop'
+$projects = Join-Path $PSScriptRoot '__Game__SLN/__Game__'
+$core = Join-Path $PSScriptRoot '__Game__SLN/DeepCore'
+$editor = Join-Path $PSScriptRoot 'Data/GameEditor'
+& dotnet build (Join-Path $projects '__Game__.slnx') -c $Configuration --nologo
+if ($LASTEXITCODE) { throw 'Build failed.' }
+& dotnet (Join-Path $projects "__Game__.Tools/bin/$Configuration/net10.0/__Game__.Tools.dll") --export-tables $editor
+if ($LASTEXITCODE) { throw 'Table export failed.' }
+if ($PublishSkills) {
+    & (Join-Path $core 'Export-GameEditorSkills.ps1') -EditorRoot $editor
+}
+if ($Verify) {
+    & dotnet (Join-Path $editor 'bin/__Game__.Win32Editor.dll') --check-package
+    if ($LASTEXITCODE) { throw 'Editor plugin check failed.' }
+    $client = Join-Path $projects "__Game__.Client/bin/$Configuration/netstandard2.1"
+    $server = Join-Path $projects "__Game__.Server.Main/bin/$Configuration/net10.0"
+    $unity = Join-Path $PSScriptRoot '__Game__Unity/Assets/Plugins/Library'
+    foreach ($folder in $client, $server, $unity) {
+        foreach ($dll in '__Game__.Protocol.Data.dll','__Game__.Gen.Client.dll','__Game__.BattleHost.dll','Gate.Client.dll','MMO.Client.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $folder $dll))) { throw "Missing $dll in $folder." }
+        }
+        if ($folder -ne $server -and (Test-Path -LiteralPath (Join-Path $folder '__Game__.Server.Common.dll'))) {
+            throw "Server.Common in client delivery: $folder"
+        }
+        foreach ($dll in '__Game__.Gen.Server.dll','__Game__.Protocol.Server.dll','__Game__.Server.dll','__Game__.ServerMain.dll','__Game__.Service.Logic.dll','DeepCrystal.dll','Gate.Server.dll','MMO.Server.dll') {
+            if ((Test-Path -LiteralPath (Join-Path $folder $dll)) -ne ($folder -eq $server)) { throw "Wrong side: $folder/$dll." }
+        }
+    }
+}
+if ($VerifyWindow) {
+    $process = Start-Process -FilePath (Join-Path $editor 'bin/__Game__.Win32Editor.exe') -ArgumentList '--check-window' -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(90000)) { $process.Kill(); throw 'Editor window timed out.' }
+    if ($process.ExitCode) { throw 'Editor window failed.' }
+    Write-Output 'PASS: GameEditor main window completed loading.'
+}

@@ -1,0 +1,27 @@
+using DeepCore.NetClient;
+using DeepCore.Protocol;
+using Gate.Client;
+using Gate.Data.Protocol;
+
+namespace __Game__.Client;
+
+public abstract class __Game__ClientModule : MMOClientModule<__Game__GateClient>
+{
+    private int generation;
+    protected __Game__ClientModule(__Game__GateClient client) : base(client) { }
+
+    protected async Task<T> SendAsync<T>(Request request) where T : Response, new()
+    {
+        int current = generation;
+        var response = await GameSession.RequestAsync<T>(request);
+        if (current != generation) throw new OperationCanceledException("Session changed.");
+        if (!Response.CheckSuccess(response)) throw new InvalidOperationException(typeof(T).Name + " failed.");
+        return response;
+    }
+
+    protected abstract void ClearState();
+    private void ResetSession() { ++generation; ClearState(); }
+    protected override void OnEnterGame(ClientEnterGameResponse enter) => ResetSession();
+    protected override void OnGameClientDisconnected(CloseReason reason) => ResetSession();
+    protected override void OnDisposing() => ResetSession();
+}

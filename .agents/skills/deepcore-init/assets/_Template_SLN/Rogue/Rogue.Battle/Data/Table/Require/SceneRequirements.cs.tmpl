@@ -1,0 +1,7 @@
+namespace __Game__.Battle;
+
+public static class SceneRequirements
+{
+    public static bool HasTitle(this T_Scene row, int id) =>
+        row != null && row.SceneId == id && !string.IsNullOrWhiteSpace(row.Title);
+}

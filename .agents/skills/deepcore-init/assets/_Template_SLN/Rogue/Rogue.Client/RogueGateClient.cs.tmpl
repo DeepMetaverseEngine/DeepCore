@@ -1,0 +1,67 @@
+using DeepCore.NetClient;
+using DeepCore.Protocol;
+using Gate.Client;
+using Gate.Data;
+using Gate.Data.Protocol;
+using __Game__.Client.Modules;
+
+namespace __Game__.Client;
+
+public sealed partial class __Game__GateClient : MMOClient
+{
+    public ClientRoleModule Role { get; private set; }
+    public ClientTimeModule Time { get; private set; }
+
+    protected override void OnInitModules()
+    {
+        base.OnInitModules();
+        Role = AddModule(new ClientRoleModule(this));
+        Time = AddModule(new ClientTimeModule(this));
+        // <features:client>
+    }
+
+    public async Task<List<RoleSnap>> LoginAsync(ServerInfo server, string account, string token)
+    {
+        var connection = await ConnectGateAndServerAsync(server, account, token);
+        if (!Response.CheckSuccess(connection)) throw new InvalidOperationException("Gate login failed.");
+        var roles = await GameSession.RequestAsync<ClientGetRolesResponse>(new ClientGetRolesRequest());
+        if (!Response.CheckSuccess(roles)) throw new InvalidOperationException("Role list failed.");
+        return roles.s2c_snaps?.ToList() ?? new List<RoleSnap>();
+    }
+
+    public async Task<RoleSnap> CreateRoleAsync(string name)
+    {
+        var reply = await GameSession.RequestAsync<ClientCreateRoleResponse>(new ClientCreateRoleRequest { c2s_name = name });
+        if (!Response.CheckSuccess(reply) || reply.s2c_role == null)
+            throw new InvalidOperationException("Role creation failed.");
+        return reply.s2c_role;
+    }
+
+    private bool entering;
+    public async Task EnterAsync(string roleId)
+    {
+        if (entering) throw new InvalidOperationException("Role entry is already pending.");
+        if (string.IsNullOrWhiteSpace(roleId)) throw new ArgumentException(nameof(roleId));
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Entered(INetClient client, ClientEnterGameResponse response) => ready.TrySetResult(true);
+        void Disconnected(INetClient client, CloseReason reason) => ready.TrySetCanceled();
+
+        // GateClient queues module resets for the next Update after the response.
+        entering = true;
+        OnGameEntered += Entered;
+        OnGameDisconnected += Disconnected;
+        try
+        {
+            var result = await GameSession.RequestAsync<ClientEnterGameResponse>(
+                new ClientEnterGameRequest { c2s_roleUUID = roleId });
+            if (!Response.CheckSuccess(result)) throw new InvalidOperationException("Role entry failed.");
+            await ready.Task;
+        }
+        finally
+        {
+            OnGameEntered -= Entered;
+            OnGameDisconnected -= Disconnected;
+            entering = false;
+        }
+    }
+}

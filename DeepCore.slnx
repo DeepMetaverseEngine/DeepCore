@@ -14,7 +14,6 @@
     <Project Path="DeepCore.SharpZipLib/DeepCore.SharpZipLib.csproj" />
     <Project Path="DeepCore.Template.MoonSharp/DeepCore.Template.MoonSharp.csproj" />
     <Project Path="DeepCore.Template.NewtonJson/DeepCore.Template.NewtonJson.csproj" />
-    <Project Path="DeepCore.Template.SLua/DeepCore.Template.SLua.csproj" />
     <Project Path="DeepCore.Unity.Assets/DeepCore.Unity.Assets.csproj" />
     <Project Path="DeepCore.Unity.GUI/DeepCore.Unity.GUI.csproj" />
     <Project Path="DeepCore.Unity/DeepCore.Unity.csproj" />
@@ -25,7 +24,6 @@
     <Project Path="DeepCore.VoxelWorld/DeepCore.VoxelWorld.csproj" />
     <Project Path="DeepCore/DeepCore.csproj" />
     <Project Path="DeepCrystal/DeepCrystal.csproj" />
-    <Project Path="DeepEditor.Common/DeepEditor.Common.csproj" />
     <Project Path="DeepOpenAI/DeepOpenAI.csproj" />
   </Folder>
   <Folder Name="/2.Server/">
@@ -35,6 +33,7 @@
     <Project Path="DeepFrozen.RPC/DeepFrozen.RPC.csproj" />
     <Project Path="DeepFrozen.Server.NetUV/DeepFrozen.Server.NetUV.csproj" />
     <Project Path="DeepFrozen.Server.SSocket2/DeepFrozen.Server.SSocket2.csproj" />
+    <Project Path="DeepTools.DBLauncher/DeepTools.DBLauncher.csproj" />
   </Folder>
   <Folder Name="/3.Game/">
     <Project Path="DeepMetaGame.CLI/DeepMetaGame.CLI.csproj" />
@@ -46,11 +45,13 @@
     <Project Path="DeepMetaGame.Unity/DeepMetaGame.Unity.csproj" />
     <Project Path="DeepMetaGame.UnityAssets/DeepMetaGame.UnityAssets.csproj" />
     <Project Path="DeepMetaGame.UnityPreview/DeepMetaGame.UnityPreview.csproj" />
-    <Project Path="DeepMetaGame.Win32/DeepMetaGame.Win32.csproj" />
+    <Project Path="DeepMetaGame.Win32.Editor/DeepMetaGame.Win32.Editor.csproj" />
     <Project Path="DeepMetaGame.ZoneClient/DeepMetaGame.ZoneClient.csproj" />
     <Project Path="DeepMetaGame.ZoneServer/DeepMetaGame.ZoneServer.csproj" />
   </Folder>
   <Folder Name="/4.MMO/">
+    <Project Path="Gate.Bots.Core/Gate.Bots.Core.csproj" />
+    <Project Path="Gate.Bots/Gate.Bots.csproj" />
     <Project Path="Gate.Client/Gate.Client.csproj" />
     <Project Path="Gate.Data/Gate.Data.csproj" />
     <Project Path="Gate.Server.Main/Gate.Server.Main.csproj" />
@@ -61,17 +62,14 @@
   </Folder>
   <Folder Name="/5.Tools/">
     <Project Path="DeepTools.CodeGen/DeepTools.CodeGen.csproj" />
-    <Project Path="DeepTools.DBLauncher/DeepTools.DBLauncher.csproj" />
     <Project Path="DeepTools.GUI/DeepTools.GUI.csproj" />
-    <Project Path="DeepTools.Image/DeepTools.Image.csproj" />
-    <Project Path="DeepTools.MPQ/DeepTools.MPQ.csproj" />
-    <Project Path="DeepTools.MPQUpdate/DeepTools.MPQUpdate.csproj" />
     <Project Path="DeepTools.NuGetIncrement/DeepTools.NuGetIncrement.csproj" />
     <Project Path="DeepTools.SvnCombiner/DeepTools.SvnCombiner.csproj" />
     <Project Path="DeepTools.Voxel/DeepTools.Voxel.csproj" />
     <Project Path="DeepTools.XLS2Lang/DeepTools.XLS2Lang.csproj" />
   </Folder>
   <Folder Name="/6.Editor/">
+    <Project Path="../DeepEditorMain/DeepEditor.Common/DeepEditor.Common.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.AI/DeepGameEditor3D.AI.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Main/DeepGameEditor3D.Main.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.MMO/DeepGameEditor3D.MMO.csproj" />
@@ -79,6 +77,9 @@
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Plugin3D/DeepGameEditor3D.Plugin3D.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Unity3D.Ipc/DeepGameEditor3D.Unity3D.Ipc.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Unity3D/DeepGameEditor3D.Unity3D.csproj" />
+    <Project Path="../DeepEditorMain/DeepMetaGame.Win32/DeepMetaGame.Win32.csproj" />
+    <Project Path="../DeepEditorMain/DeepTools.MPQ/DeepTools.MPQ.csproj" />
+    <Project Path="../DeepEditorMain/DeepTools.MPQUpdate/DeepTools.MPQUpdate.csproj" />
   </Folder>
   <Folder Name="/6.EditorBuild/">
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Packages/DeepGameEditor3D.Packages.csproj">

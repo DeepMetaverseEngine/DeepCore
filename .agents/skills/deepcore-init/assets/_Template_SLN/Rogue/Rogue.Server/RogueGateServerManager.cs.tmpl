@@ -1,0 +1,17 @@
+using Gate.Server;
+
+namespace __Game__.Server;
+
+public sealed partial class __Game__GateServerManager : MMOServerManager
+{
+    private readonly __Game__ServerConfig settings;
+
+    public __Game__GateServerManager(GateServerConfig config) : base(config)
+    {
+        settings = config as __Game__ServerConfig
+            ?? throw new ArgumentException("Missing project server configuration.", nameof(config));
+    }
+
+    protected override PassportManager CreatePassport() =>
+        settings.CreatePassport() ?? throw new InvalidOperationException("No passport provider configured.");
+}

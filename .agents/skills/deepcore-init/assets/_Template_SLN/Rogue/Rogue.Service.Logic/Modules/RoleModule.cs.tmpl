@@ -1,0 +1,17 @@
+using DeepCore.Protocol;
+using DeepCrystal.RPC;
+using __Game__.Protocol;
+
+namespace __Game__.Service.Logic.Modules;
+
+public sealed class RoleModule : __Game__LogicModule
+{
+    public RoleModule(__Game__LogicService service) : base(service) { }
+
+    [RpcHandler]
+    public Task<RoleResponse> Query(QueryRole request) => Task.FromResult(new RoleResponse
+    {
+        s2c_code = Response.CODE_OK,
+        State = new RoleSnapshot { RoleId = Service.RoleID }
+    });
+}

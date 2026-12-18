@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+	  <Configurations>Debug;Release;Source</Configurations>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DeepCore\DeepCrystal\DeepCrystal.csproj" />
+    <ProjectReference Include="..\..\DeepCore\Gate.Client\Gate.Client.csproj" />
+    <ProjectReference Include="..\..\DeepCore\Gate.Data\Gate.Data.csproj" />
+    <ProjectReference Include="..\..\DeepCore\MMO.Client\MMO.Client.csproj" />
+  </ItemGroup>
+
+</Project>

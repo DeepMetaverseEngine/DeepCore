@@ -1,0 +1,99 @@
+namespace __Game__.Client.Common.Mail;
+
+public enum MailClaimState { Unclaimed, Pending, Claimed }
+public enum MailClaimStatus { Claimed, AlreadyClaimed, NotFound, Expired, NoAttachments, HandlerRequired, Rejected }
+public enum MailMutationStatus { Success, Rejected }
+
+/// <summary>默认附件展示数据；宿主可通过泛型替换或派生。</summary>
+public class MailAttachmentView
+{
+    public string Kind = string.Empty;
+    public string ItemId = string.Empty;
+    public long Quantity;
+}
+
+/// <summary>玩家可见邮件，不包含领取凭据、广播投递账本或收件权限参数。</summary>
+public class MailView<TAttachment> where TAttachment : class
+{
+    public string Id = string.Empty;
+    public string SenderId = string.Empty;
+    public string Title = string.Empty;
+    public string Body = string.Empty;
+    public string Category = string.Empty;
+    public long SentAtUtcTicks;
+    public long ExpiresAtUtcTicks = -1;
+    public DateTime SentAtUtc { get => new(SentAtUtcTicks, DateTimeKind.Utc); set => SentAtUtcTicks = value.Ticks; }
+    public DateTime? ExpiresAtUtc { get => ExpiresAtUtcTicks < 0 ? null : new DateTime(ExpiresAtUtcTicks, DateTimeKind.Utc); set => ExpiresAtUtcTicks = value?.Ticks ?? -1; }
+    public bool IsRead;
+    public MailClaimState ClaimState;
+    public List<TAttachment> Attachments = new();
+}
+
+public class MailView : MailView<MailAttachmentView> { }
+
+public class MailCounts
+{
+    public int Total;
+    public int Unread;
+}
+
+public class MailPageRequest
+{
+    public int Page = 1;
+    public int PageSize = 20;
+}
+
+public class MailPage<TMail> where TMail : class
+{
+    public List<TMail> Items = new();
+    public MailCounts Counts = new();
+    public int Page;
+    public int PageSize;
+    public int PageCount;
+}
+
+public class MailIdsRequest
+{
+    public List<string> MailIds = new();
+}
+
+public class MailMutationResult
+{
+    public MailMutationStatus Status;
+    public int AffectedCount;
+}
+
+public class MailClaimResult<TMail> where TMail : class
+{
+    public string MailId = string.Empty;
+    public MailClaimStatus Status;
+    public TMail? Mail;
+}
+
+/// <summary>通知仅表示缓存可能变化；重复通知不会直接增加未读数。</summary>
+public class MailChangedNotification
+{
+    public string? MailId;
+}
+
+/// <summary>所有操作针对当前认证玩家。发奖与广播投递由服务端完成。</summary>
+public interface IMailClientApi<TMail, TAttachment>
+    where TMail : MailView<TAttachment>
+    where TAttachment : class
+{
+    Task<MailCounts> GetCountsAsync(CancellationToken cancellationToken = default);
+    Task<MailPage<TMail>> ListAsync(MailPageRequest request, CancellationToken cancellationToken = default);
+    Task<TMail?> GetAsync(string mailId, CancellationToken cancellationToken = default);
+    Task<MailMutationResult> MarkReadAsync(MailIdsRequest request, CancellationToken cancellationToken = default);
+    Task<MailMutationResult> DeleteAsync(MailIdsRequest request, CancellationToken cancellationToken = default);
+    Task<MailMutationResult> DeleteReadAsync(CancellationToken cancellationToken = default);
+    Task<MailClaimResult<TMail>> ClaimAsync(string mailId, CancellationToken cancellationToken = default);
+    Task<List<MailClaimResult<TMail>>> ClaimManyAsync(MailIdsRequest request, CancellationToken cancellationToken = default);
+    Task<List<MailClaimResult<TMail>>> ClaimAllAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>可选通知接口；模块在重置时重新订阅，在释放时取消订阅。</summary>
+public interface IMailClientNotifications
+{
+    IDisposable Subscribe(Func<MailChangedNotification, Task> handler);
+}

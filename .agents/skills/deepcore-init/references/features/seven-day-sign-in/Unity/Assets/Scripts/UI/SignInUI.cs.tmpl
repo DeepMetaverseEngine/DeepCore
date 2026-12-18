@@ -1,0 +1,14 @@
+using UnityEngine;
+
+namespace __Game__.Unity
+{
+    internal sealed partial class LoginPanel
+    {
+        private void DrawSignIn()
+        {
+            var module = session.Client.GetModel<__Game__.Client.Modules.ClientSignInModule>();
+            if (GUILayout.Button("Query Sign-In")) Run(async () => $"Days {(await module.QueryAsync()).UnlockedDays}");
+            if (GUILayout.Button("Claim")) Run(async () => $"Coins {(await module.ClaimAsync()).Coins}");
+        }
+    }
+}

@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Gate.Data;
+using __Game__.Client;
+
+namespace __Game__.Unity
+{
+    internal sealed class ClientSession
+    {
+        public readonly __Game__GateClient Client;
+        private readonly ServerInfo server;
+        private List<RoleSnap> roles;
+        public IReadOnlyList<RoleSnap> Roles => Client.GameSession.IsConnected ? roles : null;
+
+        public ClientSession(__Game__GateClient client, ServerInfo server)
+        {
+            Client = client;
+            this.server = server ?? throw new ArgumentNullException(nameof(server));
+        }
+
+        public async Task<string> LoginAsync(string account, string token)
+        {
+            roles = null;
+            roles = await Client.LoginAsync(server, account, token);
+            return roles.Count == 0 ? "Create a role" : "Choose a role";
+        }
+
+        public async Task<string> CreateAsync(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Enter a role name.");
+            var role = await Client.CreateRoleAsync(name.Trim());
+            roles.Add(role);
+            return await EnterAsync(role.uuid);
+        }
+
+        public async Task<string> EnterAsync(string roleId)
+        {
+            await Client.EnterAsync(roleId);
+            return (await Client.Role.QueryAsync()).RoleId;
+        }
+
+        public void Disconnect()
+        {
+            roles = null;
+            Client.Disconnect();
+        }
+    }
+}

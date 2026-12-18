@@ -1,0 +1,25 @@
+using DeepCore;
+using Gate.Data;
+using Gate.Data.Protocol;
+using Gate.Server;
+
+namespace __Game__.Server;
+
+// Local development only. Matches GateClientManager.ClientPassportManager.SignPassportData.
+public sealed class DevelopmentPassport : GateServerManager.PassportManager
+{
+    private readonly string account;
+    private readonly string signature;
+
+    public DevelopmentPassport(string account, string token)
+    {
+        if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(token))
+            throw new ArgumentException("Development credentials are required.");
+        this.account = account;
+        signature = CMD5.CalculateMD5(token);
+    }
+
+    public override Task<ServerPassportData> VerifyPassportAsync(ClientEnterGateRequest req)
+        => Task.FromResult(new ServerPassportData(
+            req != null && req.c2s_account == account && req.c2s_token == signature, 0));
+}

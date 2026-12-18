@@ -1,0 +1,41 @@
+using __Game__.Client;
+using __Game__.Client.Modules;
+using __Game__.Service.Logic;
+using __Game__.Service.Logic.Modules;
+using __Game__.ServerMain;
+using __Game__.Server;
+
+internal static class ArchitectureCheck
+{
+    public static void Run()
+    {
+        static void Requires<T, TBase>() where T : TBase { }
+        Requires<__Game__GateClient, Gate.Client.MMOClient>();
+        Requires<__Game__GateServerManager, Gate.Server.MMOServerManager>();
+        Requires<__Game__GateService, Gate.Server.Service.Gate.GateServer>();
+        Requires<__Game__SessionService, Gate.Server.Service.Session.MMOSessionService>();
+        Requires<__Game__LogicService, Gate.Server.Service.Logic.MMOLogicService>();
+        Requires<__Game__LogicModule, Gate.Server.Service.Logic.ILogicModule>();
+        Requires<RoleModule, __Game__LogicModule>();
+        Requires<ClientRoleModule, __Game__ClientModule>();
+        var server = typeof(__Game__GateServerManager).Assembly;
+        var host = typeof(__Game__GateService).Assembly;
+        var logic = typeof(__Game__LogicService).Assembly;
+        if (server.GetName().Name != "__Game__.Server" || server.EntryPoint != null ||
+            host.GetName().Name != "__Game__.ServerMain" || host.EntryPoint == null ||
+            typeof(__Game__GateMainLoop).Assembly != host || typeof(__Game__SessionService).Assembly != host || typeof(__Game__LauncherService).Assembly != host ||
+            typeof(BusChannel).Assembly != server || typeof(DevelopmentPassport).Assembly != server)
+            throw new InvalidOperationException("Server library and executable responsibilities changed.");
+        var serverRefs = server.GetReferencedAssemblies().Select(a => a.Name);
+        var logicRefs = logic.GetReferencedAssemblies().Select(a => a.Name);
+        var hostRefs = host.GetReferencedAssemblies().Select(a => a.Name);
+        if (serverRefs.Intersect(new[] { "__Game__.Client", "__Game__.ServerMain", "__Game__.Service.Logic" }).Any() ||
+            !logicRefs.Contains("__Game__.Server") || logicRefs.Contains("__Game__.ServerMain") ||
+            !hostRefs.Contains("__Game__.Server") || !hostRefs.Contains("__Game__.Service.Logic"))
+            throw new InvalidOperationException("Expected ServerMain -> Logic -> Server and ServerMain -> Server.");
+        var clientRefs = typeof(__Game__GateClient).Assembly.GetReferencedAssemblies().Select(a => a.Name);
+        if (clientRefs.Intersect(new[] { "__Game__.Gen.Server", "__Game__.Protocol.Server", "__Game__.Server",
+            "__Game__.ServerMain", "__Game__.Server.Common", "__Game__.Service.Logic", "DeepCrystal" }).Any())
+            throw new InvalidOperationException("Client references a server-only assembly.");
+    }
+}

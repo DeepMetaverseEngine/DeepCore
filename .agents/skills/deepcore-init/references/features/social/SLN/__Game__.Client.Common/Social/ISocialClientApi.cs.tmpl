@@ -1,0 +1,26 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace __Game__.Client.Common.Social;
+
+/// <summary>The host binds the current player and completes idempotent reward grants on its server.</summary>
+public interface ISocialClientApi<TSnapshot, TGift, TCandidate>
+    where TSnapshot : class where TGift : SocialGift where TCandidate : SocialCandidate
+{
+    Task<TSnapshot> GetSnapshotAsync(CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> RequestFriendAsync(string targetId, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> AcceptFriendsAsync(IReadOnlyList<string>? requesterIds, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> RejectRequestsAsync(IReadOnlyList<string>? requesterIds, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> DeleteFriendsAsync(IReadOnlyList<string>? friendIds, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> BlockAsync(string targetId, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> UnblockAsync(IReadOnlyList<string>? targetIds, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> SendGiftsAsync(IReadOnlyList<string>? recipientIds, CancellationToken cancellationToken);
+    Task<SocialResult<TGift>> ClaimGiftsAsync(IReadOnlyList<string>? giftIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TCandidate>> RecommendAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<TCandidate>> SearchAsync(string query, int count, CancellationToken cancellationToken);
+    IDisposable Subscribe(Func<SocialChanged, Task> observer);
+}
+
+public interface ISocialClientApi : ISocialClientApi<SocialSnapshot, SocialGift, SocialCandidate> { }

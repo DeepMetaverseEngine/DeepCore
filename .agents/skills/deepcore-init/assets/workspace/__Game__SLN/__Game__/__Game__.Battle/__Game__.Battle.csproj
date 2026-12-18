@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="$(CoreRoot)DeepMetaGame.Host/DeepMetaGame.Host.csproj" />
-  </ItemGroup>
-</Project>

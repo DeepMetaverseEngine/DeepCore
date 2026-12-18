@@ -1,0 +1,15 @@
+namespace __Game__.Protocol.Data;
+
+// Only public discovery data belongs here. The host owns secrets and deployment settings.
+public static class __Game__ServerList
+{
+    public const string RealmId = "1";
+    public const string ServerId = "1";
+    public const string LocalHost = "127.0.0.1";
+    public const int GatePort = 19300;
+
+    public static string GetServerListText() => $@"<doc><serverList>
+        <server realm=""{RealmId}"" id=""{ServerId}"" group=""1"" name=""Local"" address=""{LocalHost}:{GatePort}""
+                state=""1:Local"" is_open=""1"" view_index=""0"" nodes=""LogicNode1"" />
+        </serverList><recomList><serverId>{ServerId}</serverId></recomList><mappingList /></doc>";
+}
