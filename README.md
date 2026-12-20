@@ -49,7 +49,9 @@ Set-Location -LiteralPath $Dest
 ```text
 Aurora/
 ├── AGENTS.md                           项目工作入口
-├── Build.ps1                           构建、打包和验收
+├── Build.ps1                           构建、导表和编辑器自检
+├── Check.ps1                           默认离线验收，-Gate 连接开发服
+├── Checks/                             独立验收源码，不加入业务解决方案
 ├── .deepcore-init.json                 清单版本、摘要、选装模块和交付路径
 ├── Artist/                             可编辑美术源稿
 ├── Data/
@@ -65,7 +67,7 @@ Aurora/
 │   └── GameEditor/                     构建后可整体交付
 │       ├── GameEditor.bat              启动入口
 │       ├── AGENTS.md                   编辑器使用说明
-│       ├── .agents/skills/             随包的框架与编辑器技能
+│       ├── .agents/skills/             随包的开发和编辑器技能，不含初始化器
 │       ├── bin/                        编辑器程序、插件和依赖
 │       ├── data/                       全局配置和可编辑数据
 │       │   ├── scenes/                 1001.xml 与场景索引 dir.list
@@ -187,7 +189,7 @@ Aurora.Protocol.Server ────↗
 
 #### 沿业务调用链扩展
 
-- **战斗**　[BattleHost](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl) 是类库。Battle 提供公共实体、数据、Host 和 Slave。新玩法建立独立 DLL 并引用 Battle，由 BattleHost 引用玩法 DLL，统一分派编辑器、客户端与 Area 所需的工厂。训练场景的帧推进和断言归[外部验收](.agents/skills/deepcore-init/references/sample-checks/)。
+- **战斗**　[BattleHost](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl) 是类库。Battle 提供公共实体、数据、Host 和 Slave。新玩法建立独立 DLL 并引用 Battle，由 BattleHost 引用玩法 DLL，统一分派编辑器、客户端与 Area 所需的工厂。训练场景的帧推进和断言归[独立验收](.agents/skills/deepcore-init/assets/_Template_Root/Checks/)。
 - **角色服务**　[主循环](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Main/RogueGateMainLoop.cs.tmpl) 复用 MMO 服务。客户端先连 Gate 和 Connect，再经 Session 选角。[Session](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Main/RogueSessionService.cs.tmpl) 核对角色索引、快照和主数据。客户端 [ClientRoleModule](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client/Modules/ClientRoleModule.cs.tmpl) 经 GameSession 请求，[RoleModule](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Service.Logic/Modules/RoleModule.cs.tmpl) 从 Service.RoleID 取身份并回包。新增模块分别在两端 OnInitModules 注册，保留基类装配的 AreaModule。
 - **数据**　在 Excel 维护策划值，Battle/Data/Table 定义强类型行并注册。运行 `.\Data\Templates\Export_XLS.bat` 调用 Tools，生成 JSON、注册表二进制及 Unity 启动所需的 `Data/GameEditor/data/data.gz.bytes`。修改数值后重新导表，离线验收会复用原业务 DLL，核对 Host、Slave 和客户端聚合包中的场景标题。重新构建保留编辑器保存的场景与单位。
 
@@ -197,7 +199,7 @@ Aurora.Protocol.Server ────↗
 
 ```powershell
 .\Build.ps1 -PublishSkills -Verify
-python -B .\AuroraSLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest . --check-samples
+.\Check.ps1
 ```
 
 离线检查覆盖工程边界、编解码、映射装配和训练场景。真实联机需要独立的 Redis、MySQL ORM 库与 Gate 库。在服务端进程配置 `Aurora_REDIS`、`Aurora_MYSQL_ORM`、`Aurora_MYSQL_GATE`、`Aurora_DEV_ACCOUNT` 和 `Aurora_DEV_TOKEN`。连接串和凭据通过环境注入。见[游戏启动指南](.agents/skills/deepcore-init/assets/_Template_Root/AGENTS.md.tmpl)。
@@ -206,7 +208,7 @@ python -B .\AuroraSLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project
 dotnet run --project .\AuroraSLN\Aurora\Aurora.Server.Main\Aurora.ServerMain.csproj -c Release --no-build
 ```
 
-开发配置绑定回环地址，使用 19300 至 19302。发布前接入正式身份验证和服务配置。在另一终端传入同一开发账号和令牌，将上文 `--check-samples` 换成 `--check-gate` 可验收真实登录、选角、查询和校时。仅在开发库执行，首次可能创建开发角色。另用 Unity Hub 打开 AuroraUnity，从 Startup 场景输入开发账号、令牌和新角色名。单独记录编辑器保存重开、角色切换、重连、Area 入场、数据库回读和 Unity 表现。
+开发配置绑定回环地址，使用 19300 至 19302。发布前接入正式身份验证和服务配置。在另一终端传入同一开发账号和令牌，将上文 `.\Check.ps1` 换成 `.\Check.ps1 -Gate` 可验收真实登录、选角、查询和校时。仅在开发库执行，首次可能创建开发角色。另用 Unity Hub 打开 AuroraUnity，从 Startup 场景输入开发账号、令牌和新角色名。单独记录编辑器保存重开、角色切换、重连、Area 入场、数据库回读和 Unity 表现。
 
 交付时列出解决方案、编辑器、Unity 场景和各项结果。只交付编辑器时整体复制 Data/GameEditor，保留 .agents。若创建后还原或构建失败，从已经生成的项目续跑。LFS 指针或文件缺失时恢复同版本源文件。场景按 ID 可读却未列出时先检查 scenes/dir.list 和 units/dir.list。
 

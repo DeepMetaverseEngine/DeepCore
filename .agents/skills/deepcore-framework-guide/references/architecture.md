@@ -53,6 +53,6 @@ flowchart TD
 | `Rogue.Gen`、`Rogue.GenClient` | `DeepTools.CodeGen` 与项目选定的输入类型 | 共享类型放在协议层。两端分别生成编解码器，ORM 仅进入服务端 |
 | `Rogue.Win32Editor`、`SimpleBattleRoot` | 发行版编辑器 DLL、`DeepMetaGame.UnityAssets` 中的启动脚本 | `GameEditorLauncher.Main` 的调用方、项目引导类、预览配置 |
 
-这些项目名只作查找示范。其他游戏可从[初始化技能](../../deepcore-init/SKILL.md)进入[模板清单](../../deepcore-init/assets/init.json)。从[战斗开发规范](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle/AGENTS.md.tmpl)看战斗工厂与扩展，从[编辑器入口](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)追踪启动流程。生成后以新工程中展开的文件为准。
+这些项目名只作查找示范。在游戏源码中从 Battle 的 AGENTS.md 了解工厂与扩展，从 Win32Editor 的 Program.cs 追踪编辑器启动流程。
 
 **练习**　给一个单位新增可调的减速倍率。先查已有 Buff 与模板字段，再决定是否新加属性。新增属性时，依次验证编辑器可写回、Host 实际速度改变、Slave 位置更新、状态到期恢复。只有需要跨局保留的成长才继续追到角色服务。详见[战斗扩展](../../deepcore-battle-extension/SKILL.md)。

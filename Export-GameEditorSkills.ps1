@@ -7,7 +7,7 @@ if ($editor.TrimEnd('\', '/') -eq $canonical) {
     throw 'Choose an editor package directory distinct from the DeepCore checkout.'
 }
 
-$skills = @('deepcore-init', 'deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
+$skills = @('deepcore-fullstack', 'deepcore-battle-authoring', 'deepcore-battle-extension', 'deepeditor-content-workflow', 'deepeditor-project-integration')
 $index = Join-Path $canonical '.agents/deepcore-snapshot'
 $offline = (Test-Path -LiteralPath $index -PathType Leaf) -and !(Test-Path -LiteralPath (Join-Path $canonical '.git'))
 if ($offline) {
@@ -35,6 +35,7 @@ try {
         foreach ($item in @('AGENTS.md') + @($items | Select-Object -Skip 1)) {
             if ($item -ne 'AGENTS.md' -and ($item -notmatch '^\.agents/skills/(deepcore-|deepeditor-)' -or
                 $item -match '(^|/)\.\.(/|$)|[:\\]')) { throw "Invalid skill entry $item." }
+            if ($item -ne 'AGENTS.md' -and ($item.Split('/')[2] -notin $skills)) { continue }
             $destination = Join-Path $snapshot $item
             [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
             [IO.File]::Copy((Join-Path $canonical $item), $destination)
@@ -53,7 +54,8 @@ try {
     }
 
     # Only the listed public skill directories are mirrors. Other skills belong to the game.
-    $managed = @($editor, $agents, $published) + @($paths | ForEach-Object { Join-Path $editor $_ })
+    $legacy = Join-Path $published 'deepcore-init'
+    $managed = @($editor, $agents, $published, $legacy) + @($paths | ForEach-Object { Join-Path $editor $_ })
     foreach ($directory in $managed) {
         if ((Test-Path -LiteralPath $directory) -and
             ((Get-Item -LiteralPath $directory -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -66,6 +68,15 @@ try {
     try {
         # A failed or interrupted copy must not advertise a complete release.
         $stamp = Join-Path $agents 'deepcore-revision'
+        # Retire only a previously published mirror, never a linked directory.
+        if (Test-Path -LiteralPath $legacy) {
+            if (!(Test-Path -LiteralPath $stamp -PathType Leaf) -or
+                !(Test-Path -LiteralPath (Join-Path $legacy 'SKILL.md') -PathType Leaf) -or
+                (Get-ChildItem -LiteralPath $legacy -Force -Recurse -Attributes ReparsePoint)) {
+                throw "Review unmanaged or linked skill directory before export: $legacy"
+            }
+            Remove-Item -LiteralPath $legacy -Recurse -Force
+        }
         [IO.File]::Delete($stamp)
         foreach ($path in $paths) {
             robocopy (Join-Path $snapshot $path) (Join-Path $editor $path) /MIR /IS /IT /IM /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -73,7 +84,8 @@ try {
         }
         $guide = Join-Path $editor 'AGENTS.md'
         if (!(Test-Path -LiteralPath $guide)) {
-            [IO.File]::Copy((Join-Path $snapshot 'AGENTS.md'), $guide)
+            $links = foreach ($name in $skills) { "- [$name](.agents/skills/$name/SKILL.md)" }
+            [IO.File]::WriteAllLines($guide, [string[]](@('# GameEditor', '') + $links))
         }
         [IO.File]::WriteAllText($stamp, "$revision`n")
     } finally {

@@ -1,8 +1,9 @@
 using __Game__.Battle;
 using __Game__.Client;
 
-var editor = Environment.GetEnvironmentVariable("DeepCoreSampleEditor")
-    ?? throw new InvalidOperationException("Missing GameEditor directory.");
+if (args.Length is < 1 or > 2 || (args.Length == 2 && args[1] != "--gate"))
+    throw new ArgumentException("Expected GameEditor directory and optional --gate.");
+var editor = Path.GetFullPath(args[0]);
 ArchitectureCheck.Run();
 MappingCheck.Run();
 string sceneTitle;
@@ -23,5 +24,5 @@ if (clientTables.RequireScene(1001).Title != sceneTitle)
     throw new InvalidDataException("Client battle data is stale. Re-export the source tables.");
 Console.WriteLine($"PASS: client aggregate scene 1001, {sceneTitle}.");
 Console.WriteLine("PASS: offline project checks.");
-if (Environment.GetEnvironmentVariable("DeepCoreCheckGate") == "true")
+if (args.Length == 2)
     await GateCheck.RunAsync(manager);

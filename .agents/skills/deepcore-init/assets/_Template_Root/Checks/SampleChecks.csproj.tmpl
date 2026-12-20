@@ -3,9 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefineConstants Condition="'$(DeepCoreCheckSignIn)' == 'true'">$(DefineConstants);WITH_SIGN_IN</DefineConstants>
-    <ClientOutput>$(DeepCoreSampleProjects)/__Game__.Client/bin/Release/netstandard2.1</ClientOutput>
-    <ServerOutput>$(DeepCoreSampleProjects)/__Game__.Server.Main/bin/Release/net10.0</ServerOutput>
+    <Projects>$(MSBuildThisFileDirectory)../__Game__SLN/__Game__</Projects>
+    <DefineConstants Condition="Exists('$(Projects)/__Game__.Client/Modules/ClientSignInModule.cs')">$(DefineConstants);WITH_SIGN_IN</DefineConstants>
+    <ServerOutput>$(Projects)/__Game__.Server.Main/bin/Release/net10.0</ServerOutput>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(ServerOutput)/*.dll" Exclude="$(ServerOutput)/libuv.dll" />

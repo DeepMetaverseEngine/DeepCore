@@ -5,7 +5,7 @@
 | 任务 | 入口 |
 | --- | --- |
 | 理解模块分工与同步模式，追踪登录、RPC、存储、战斗成长和 Unity 预览 | [引擎框架教程](.agents/skills/deepcore-framework-guide/SKILL.md) |
-| 创建新游戏、维护[模板提取清单](.agents/skills/deepcore-init/assets/init.json)和子目录规范、分端生成协议和 ORM、打包 GameEditor 或在工程外验收示例 | [初始化新工程](.agents/skills/deepcore-init/SKILL.md) |
+| 初始化新游戏、维护生成模板与选装模块 | [初始化新工程](.agents/skills/deepcore-init/SKILL.md) |
 | 实现客户端操作、服务端处理与持久化、状态回显，或用纯 C# 客户端联调 | [C/S 全栈开发](.agents/skills/deepcore-fullstack/SKILL.md) |
 | 基于 DeepCore 开发战斗玩法，从首个可玩场景到新增规则、模式、协议和烘焙工具 | [战斗玩法开发](.agents/skills/deepcore-battle-extension/SKILL.md) |
 | 用模板、关键帧、法术和事件制作战斗 | [战斗制作](.agents/skills/deepcore-battle-authoring/SKILL.md) |
@@ -14,11 +14,11 @@
 
 公共技能源文件统一维护在 DeepCore 的 `.agents/skills/`。C/S 业务开发与战斗库的运行行为归 `deepcore-*`，各游戏共用的编辑器操作与插件契约归 `deepeditor-*`。游戏自己选择的工厂、模板、资源和预览命令由该游戏的技能说明。
 
-新游戏模板由 [deepcore-init/assets](.agents/skills/deepcore-init/assets/AGENTS.md) 维护。四个同级模板目录分别管游戏根、C#、Unity 和 Data。默认业务采用真实 Gate、Session、Logic 与 Area 的生命周期。BattleHost 为装配类库。Server 是供角色服务和启动工程共同引用的服务端类库，Server.Main 装配进程，Server.Common 承载通用组件。特定业务按[功能清单](.agents/skills/deepcore-init/references/architecture.md)选择，验收工具始终在游戏外展开。原稿保留，Git、框架快照和编辑器技能包仅收录清单、模板维护指南和逐项选定的模板文件。
+新游戏模板由 [deepcore-init/assets](.agents/skills/deepcore-init/assets/AGENTS.md) 维护。四个同级模板目录分别管游戏根、C#、Unity 和 Data。默认业务采用真实 Gate、Session、Logic 与 Area 的生命周期。BattleHost 为装配类库。Server 是供角色服务和启动工程共同引用的服务端类库，Server.Main 装配进程，Server.Common 承载通用组件。特定业务按[功能清单](.agents/skills/deepcore-init/references/architecture.md)选择，日常验收由游戏根的 Check.ps1 和 Checks 独立执行。原稿保留，Git 和框架快照仅收录清单、模板维护指南和逐项选定的模板文件。
 
 新游戏默认将 DeepCore 注册到游戏仓库的 `<游戏名>SLN/DeepCore` 子模块并固定版本。仅显式选择 `--snapshot` 时交付离线副本。新工程的 Git 与 LFS 验收见[初始化技能](.agents/skills/deepcore-init/SKILL.md)。
 
-发布编辑器时，在 DeepCore 检出目录运行 `.\Export-GameEditorSkills.ps1 -EditorRoot <成品根目录>`。Git 版本的成品记录提交号，离线框架通过快照索引发布并标识清单摘要。只拿到成品时，可直接从上表进入。
+发布编辑器时，在 DeepCore 检出目录运行 `.\Export-GameEditorSkills.ps1 -EditorRoot <成品根目录>`。Git 版本的成品记录提交号，离线框架通过快照索引发布并标识清单摘要。编辑器仅分发开发与制作技能。初始化技能只在框架源码中维护。
 
 ## 源码与交付文件
 

@@ -67,4 +67,4 @@ public static class SampleReader
 - 对缓存字段，按成功契约等待 `FlushAsync` 或把 `BatchFlush(trans)` 纳入由所有者提交的事务。立即写、立即读等策略看具体生成方法。课件画的 Redis 和 MySQL 是部署示例，确认当前适配器实际写到了哪里。
 - 同一业务请求重复两次，再从新进程读回。一次性奖励应只增加一次，另一个业务键应保持原值。跨服务奖励还要验证失败后以同一操作标识重试。可沿 `DeepCrystal/ORM/MappingObject.Generic.cs` 和 `MappingObject.cs` 检查加载和提交。
 
-需要完整练习时，选清样例。[全栈签到](../../deepcore-fullstack/references/seven-day-sign-in/walkthrough.md)用回环会话、真实 codec 和测试 Redis，适合验证跨进程回读。[新工程签到](../../deepcore-init/SKILL.md)用本机演示服务和角色文件；它与正式 Gate 登录、生产数据库各有独立的验收范围。
+需要完整练习时，选清样例。[全栈签到](../../deepcore-fullstack/references/seven-day-sign-in/walkthrough.md)用回环会话、真实 codec 和测试 Redis，适合验证跨进程回读。

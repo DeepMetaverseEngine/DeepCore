@@ -16,14 +16,14 @@
 
 ## 接通项目插件，先验证无画面的场景
 
-1. 参考[初始化技能](../../deepcore-init/SKILL.md)中的[编辑器启动代码](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)。普通使用者引用发行版 DLL。配置反射与加载器，设置 `ZoneDataFactory.Codec`，先构造数据工厂，再构造 Host 和 Slave 工厂。二者在构造时取得数据工厂。`GamePlugin` 组合 codec、三个工厂和编辑器插件，由 `GameEditorLauncher.Main(args, plugin)` 启动。
+1. 从游戏的 Win32Editor 启动入口追踪插件装配。普通使用者引用发行版 DLL。配置反射与加载器，设置 `ZoneDataFactory.Codec`，先构造数据工厂，再构造 Host 和 Slave 工厂。二者在构造时取得数据工厂。`GamePlugin` 组合 codec、三个工厂和编辑器插件，由 `GameEditorLauncher.Main(args, plugin)` 启动。
 2. 以“单位多一个可编辑字段”为例。共享数据层声明字段和 `[Desc]`，给可序列化类型分配稳定编号，数据工厂注册属性实现。重开模板读回具体类型和字段，Host 公式或组件读取该值，Slave 按需呈现。新事件节点还要有运行侧的触发、条件或动作实现。详见[模板扩展](../../deepcore-battle-extension/references/data-and-tables.md)和[编辑器插件](../../deepeditor-project-integration/SKILL.md)。
-3. 对照[训练场景](../../deepcore-init/assets/_Template_Data/GameEditor/data/scenes/1001.xml)和[战斗宿主](../../deepcore-init/assets/_Template_SLN/Rogue/Rogue.BattleHost/Host/RogueZoneHostFactory.cs.tmpl)。[外部战斗验收](../../deepcore-init/references/sample-checks/Battle/BattleCheck.cs.tmpl)从 **data 子目录** 创建 `EditorTemplates`，加载模板和场景，`TryGetStartTestUnit` 核对出生区域与主角。`LocalBattleSinglePlay.Start()` 后还要调用 `BeginUpdate(ms)` 与 `Update()`。验收同时检查 `ActorPlayer` 和 `Layer.Actor.TemplateID`。单纯建区还看不到排队创建的玩家。
+3. 对照游戏中的训练场景和战斗宿主。战斗验收从 **data 子目录** 创建 `EditorTemplates`，加载模板和场景，`TryGetStartTestUnit` 核对出生区域与主角。`LocalBattleSinglePlay.Start()` 后还要调用 `BeginUpdate(ms)` 与 `Update()`。验收同时检查 `ActorPlayer` 和 `Layer.Actor.TemplateID`。单纯建区还看不到排队创建的玩家。
 
-已有按[初始化技能](../../deepcore-init/SKILL.md)生成的 Aurora 工程时，可在该工程根目录运行下面的只读场景检查。工程名与 ID 按实际生成结果替换。训练场只演示出生与同步，[防守战](battle-lab.md)里的技能与波次需要另行配置。
+持有带有 Check.ps1 的游戏源码时，完成 Release 构建和导表后，在游戏根目录执行离线验收。训练场只演示出生与同步，[防守战](battle-lab.md)里的技能与波次需要另行配置。
 
 ```powershell
-dotnet run --project .\AuroraSLN\Aurora\Aurora.BattleHost -- .\Data\GameEditor\data 1001
+.\Check.ps1
 ```
 
 ## 从课件的 SimpleBattleRoot 对照当前入口

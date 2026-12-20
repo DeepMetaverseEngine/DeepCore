@@ -25,6 +25,10 @@ class InitTests(unittest.TestCase):
         args = [str(ENTRY), "--name", "Trial", "--dest", str(self.root), "--generate-only", *options]
         with patch.object(sys, "argv", args):
             init_project.main()
+        self.assertTrue((self.root / "Checks/SampleChecks.csproj").is_file())
+        self.assertIn("TrialSLN/Trial", (self.root / "Check.ps1").read_text(encoding="utf-8"))
+        self.assertNotIn("deepcore-init", (self.root / "Check.ps1").read_text(encoding="utf-8"))
+        self.assertNotIn("Checks/", (self.root / "TrialSLN/Trial/Trial.slnx").read_text(encoding="utf-8"))
         return json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
 
     def check_module(self, data):
@@ -81,7 +85,14 @@ class InitTests(unittest.TestCase):
         self.assertFalse((self.root / ".gitmodules").exists())
         child = self.root / MODULE
         self.assertFalse((child / ".git").exists())
-        self.assertTrue((child / ".agents/deepcore-snapshot").is_file())
+        index = (child / ".agents/deepcore-snapshot").read_text(encoding="utf-8")
+        self.assertNotIn("deepcore-init/", index)
+        self.assertIn("deepcore-fullstack/SKILL.md", index)
+        editor = self.root / "Data/GameEditor"
+        subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                        str(child / "Export-GameEditorSkills.ps1"), "-EditorRoot", str(editor)], check=True)
+        self.assertFalse((editor / ".agents/skills/deepcore-init").exists())
+        self.assertTrue((editor / ".agents/skills/deepcore-fullstack/SKILL.md").is_file())
         self.assertEqual(data["features"], ["chat", "mail"])
         entry = child / ENTRY.relative_to(CORE)
         subprocess.run([sys.executable, "-B", str(entry), "--help"], stdout=subprocess.DEVNULL, check=True)

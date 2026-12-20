@@ -10,7 +10,6 @@ import time
 import framework_git
 from template_assets import ASSETS, load_plan, template_path
 from render_project import copy_snapshot, render_game
-from verify_project import check_samples
 
 SKILL = Path(__file__).resolve().parents[1]
 CS_KEYWORDS = set("""
@@ -56,15 +55,12 @@ def check_destination(dest, lock=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="Project prefix and C# namespace")
-    parser.add_argument("--dest", required=True, type=Path, help="New directory, starter Git checkout, or existing game for checks")
+    parser.add_argument("--dest", required=True, type=Path, help="New directory or starter Git checkout")
     parser.add_argument("--snapshot", action="store_true", help="Copy an offline framework snapshot instead of a Git submodule")
     parser.add_argument("--core", type=Path, default=SKILL.parents[2], help="DeepCore source root")
     parser.add_argument("--with-sign-in", action="store_true", help="Include the optional seven-day sign-in modules and checks")
     parser.add_argument("--feature", action="append", default=[], help="Optional feature ID, repeatable")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--generate-only", action="store_true", help="Skip the initial build and checks")
-    mode.add_argument("--check-samples", action="store_true", help="Only check an existing game's Release DLLs")
-    mode.add_argument("--check-gate", action="store_true", help="Check an existing game against its running development Gate")
+    parser.add_argument("--generate-only", action="store_true", help="Skip the initial build and checks")
     args = parser.parse_args()
     name = args.name
     if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name) or name in CS_KEYWORDS
@@ -82,12 +78,6 @@ def main():
     if plan["version"] != 2:
         parser.error("Unsupported template manifest version")
     features = list(dict.fromkeys(args.feature + (["seven-day-sign-in"] if args.with_sign_in else [])))
-    if args.check_samples or args.check_gate:
-        metadata = dest / ".deepcore-init.json"
-        if metadata.is_file() and load_plan(metadata).get("framework", {}).get("mode") == "submodule":
-            framework_git.verify(dest, f"{name}SLN/DeepCore")
-        check_samples(dest, name, "seven-day-sign-in" in features, live=args.check_gate)
-        return
     if core == dest or core in dest.parents or dest in core.parents:
         parser.error("Keep the target and input directories separate.")
     for file in ("DeepCore/DeepCore.csproj", "DeepMetaGame.Host/DeepMetaGame.Host.csproj", ASSETS / "init.json"):
@@ -136,9 +126,9 @@ def main():
             lock.unlink()
     print(f"Generated {dest} ({dependency['mode']}). Rebuild with Build.ps1.", flush=True)
     if not args.generate_only:
-        subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(dest / plan["outputs"]["build"]), "-PublishSkills", "-Verify"], cwd=dest, check=True)
-        check_samples(dest, name, "seven-day-sign-in" in features)
+        for key, flags in (("build", ["-PublishSkills", "-Verify"]), ("checks", [])):
+            subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                            str(dest / plan["outputs"][key]), *flags], cwd=dest, check=True)
 
 
 if __name__ == "__main__":

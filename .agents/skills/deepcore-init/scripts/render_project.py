@@ -86,7 +86,8 @@ def copy_snapshot(core, framework, plan):
     copy_assets(core / ASSETS, framework / ASSETS, plan)
     skills = framework / ".agents/skills"
     entries = sorted(file.relative_to(framework).as_posix() for file in skills.rglob("*")
-                     if file.is_file() and file.relative_to(skills).parts[0].startswith(("deepcore-", "deepeditor-")))
+                     if file.is_file() and file.relative_to(skills).parts[0] != "deepcore-init"
+                     and file.relative_to(skills).parts[0].startswith(("deepcore-", "deepeditor-")))
     stamp = hashlib.sha256((framework / ASSETS / "init.json").read_bytes()).hexdigest()
     (framework / ".agents/deepcore-snapshot").write_text("\n".join([stamp] + entries) + "\n", encoding="utf-8")
 

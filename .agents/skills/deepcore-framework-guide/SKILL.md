@@ -26,4 +26,4 @@ description: 讲解 DeepCore 引擎架构，把全栈框架和玩法编辑器课
 
 - 有源码时，文中代码路径以含 `DeepCore.slnx` 的目录为根。按类型或方法名追到项目实际构造的子类、加载的数据根和编译清单。只拿到 GameEditor 成品时，用插件配置、保存后重开的字段、预览参数和运行日志验证可见行为。
 - 解释课件中的旧名时，给出当前职责和一个可搜索的入口。课件的数值是练习条件，项目覆写与运行证据决定实际结果。讲排障时指出第一个没有出现的预期现象，给出能区分原因的下一次观察。
-- 需要新工程时用[初始化新游戏](../deepcore-init/SKILL.md)。已有工程按任务进入 [C/S 业务](../deepcore-fullstack/SKILL.md)、[战斗扩展](../deepcore-battle-extension/SKILL.md)、[战斗制作](../deepcore-battle-authoring/SKILL.md)、[编辑器内容](../deepeditor-content-workflow/SKILL.md)或[插件与预览](../deepeditor-project-integration/SKILL.md)。
+- 按任务进入 [C/S 业务](../deepcore-fullstack/SKILL.md)、[战斗扩展](../deepcore-battle-extension/SKILL.md)、[战斗制作](../deepcore-battle-authoring/SKILL.md)、[编辑器内容](../deepeditor-content-workflow/SKILL.md)或[插件与预览](../deepeditor-project-integration/SKILL.md)。

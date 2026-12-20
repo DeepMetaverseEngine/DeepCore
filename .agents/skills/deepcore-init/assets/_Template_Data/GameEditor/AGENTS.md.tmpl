@@ -9,6 +9,6 @@
 
 保存场景后检查 `data/scenes/dir.list` 的登记项、场景文件名和 XML 内部 ID。出生单位也要在 `data/units/dir.list` 登记。关闭后从场景列表重新打开，核对出生点、单位和资源绑定。按 ID 打开单个 XML 不能证明列表可用。
 
-持有源码时，按上级 `Data/AGENTS.md` 操作。在游戏根运行 `.\Data\Templates\Export_XLS.bat` 导表，`.\Build.ps1 -Verify -VerifyWindow` 复验编辑器装配、程序集分发和主窗口，战斗回读由独立验收程序执行。仅拿到编辑器成品时，工作簿和源码工具由项目提供方维护。
+持有源码时，按上级 `Data/AGENTS.md` 操作。在游戏根运行 `.\Data\Templates\Export_XLS.bat` 导表，`.\Build.ps1 -Verify -VerifyWindow` 复验编辑器装配、程序集分发和主窗口，战斗回读运行游戏根的 `.\Check.ps1`。仅拿到编辑器成品时，工作簿和源码工具由项目提供方维护。
 
 版本库保留可编辑的 XML、对应的 `dir.list`、表格源文件和手写配置。`*.xml.bin` 和 `*.json.bin` 是加载缓存，禁止用它们替代源文件。成品需要二进制时，由本次导表和烘焙流程生成后随发布包交付。

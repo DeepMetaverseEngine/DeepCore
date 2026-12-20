@@ -1,0 +1,29 @@
+[CmdletBinding()]
+param([switch]$Gate)
+
+$ErrorActionPreference = 'Stop'
+$module = '__Game__SLN/DeepCore'
+if (!(Test-Path -LiteralPath "$PSScriptRoot/$module/.agents/deepcore-snapshot")) {
+    $status = git -C $PSScriptRoot submodule status -- $module
+    if ($LASTEXITCODE -ne 0 -or $status -notmatch '^ [0-9a-f]{40} ') {
+        throw "Check the registered submodule and checkout at $module."
+    }
+    $expected = git -C $PSScriptRoot config -f .gitmodules --get "submodule.$module.url"
+    $actual = git -C "$PSScriptRoot/$module" config --get remote.origin.url
+    if (!$expected -or $actual -cne $expected) { throw "Unexpected remote for $module." }
+    Write-Output "PASS: $status"
+}
+$projects = Join-Path $PSScriptRoot '__Game__SLN/__Game__'
+foreach ($file in @(
+    '__Game__.Client/bin/Release/netstandard2.1/__Game__.Client.dll',
+    '__Game__.Server/bin/Release/netstandard2.1/__Game__.Server.dll',
+    '__Game__.Server.Main/bin/Release/net10.0/__Game__.ServerMain.dll'
+)) {
+    if (!(Test-Path -LiteralPath (Join-Path $projects $file) -PathType Leaf)) {
+        throw "Missing $file. Run Build.ps1 -Verify first."
+    }
+}
+$options = @(Join-Path $PSScriptRoot 'Data/GameEditor')
+if ($Gate) { $options += '--gate' }
+& dotnet run --project "$PSScriptRoot/Checks/SampleChecks.csproj" -c Release --no-launch-profile -- @options
+if ($LASTEXITCODE) { throw "Project checks failed ($LASTEXITCODE)." }

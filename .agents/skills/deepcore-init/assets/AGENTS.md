@@ -4,7 +4,7 @@
 
 | 源目录 | 展开位置 | 维护入口 |
 | --- | --- | --- |
-| `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、Build、Git 和 LFS、Artist、Docs |
+| `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、Build、[独立验收](_Template_Root/Check.ps1.tmpl) 与 Checks、Git 和 LFS、Artist、Docs |
 | `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与 DeepCore 子模块。仅 `--snapshot` 复制离线框架 |
 | `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个业务工程及模板。框架依赖按原仓库分组列入 `0.Library`，直接引用同级 DeepCore 中的 csproj |
 | `_Template_Unity` | AuroraUnity | [Unity 指南](_Template_Unity/AGENTS.md.tmpl)、Assets、Packages、ProjectSettings。脚本和场景的 .meta 同时入清单。 |
@@ -17,7 +17,7 @@
 - `transforms` 中的二进制按原始字节复制。Excel 须为真实工作簿。`features` 指向 [references/features](../references/features/) 下的独立声明，文件与默认工程不得冲突。修改注册逻辑时参阅[模块说明](../references/architecture.md)。
 - 维护端的 .agents/.gitignore 保护原始目录。新增的入选文件按完整路径单独 `git add -f -- <文件>`，核对 LFS。禁止批量添加原稿。DeepCore.slnx 中的本机参考工程仅用于阅读，正式入口是展开后的游戏解决方案。初始化不会将维护端忽略规则或框架维护解决方案复制进新游戏。
 
-[Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与外部验收路径。
+[Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与独立验收路径。
 
 ## 参照数据
 

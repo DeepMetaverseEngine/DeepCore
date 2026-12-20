@@ -49,4 +49,4 @@ Aurora.Server.Common ───────────→ DeepCrystal
 1. 在 features 下建独立目录，把输入按 SLN、Unity、Data 分类。SLN 相对 AuroraSLN/Aurora，后两者相对 AuroraUnity 与 Data。源码用 `__Game__` 作占位符。每个文件在 feature.json 显式登记，再在 assets/init.json 的 features 声明选项。
 2. `register.client` 在 OnInitModules 注册客户端模块，`register.logic` 构造 IServiceModule，`register.ui` 在登录后绘制入口。`register.logic-reference` 只向 Service.Logic 的项目文件添加选装模块需要的引用，例如签到的 JSON 依赖。多个选项按选择顺序组合，允许空注册。客户端通过 GetModel 取模块。按模块生命周期清理订阅，不要重复实现同一个 partial 方法。
 3. 在 Client.Common 选通用组件、在 Server.Common 放其服务。`orm: true` 只把 Server.Common 加到服务端映射输入一次。公开消息仍从 Protocol.Data 生成，内部消息放 Protocol.Server。映射生成后还需绑定适配器和存储键。不能由继承 IObjectMapping 推断客户端可见范围。
-4. 新增的业务验收放在 [sample-checks](sample-checks/) 对应目录，显式区分离线读写与真实 Gate 联机。验收工具不得作为业务工程的项目引用。
+4. 新增的业务验收放在 [Checks](../assets/_Template_Root/Checks/) 对应目录，显式区分离线读写与真实 Gate 联机。验收工具不得作为业务工程的项目引用。

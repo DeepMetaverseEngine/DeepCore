@@ -29,11 +29,11 @@ dotnet run --project .\__Game__SLN\__Game__\__Game__.Server.Main\__Game__.Server
 
 ## 独立验收
 
-[初始化技能](__Game__SLN/DeepCore/.agents/skills/deepcore-init/SKILL.md) 在项目外生成验收程序。完成 Release 构建后从本目录执行。第二条需要另行启动开发服，可能创建开发角色。
+[Check.ps1](Check.ps1) 运行 [Checks](Checks/SampleChecks.csproj)，只引用已编译的程序集，无需 Python。默认离线检查协议、工程依赖、映射、训练场景和客户端聚合包。完成 Release 构建后从本目录执行。第二条需要另行启动开发服，可能创建开发角色。
 
 ```powershell
-python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
-python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-gate
+.\Check.ps1
+.\Check.ps1 -Gate
 ```
 
 从 Unity Hub 打开 __Game__Unity，在 Startup 场景输入开发账号、令牌与新角色名。核对登录、选角、角色查询。切换角色、进区、断线重连、数据库回读和实际 Player 发布应各自记录。

@@ -15,11 +15,11 @@
 1. 在 [T_Scene.xlsx](Templates/excel/T_Scene.xlsx) 的 `Scenes` 页维护 `SceneId` 与 `Title`。第 1 行说明，第 2 行列名，第 3 行类型，第 4 行起填数据。主键单元格保留 Excel 旧式笔记 `_key_`。在 [T_Scene.cs](../__Game__SLN/__Game__/__Game__.Battle/Data/Table/T_Scene.cs) 对齐文件名、页名、列名和键类型。
 2. 在编辑器保存场景。参照 [场景 1001](GameEditor/data/scenes/1001.xml)，确保 XML 的 ID、文件名、[场景索引](GameEditor/data/scenes/dir.list) 与表键一致。出生区 `PlayerStartAbilityData.TestActorTemplateID` 指向[单位 1001](GameEditor/data/units/1001.xml)，再检查[单位索引](GameEditor/data/units/dir.list)。两种 ID 分属不同对象，允许不同。
 3. 按引用逐项补齐单位依赖的技能、法术、状态、事件和表现资源。按需使用 `skills`、`spells`、`buffs`、`auras`、`items`、`unit_events`、`cards`、`guis` 等目录。保存后从列表重新打开，核对引用，实际预览新增内容。
-4. 导表后在 `GameEditor/templates/json/T_Scene.xlsx/Scenes.json` 核对 `Data["1001"].SceneId` 和标题。运行下列命令，用外部验收程序通过已编译的 BattleHost 读取同一场景，检查 Host 与 Slave 的标题。只改源表标题时，重新导表并复用原 DLL 验证变化，完成后恢复测试数据。更多细节见[战斗规范](../__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)。
+4. 导表后在 `GameEditor/templates/json/T_Scene.xlsx/Scenes.json` 核对 `Data["1001"].SceneId` 和标题。运行下列命令，用独立验收程序通过已编译的 BattleHost 读取同一场景，检查 Host 与 Slave 的标题。只改源表标题时，重新导表并复用原 DLL 验证变化，完成后恢复测试数据。更多细节见[战斗规范](../__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)。
 
 ```powershell
 .\Data\Templates\Export_XLS.bat
 if ($LASTEXITCODE) { throw '导表失败' }
-python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
+.\Check.ps1
 if ($LASTEXITCODE) { throw '场景回读失败' }
 ```

@@ -15,7 +15,7 @@ __Game__ZoneSlave.QueryScene → QuerySceneAction → __Game__Zone.HandleAction
 __Game__ZoneSlave.SceneId   ← SceneInfoNotify  ← __Game__Zone.PublishScene
 ```
 
-[宿主工厂](../__Game__.BattleHost/Host/__Game__ZoneHostFactory.cs) 组合本地运行时、公共实体工厂与 Slave。编辑器、客户端和 Area 共用工厂。运行时加载模板与场景后持续调用 BeginUpdate 和 Update。训练场景的推进、查询与断言由 [外部检查](../../DeepCore/.agents/skills/deepcore-init/references/sample-checks/Battle/BattleCheck.cs.tmpl) 执行。
+[宿主工厂](../__Game__.BattleHost/Host/__Game__ZoneHostFactory.cs) 组合本地运行时、公共实体工厂与 Slave。编辑器、客户端和 Area 共用工厂。运行时加载模板与场景后持续调用 BeginUpdate 和 Update。训练场景的推进、查询与断言由 [战斗验收](../../../Checks/Battle/BattleCheck.cs) 执行。
 
 | 位置 | 该放什么 | 新增时照着做 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ public void LoadScenes() =>
 ```powershell
 .\Data\Templates\Export_XLS.bat
 if ($LASTEXITCODE) { throw '导表失败' }
-python -B .\__Game__SLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project.py --name __Game__ --dest . --check-samples
+.\Check.ps1
 if ($LASTEXITCODE) { throw '回读失败' }
 ```
 
