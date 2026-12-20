@@ -5,8 +5,8 @@
 | 源目录 | 展开位置 | 维护入口 |
 | --- | --- | --- |
 | `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、Build、Git 和 LFS、Artist、Docs |
-| `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与框架快照，DeepCore 由初始化器注入 |
-| `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个工程和各自的模板 |
+| `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与 DeepCore 子模块。仅 `--snapshot` 复制离线框架 |
+| `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个业务工程及模板。框架依赖按原仓库分组列入 `0.Library`，直接引用同级 DeepCore 中的 csproj |
 | `_Template_Unity` | AuroraUnity | [Unity 指南](_Template_Unity/AGENTS.md.tmpl)、Assets、Packages、ProjectSettings。脚本和场景的 .meta 同时入清单。 |
 | `_Template_Data` | Data | [数据指南](_Template_Data/AGENTS.md.tmpl)、强类型表的 Excel、GameEditor、FGUIEditor 与导表入口 |
 

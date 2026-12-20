@@ -10,6 +10,29 @@ $core = Join-Path $PSScriptRoot '__Game__SLN/DeepCore'
 $editor = Join-Path $PSScriptRoot 'Data/GameEditor'
 & dotnet build (Join-Path $projects '__Game__.slnx') -c $Configuration --nologo
 if ($LASTEXITCODE) { throw 'Build failed.' }
+if ($Verify) {
+    # Command-line MSBuild follows project references even when the IDE cannot load them.
+    $solution = [xml](Get-Content -LiteralPath (Join-Path $projects '__Game__.slnx') -Raw -Encoding UTF8)
+    $listed = @{}
+    foreach ($node in $solution.SelectNodes('//Project')) {
+        $file = [IO.Path]::GetFullPath((Join-Path $projects $node.GetAttribute('Path')))
+        if ($listed.ContainsKey($file)) { throw "Duplicate solution project: $file" }
+        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing solution project: $file" }
+        $listed[$file] = $true
+    }
+    $required = @{}
+    foreach ($project in Get-ChildItem -Path "$projects/*/*.csproj" -File) {
+        $spec = Join-Path $project.DirectoryName "obj/$($project.Name).nuget.dgspec.json"
+        $graph = Get-Content -LiteralPath $spec -Raw -Encoding UTF8 | ConvertFrom-Json
+        $required[$project.FullName] = $true
+        foreach ($dependency in $graph.projects.PSObject.Properties.Name) {
+            $required[[IO.Path]::GetFullPath($dependency)] = $true
+        }
+    }
+    $missing = @($required.Keys | Where-Object { !$listed.ContainsKey($_) })
+    if ($missing.Count) { throw "Projects absent from __Game__.slnx: $($missing -join ', ')" }
+    Write-Output "PASS: __Game__.slnx includes all $($required.Count) required projects."
+}
 & dotnet (Join-Path $projects "__Game__.Tools/bin/$Configuration/net10.0/__Game__.Tools.dll") --export-tables $editor
 if ($LASTEXITCODE) { throw 'Table export failed.' }
 if ($PublishSkills) {
@@ -38,8 +61,17 @@ if ($Verify) {
     }
 }
 if ($VerifyWindow) {
+    # The editor uses File.OpenWrite, which can leave an old stack trace after a shorter run.
+    $log = Join-Path $editor 'bin/GameEditor.log'
+    if (Test-Path -LiteralPath $log) {
+        Move-Item -LiteralPath $log -Destination "$log.$([DateTime]::UtcNow.Ticks).bak"
+    }
     $process = Start-Process -FilePath (Join-Path $editor 'bin/__Game__.Win32Editor.exe') -ArgumentList '--check-window' -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(90000)) { $process.Kill(); throw 'Editor window timed out.' }
     if ($process.ExitCode) { throw 'Editor window failed.' }
-    Write-Output 'PASS: GameEditor main window completed loading.'
+    if (!(Test-Path -LiteralPath $log) -or
+        (Select-String -LiteralPath $log -Pattern 'Exception - |Invalid Content:|SetParentHandle\(|ResetDockingLayout\(' -Quiet)) {
+        throw "GameEditor log missing or startup exception detected. Check $log"
+    }
+    Write-Output 'PASS: GameEditor completed docking layout without startup exceptions.'
 }

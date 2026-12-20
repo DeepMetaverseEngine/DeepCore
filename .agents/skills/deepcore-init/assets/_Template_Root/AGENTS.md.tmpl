@@ -1,6 +1,8 @@
 # __Game__ 工程指南
 
-工作从本目录开始。首次生成源码后运行 `.\Build.ps1 -PublishSkills -Verify`。日常执行 `.\Build.ps1` 编译和导表。用 Visual Studio 打开 [游戏解决方案](__Game__SLN/__Game__/__Game__.slnx)。
+工作从本目录开始。查看 `.deepcore-init.json` 的 `framework.mode`。子模块工程首次克隆后依次执行 `git submodule update --init --recursive`、`git lfs pull` 和 `git -C __Game__SLN/DeepCore lfs pull`。用 `git submodule status` 核对版本。离线快照跳过子模块操作。
+
+首次生成源码后运行 `.\Build.ps1 -PublishSkills -Verify`。日常执行 `.\Build.ps1` 编译和导表。用 Visual Studio 打开 [游戏解决方案](__Game__SLN/__Game__/__Game__.slnx)。
 
 | 工作 | 入口 |
 | --- | --- |

@@ -16,6 +16,8 @@
 
 新游戏模板由 [deepcore-init/assets](.agents/skills/deepcore-init/assets/AGENTS.md) 维护。四个同级模板目录分别管游戏根、C#、Unity 和 Data。默认业务采用真实 Gate、Session、Logic 与 Area 的生命周期。BattleHost 为装配类库。Server 是供角色服务和启动工程共同引用的服务端类库，Server.Main 装配进程，Server.Common 承载通用组件。特定业务按[功能清单](.agents/skills/deepcore-init/references/architecture.md)选择，验收工具始终在游戏外展开。原稿保留，Git、框架快照和编辑器技能包仅收录清单、模板维护指南和逐项选定的模板文件。
 
+新游戏默认将 DeepCore 注册到游戏仓库的 `<游戏名>SLN/DeepCore` 子模块并固定版本。仅显式选择 `--snapshot` 时交付离线副本。新工程的 Git 与 LFS 验收见[初始化技能](.agents/skills/deepcore-init/SKILL.md)。
+
 发布编辑器时，在 DeepCore 检出目录运行 `.\Export-GameEditorSkills.ps1 -EditorRoot <成品根目录>`。Git 版本的成品记录提交号，离线框架通过快照索引发布并标识清单摘要。只拿到成品时，可直接从上表进入。
 
 ## 源码与交付文件

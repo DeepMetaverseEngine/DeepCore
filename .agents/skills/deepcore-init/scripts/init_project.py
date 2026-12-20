@@ -7,8 +7,9 @@ import sys
 import tempfile
 import time
 
-from template_assets import ASSETS, load_plan
-from render_project import render_game
+import framework_git
+from template_assets import ASSETS, load_plan, template_path
+from render_project import copy_snapshot, render_game
 from verify_project import check_samples
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -38,19 +39,25 @@ def check_destination(dest, lock=None):
     entries = [entry for entry in dest.iterdir() if entry != lock]
     if not entries:
         return
-    # A newly cloned, empty repository may contain only its Git metadata.
-    if len(entries) == 1 and entries[0].name == ".git":
+    # Keep existing repository metadata and a starter LFS policy intact.
+    names = {entry.name for entry in entries}
+    if ".git" in names and names <= {".git", ".gitattributes"}:
         git = ["git", "-C", str(dest)]
         root = subprocess.check_output(git + ["rev-parse", "--show-toplevel"]).decode("utf-8").strip()
-        if Path(root).resolve() == dest and not subprocess.check_output(git + ["ls-files", "--cached", "-z"]):
+        tracked = subprocess.check_output(git + ["ls-files", "--cached", "-z"])
+        attrs = dest / ".gitattributes"
+        if ".gitattributes" in names and (not attrs.is_file() or attrs.is_symlink()):
+            raise ValueError(f"Invalid attributes file: {attrs}")
+        if Path(root).resolve() == dest and (not tracked or (attrs.is_file() and tracked == b".gitattributes\0")):
             return
-    raise ValueError(f"Expected an empty directory or an empty Git repository: {dest}")
+    raise ValueError(f"Expected an empty directory or a Git repository with at most .gitattributes: {dest}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="Project prefix and C# namespace")
-    parser.add_argument("--dest", required=True, type=Path, help="New directory, empty Git checkout, or existing game for checks")
+    parser.add_argument("--dest", required=True, type=Path, help="New directory, starter Git checkout, or existing game for checks")
+    parser.add_argument("--snapshot", action="store_true", help="Copy an offline framework snapshot instead of a Git submodule")
     parser.add_argument("--core", type=Path, default=SKILL.parents[2], help="DeepCore source root")
     parser.add_argument("--with-sign-in", action="store_true", help="Include the optional seven-day sign-in modules and checks")
     parser.add_argument("--feature", action="append", default=[], help="Optional feature ID, repeatable")
@@ -76,6 +83,9 @@ def main():
         parser.error("Unsupported template manifest version")
     features = list(dict.fromkeys(args.feature + (["seven-day-sign-in"] if args.with_sign_in else [])))
     if args.check_samples or args.check_gate:
+        metadata = dest / ".deepcore-init.json"
+        if metadata.is_file() and load_plan(metadata).get("framework", {}).get("mode") == "submodule":
+            framework_git.verify(dest, f"{name}SLN/DeepCore")
         check_samples(dest, name, "seven-day-sign-in" in features, live=args.check_gate)
         return
     if core == dest or core in dest.parents or dest in core.parents:
@@ -91,25 +101,40 @@ def main():
             parser.error(f"Missing editor binary or Git LFS pointer: {file}. Materialize DeepCore LFS files first.")
     dest.mkdir(parents=True, exist_ok=True)
     check_destination(dest)
+    path = f"{name}SLN/DeepCore"
+    dependency = {"mode": "snapshot", "path": path} if args.snapshot else framework_git.describe(core, path)
     # Finish rendering before exposing source files. Use an exclusive directory for concurrent initializers.
     with tempfile.TemporaryDirectory(prefix=".deepcore-stage-", dir=dest.parent) as staging:
         stage = Path(staging)
-        render_game(core, stage, name, features, plan)
+        render_game(core, stage, name, features, plan, dependency)
+        if args.snapshot:
+            copy_snapshot(core, template_path(stage, path), plan)
+        else:
+            framework_git.checkout(core, stage, dependency)
         # Keep the lock during installation and roll back only entries installed by this run.
         lock = dest / ".deepcore-init.lock"
         lock.touch(exist_ok=False)
         installed = []
         try:
             check_destination(dest, lock)
+            existing = (dest / ".git").exists()
+            # Register in staging when possible. Never transplant an existing parent's .git.
+            if not args.snapshot and not existing:
+                framework_git.git(stage, "init", "--quiet")
+                framework_git.register(stage, dependency)
             for item in stage.iterdir():
+                if item.name == ".gitattributes" and (dest / item.name).is_file():
+                    continue
                 installed.append(install_entry(item, dest / item.name))
+            if not args.snapshot and existing:
+                framework_git.register(dest, dependency)
         except BaseException:
             for item in reversed(installed):
                 item.rename(stage / item.name)
             raise
         finally:
             lock.unlink()
-    print(f"Generated {dest}. Rebuild with Build.ps1.", flush=True)
+    print(f"Generated {dest} ({dependency['mode']}). Rebuild with Build.ps1.", flush=True)
     if not args.generate_only:
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                         str(dest / plan["outputs"]["build"]), "-PublishSkills", "-Verify"], cwd=dest, check=True)

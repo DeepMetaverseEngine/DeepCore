@@ -4,6 +4,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using System.Xml.Linq;
 using DeepCore.Reflection;
 using DeepCore.Template.NewtonJson;
 using DeepEditor.Main;
@@ -24,6 +25,8 @@ internal static class Program
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         new ReflectionTypes();
         new NewtonJsonTemplateLoader(true);
+        Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
+        Application.VisualStyleState = System.Windows.Forms.VisualStyles.VisualStyleState.ClientAndNonClientAreasEnabled;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
@@ -44,20 +47,55 @@ internal static class Program
                 throw new InvalidOperationException("GameEditor package smoke test failed.");
             return 0;
         }
+        PreserveInvalidLayout();
         bool checkWindow = Array.IndexOf(args, "--check-window") >= 0;
         bool loaded = false;
         if (checkWindow)
         {
-            GameEditorLauncher.OnMainEndInit += (main, _) =>
+            // OnLoadingOver precedes ResetDockingLayout. Check the panes after layout and the next UI turn.
+            GameEditor.OnEditorLoaded += window =>
             {
-                main.OnLoadingOver += window =>
+                window.BeginInvoke(new Action(() =>
                 {
-                    loaded = true;
-                    window.BeginInvoke(new Action(window.Dispose));
-                };
+                    loaded = window.Visible && window.DockingPreview.Pane != null
+                        && window.DockingProperties.Pane != null && window.DockingConsole.Pane != null
+                        && window.DockingWorkSpace.Pane != null;
+                    window.Dispose();
+                }));
             };
         }
         GameEditorLauncher.Main(args, plugin);
         return checkWindow && !loaded ? 1 : 0;
+    }
+
+    // DockPanelSuite rejects a null active tab in a pane with visible content.
+    private static void PreserveInvalidLayout()
+    {
+        var file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../.setting/GameEditor.docking.config"));
+        if (!File.Exists(file)) return;
+        try
+        {
+            var layout = XElement.Load(file);
+            var contents = layout.Element("Contents");
+            var panes = layout.Element("Panes");
+            if (contents == null || panes == null) return;
+            foreach (var pane in panes.Elements("Pane"))
+            {
+                if ((string)pane.Attribute("ActiveContent") != "-1") continue;
+                foreach (var tab in pane.Descendants("Content"))
+                foreach (var content in contents.Elements("Content"))
+                {
+                    if ((string)tab.Attribute("RefID") != (string)content.Attribute("ID")
+                        || !string.Equals((string)content.Attribute("IsHidden"), "False", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    File.Move(file, file + "." + DateTime.UtcNow.Ticks + ".bak");
+                    return;
+                }
+            }
+        }
+        catch (System.Xml.XmlException)
+        {
+            File.Move(file, file + "." + DateTime.UtcNow.Ticks + ".bak");
+        }
     }
 }

@@ -2,7 +2,9 @@
 
 [解决方案](__Game__.slnx)通过 [Directory.Build.props](Directory.Build.props) 定位同级 DeepCore。项目默认 netstandard2.1，服务端和工具分别在 csproj 中声明宿主目标。不要把具体游戏规则写进框架或复用工具。
 
-## 16 个工程的边界
+解决方案的 `0.Library` 分组包含业务项目直接和间接引用的框架工程。新增项目引用时同步更新解决方案，运行 `Build.ps1 -Verify` 核对还原图。
+
+## 16 个业务工程的边界
 
 | 工程 | 职责与入口 |
 | --- | --- |

@@ -1,6 +1,6 @@
 ---
 name: deepcore-init
-description: 从独立的 DeepCore 源码创建游戏，维护工程模板与可选模块，装配战斗、Unity、GameEditor、Gate、Session 和 Logic，并在游戏工程外验收。
+description: 从 DeepCore 创建游戏，默认注册 Git 子模块，按需生成离线快照。维护工程模板与可选模块，装配战斗、Unity、GameEditor、Gate、Session 和 Logic，并在游戏工程外验收。
 ---
 
 # 从 DeepCore 创建游戏
@@ -9,28 +9,38 @@ description: 从独立的 DeepCore 源码创建游戏，维护工程模板与可
 
 ## 创建
 
-在 Windows 的 DeepCore 根目录执行。需要 Python 3.8+、.NET 10 SDK、Windows Desktop Runtime、NuGet 依赖和真实的 Git LFS 文件。目标必须与源码目录互不包含。可使用空目录或仅含 `.git` 且索引为空的仓库根目录。保留仓库元数据，发现其他文件时停止。安全的项目代号以英文字母开头，只含字母、数字和下划线，避开保留字及框架程序集名称。
+在 Windows 的 DeepCore 根目录执行。需要 Python 3.8+、Git、Git LFS、.NET 10 SDK、Windows Desktop Runtime、NuGet 依赖和真实的 Git LFS 文件。目标必须与源码目录互不包含。可用新目录、空目录或除 `.git` 外至多有 `.gitattributes` 的仓库根。保留已有属性和索引，发现其他文件时停止。安全的项目代号以英文字母开头，只含字母、数字和下划线，避开保留字及框架程序集名称。
 
 ```powershell
 python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora --dest D:\Games\Aurora
 ```
 
-- 仅展开源码加 `--generate-only`。正常模式生成后执行 `Build.ps1 -PublishSkills -Verify` 和离线 `--check-samples`。不自动启动 Unity、数据库或 Gate。
+- 默认在游戏根使用或初始化 Git 仓库。先核对 DeepCore 的 `git rev-parse HEAD` 和 `git remote get-url origin`。使用团队可访问、不含凭据的远端，确保该提交可拉取。子模块固定到 HEAD，模板取当前工作区。未提交的框架实现不会进入子模块。
+- 仅展开源码加 `--generate-only`，仍会注册子模块。正常模式生成后执行 `Build.ps1 -PublishSkills -Verify` 和离线 `--check-samples`。不自动启动 Unity、数据库或 Gate。
+- 只有明确需要离线源码交付时加 `--snapshot`，此时复制框架并写入 `.agents/deepcore-snapshot`。缺 Git、远端或 LFS 时先修复输入，不自动切换到快照。
 - 可重复指定 `--feature chat --feature mail` 等选项。`--with-sign-in` 等价于 `--feature seven-day-sign-in`。默认不安装业务。每种选项的输入与安装范围见[模块说明](references/architecture.md)。
 - 还原或编译中断时在已生成的游戏根继续构建。不要在非空目录重跑生成。核对 `.deepcore-init.json` 中的游戏名、清单版本、摘要、已选模块与交付路径。
 
 ## 维护入口
 
-1. [模板规范](assets/AGENTS.md)说明四个同级目录的归属。[清单](assets/init.json)列出默认 16 个工程和逐文件输入。保留原稿。禁止批量发布 assets 或将其他游戏源码加入默认输入。
-2. [源码选择](scripts/template_assets.py)负责限定路径。[渲染脚本](scripts/render_project.py)负责替换前缀、复制二进制、组合功能和建立框架快照。[初始化入口](scripts/init_project.py)处理目标目录、安装和编译。[验收入口](scripts/verify_project.py)只在临时目录展开 [SampleChecks](references/sample-checks/)。
+1. [模板规范](assets/AGENTS.md)说明四个同级目录的归属。[清单](assets/init.json)列出默认 16 个业务工程和逐文件输入。保留原稿。禁止批量发布 assets 或将其他游戏源码加入默认输入。
+2. [源码选择](scripts/template_assets.py)负责限定路径。[渲染脚本](scripts/render_project.py)展开游戏和可选的离线快照。[子模块安装](scripts/framework_git.py)负责检出、LFS、注册和校验。[初始化入口](scripts/init_project.py)处理目标目录、安装和编译。[验收入口](scripts/verify_project.py)只在临时目录展开 [SampleChecks](references/sample-checks/)。
 3. 定义工程职责先读[解决方案规范](assets/_Template_SLN/Rogue/AGENTS.md.tmpl)。[战斗库](assets/_Template_SLN/Rogue/Rogue.Battle/AGENTS.md.tmpl)维护通用实体和工厂，[BattleHost](assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl)选择运行时。[数据规范](assets/_Template_Data/AGENTS.md.tmpl)维护工作簿与编辑器数据，[Unity 规范](assets/_Template_Unity/AGENTS.md.tmpl)维护启动、会话适配、UI 和表现。
 4. 对照[服务端类库](assets/_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl)和[进程入口](assets/_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl)维护服务端。Server.Main 和 Service.Logic 均引用 Server，Server 不反向引用。Server.Common 独立维护。启动项目位于 `Aurora.Server.Main/Aurora.ServerMain.csproj`。
-5. 编辑器日常编译不调用本技能。首次安装或更新公共技能运行 `.\Build.ps1 -PublishSkills`。Git 检出目录中的框架文件按索引路径取工作区的实际内容。新增文件先按所属清单暂存。离线分发使用完整、干净的框架包。只传递选中模板，原始玩法、数据库配置、证书、缓存和生成代码留在原稿。
+5. 编辑器日常编译不调用本技能。首次安装或更新公共技能运行 `.\Build.ps1 -PublishSkills`。Git 模式从子模块提交导出。离线快照从 Git 源按索引路径取工作区内容，新增文件先按所属清单暂存。离线分发使用完整、干净的框架包。只传递选中模板，原始玩法、数据库配置、证书、缓存和生成代码留在原稿。
 6. 维护交付文件时，先沿项目引用区分框架随附的编辑器 DLL 和数据库运行文件。XML、dir.list 与工作簿是源输入。禁止将 `*.xml.bin`、`*.json.bin`、bin/obj 编译产物或个人凭据写入清单。参阅[模板交付规则](assets/AGENTS.md#源文件与交付依赖)。
+
+## 编辑器窗口验收
+
+- [启动程序](assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)在创建任何控件前设置与 DeepEditorMain 相同的 DPI 模式与视觉样式。旧布局若有可见标签却没有活动标签，先保留原文件再恢复默认布局。保留其他个人设置和有效布局。
+- `OnLoadingOver` 早于默认布局重置。窗口自检在 `OnEditorLoaded` 后等到下一次 UI 消息处理，检查工作空间、预览、属性和控制台的停靠状态。运行 `Build.ps1 -Verify -VerifyWindow` 前关闭本工程编辑器。自检会将旧日志改名留存，避免短日志末尾混入旧异常。
+- 用 `Data/GameEditor/GameEditor.bat` 正常启动并确认各面板显示，正常退出使布局落盘。再次打开，从列表双击 `1001-Training Ground`，检查独立场景窗口的 `Player Spawn` 和主窗口的 `1001-Sample Hero`。只验收加载时退出不保存场景。关闭后核对本次 `bin/GameEditor.log` 有对应的 `PreviewUpdate`，没有 `Invalid Content`、`SetParentHandle`、`ResetDockingLayout` 或其他异常。记录首次启动、重开和场景加载的结果。
 
 ## 规划完成后的统一验收
 
-在生成工程根目录执行。仅修改工作簿时执行 `.\Data\Templates\Export_XLS.bat`。
+维护初始化器时，在 DeepCore 根目录运行 `python -B .agents/skills/deepcore-init/scripts/test_framework_git.py`。测试会在临时目录检查新建仓库、保留已有属性、失败回滚、拒绝覆盖和显式离线模式。
+
+在生成工程根目录执行。默认模式检查 `.gitmodules` 的路径与远端，`git ls-files --stage -- AuroraSLN/DeepCore` 应只有一条 `160000` 记录，提交号与子模块 HEAD、首次生成的 `.deepcore-init.json` 中 `framework.revision` 一致。仅暂存子模块注册所需的两项。若出现数千个普通源码文件，先停止提交，核对是否误用了快照。只对已注册的子模块使用 `git submodule update --init --recursive`，再执行 `git -C AuroraSLN/DeepCore lfs pull`。仅修改工作簿时执行 `.\Data\Templates\Export_XLS.bat`。
 
 ```powershell
 .\Build.ps1 -PublishSkills -Verify -VerifyWindow
@@ -39,8 +49,9 @@ python -B .\AuroraSLN\DeepCore\.agents\skills\deepcore-init\scripts\init_project
 
 | 验收阶段 | 观察结果 |
 | --- | --- |
+| Git 与 LFS | `git submodule status` 无减号、加号或冲突标记，`git -C AuroraSLN/DeepCore lfs fsck --objects HEAD` 通过。发布后 `Data/GameEditor/.agents/deepcore-revision` 为子模块提交号。显式快照应使用 `snapshot-` 前缀。 |
 | 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
-| 编译与分发 | 检查 16 个工程、双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
+| 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 58 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
 | 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
 | 真实联机 | 按生成的根指南配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能加 `--check-gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
 | Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |

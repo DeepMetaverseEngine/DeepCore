@@ -39,15 +39,7 @@ def feature_inputs(skill, plan, features):
     return files, hooks
 
 
-def render_game(core, root, name, features, plan):
-    rules = plan["transforms"]
-    token, prefix = rules["token"], rules["sourcePrefix"]
-    def path_name(value):
-        return value.replace(prefix, token).replace(token, name)
-
-    sln = root / path_name(plan["roots"]["sln"]["target"])
-    framework = sln / "DeepCore"
-
+def copy_snapshot(core, framework, plan):
     # A maintenance checkout may also contain private experiments and local data.
     # Select paths from the index, then copy materialized files rather than LFS pointers.
     tracked = None
@@ -91,10 +83,25 @@ def render_game(core, root, name, features, plan):
         return skipped
 
     shutil.copytree(core, framework, ignore=ignore)
-    snapshot = framework / ASSETS
-    copy_assets(core / ASSETS, snapshot, plan)
-    inputs = [(snapshot / source, target) for source, target in manifest_entries(plan)]
-    extra, hooks = feature_inputs(snapshot.parent, plan, features)
+    copy_assets(core / ASSETS, framework / ASSETS, plan)
+    skills = framework / ".agents/skills"
+    entries = sorted(file.relative_to(framework).as_posix() for file in skills.rglob("*")
+                     if file.is_file() and file.relative_to(skills).parts[0].startswith(("deepcore-", "deepeditor-")))
+    stamp = hashlib.sha256((framework / ASSETS / "init.json").read_bytes()).hexdigest()
+    (framework / ".agents/deepcore-snapshot").write_text("\n".join([stamp] + entries) + "\n", encoding="utf-8")
+
+
+def render_game(core, root, name, features, plan, dependency):
+    rules = plan["transforms"]
+    token, prefix = rules["token"], rules["sourcePrefix"]
+
+    def path_name(value):
+        return value.replace(prefix, token).replace(token, name)
+
+    # Render only manifest inputs. Framework delivery is independent of game generation.
+    assets = core / ASSETS
+    inputs = [(template_path(assets, source), target) for source, target in manifest_entries(plan)]
+    extra, hooks = feature_inputs(assets.parent, plan, features)
     outputs = set()
     for source, output in inputs + extra:
         target = template_path(root, path_name(output))
@@ -130,13 +137,9 @@ def render_game(core, root, name, features, plan):
             folder = template_path(root, path_name(plan["roots"][group]["target"] + "/" + item))
             folder.mkdir(parents=True, exist_ok=True)
             (folder / ".gitkeep").touch()
-    # Snapshot exports are explicit, including for an offline distribution without a Git checkout.
-    skills = framework / ".agents/skills"
-    entries = sorted(file.relative_to(framework).as_posix() for file in skills.rglob("*")
-                     if file.is_file() and file.relative_to(skills).parts[0].startswith(("deepcore-", "deepeditor-")))
-    stamp = hashlib.sha256((snapshot / "init.json").read_bytes()).hexdigest()
-    (framework / ".agents/deepcore-snapshot").write_text("\n".join([stamp] + entries) + "\n", encoding="utf-8")
+    stamp = hashlib.sha256((assets / "init.json").read_bytes()).hexdigest()
     (root / ".deepcore-init.json").write_text(json.dumps({
         "game": name, "templateVersion": plan["version"], "manifestSha256": stamp,
+        "framework": dependency,
         "features": features, "outputs": {k: path_name(v) for k, v in plan["outputs"].items()}
     }, indent=2) + "\n", encoding="utf-8")

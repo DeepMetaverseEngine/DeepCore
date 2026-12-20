@@ -10,7 +10,8 @@ DeepCore 提供 C# 战斗、编辑器接口、消息生成、Gate、Session、Lo
 
 - 使用 Windows、Python 3.8+、Windows PowerShell、.NET 10 SDK 和 Windows Desktop Runtime，以及可还原所需依赖的 NuGet 源或缓存。确认 `python --version`、`dotnet --list-sdks` 和 `dotnet --list-runtimes`。单独运行编辑器成品和日常编译无需 Python。
 - 使用带有 [deepcore-init](.agents/skills/deepcore-init/SKILL.md)、[模板清单](.agents/skills/deepcore-init/assets/init.json)、.outputs/net10.0-windows 发行 DLL 的同一版本。Git 检出后执行 `git lfs pull`。离线包保留隐藏文件和真实工作簿。只拿到编辑器成品时另取完整源码。
-- 代号用英文字母开头，后接字母、数字和下划线，避开 C# 关键字、Windows 设备名、DeepCore 及框架已有命名空间。目标可以是尚不存在的目录、空目录或仅含 `.git` 且索引为空的仓库根目录。已有 Git 元数据保留。目标不能与输入目录相互包含。
+- 代号用英文字母开头，后接字母、数字和下划线，避开 C# 关键字、Windows 设备名、DeepCore 及框架已有命名空间。目标可以是尚不存在的目录、空目录或除 `.git` 外至多有 `.gitattributes` 的仓库根目录。已有 Git 元数据与属性文件保留。目标不能与输入目录相互包含。
+- 默认从 DeepCore 的 Git 检出创建子模块。核对 `git remote get-url origin` 为团队可访问且不含凭据的远端，并确认 `git rev-parse HEAD` 对应的提交已在远端发布。离线源码包需显式指定 `--snapshot`。
 
 ### 2. 创建并构建
 
@@ -24,7 +25,7 @@ if ($LASTEXITCODE) { throw '创建或构建失败，请从最后一条日志定�
 Set-Location -LiteralPath $Dest
 ```
 
-默认生成 16 个工程，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 只生成源码。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
+默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 42 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建与验收，仍会注册子模块。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
 
 首次生成可加 `--with-sign-in` 选择[签到范例](.agents/skills/deepcore-init/references/features/seven-day-sign-in/README.md)。也可重复传 `--feature chat --feature mail`。聊天、公会、邮件、玩家名称、排行和社交只提供可选的通用源码，由游戏定义协议、授权和存储绑定。见[功能组合约定](.agents/skills/deepcore-init/references/architecture.md)。
 
@@ -33,11 +34,13 @@ Set-Location -LiteralPath $Dest
 | [模板规范](.agents/skills/deepcore-init/assets/AGENTS.md)中的目录 | 新项目中的位置 |
 | --- | --- |
 | [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、Build、Git/LFS、Artist、Docs |
-| [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，框架快照放在其下的 DeepCore，Rogue 子目录展开为 Aurora |
+| [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，DeepCore 默认作为子模块，Rogue 子目录展开为 Aurora |
 | [`_Template_Data`](.agents/skills/deepcore-init/assets/_Template_Data/) | Data，包含 Excel、独立导表入口、GameEditor 与 FGUIEditor |
 | [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含场景、启动、会话适配、UI、Packages 与 ProjectSettings |
 
-[初始化入口](.agents/skills/deepcore-init/scripts/init_project.py)按[文件清单](.agents/skills/deepcore-init/assets/init.json)提取原稿并展开 `.tmpl`。未选入的原始玩法、凭据、证书、工具缓存和维护解决方案保留在维护端。新游戏的 .deepcore-init.json 记录选项和入口。它携带的 DeepCore 快照可以继续初始化别的游戏。Git 检出时按已跟踪路径复制框架工作区的实际内容，离线分发时使用干净的完整源码包。后续采用框架子模块时保持相对目录并固定版本。
+[初始化入口](.agents/skills/deepcore-init/scripts/init_project.py)按[文件清单](.agents/skills/deepcore-init/assets/init.json)从工作区提取模板。游戏的 `.deepcore-init.json` 记录初始化方式和入口。子模块固定到源仓库 HEAD，未提交的框架修改不会进入子模块。只有 `--snapshot` 使用离线副本，按索引选取工作区文件并过滤维护端原稿和构建缓存。
+
+从 Git 克隆游戏后执行 `git submodule update --init --recursive`、`git lfs pull` 和 `git -C AuroraSLN/DeepCore lfs pull`。用 `git ls-files --stage -- AuroraSLN/DeepCore` 核对只有一条 `160000` 记录，并用 `git submodule status` 核对检出版本。
 
 ### 3. 核对生成结果
 
