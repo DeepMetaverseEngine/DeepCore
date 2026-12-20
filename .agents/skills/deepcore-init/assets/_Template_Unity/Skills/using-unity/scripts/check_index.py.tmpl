@@ -1,0 +1,63 @@
+"""Validate the Unity skill tree offline using only the Python standard library."""
+import hashlib
+import re
+from collections import Counter
+from pathlib import Path
+from urllib.parse import unquote
+
+
+def check(skills):
+    errors = []
+    unity = skills.parents[1]
+    index = skills / "using-unity"
+    guide = (index / "SKILL.md").read_text(encoding="utf-8-sig")
+    routes = Counter(re.findall(r"\]\(\.\./([\w-]+)/SKILL\.md\)", guide))
+    required = {"using-unity", "unity-client-debug", "unity-deepcore-integration", "unity-build-verification"}
+    inventory = (index / "references/unity-files.sha256").read_text(encoding="utf-8")
+    for line in inventory.splitlines():
+        digest, name = line.split("  ", 1)
+        path = skills / name
+        if skills not in path.resolve().parents or not path.is_file():
+            errors.append(f"Missing Unity skill file: {name}")
+            continue
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != digest:
+            errors.append(f"Unity skill file differs from pinned source: {name}")
+        if name.endswith("/SKILL.md"):
+            required.add(path.parent.name)
+    if not inventory or "Unity-Skills-LICENSE.md" not in inventory:
+        errors.append("Missing Unity skills inventory or license")
+    if "](.agents/skills/using-unity/SKILL.md)" not in (unity / "AGENTS.md").read_text(encoding="utf-8-sig"):
+        errors.append("Unity AGENTS.md must link to using-unity")
+    entries = {p.parent.name for p in skills.glob("*/SKILL.md")}
+    for name in sorted(required | entries | set(routes)):
+        if name not in entries:
+            errors.append(f"Missing skill: {name}")
+            continue
+        if name != "using-unity" and routes[name] != 1:
+            errors.append(f"Expected one navigation link for {name}, got {routes[name]}")
+        text = (skills / name / "SKILL.md").read_text(encoding="utf-8-sig")
+        header = re.match(r"\A---\n(.*?)\n---\n(.+)", text, re.S)
+        if (not header or not header[2].strip()
+                or not re.search(rf"^name: {re.escape(name)}$", header[1], re.M)
+                or not re.search(r"^description:[ \t]+\S", header[1], re.M)):
+            errors.append(f"Invalid skill metadata: {name}")
+    for path in skills.rglob("*.md"):
+        text = path.read_text(encoding="utf-8-sig")
+        prose = re.sub(r"(?ms)^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$", "", text)
+        for href in re.findall(r"\]\(([^)\n]+)\)", prose):
+            if re.match(r"[a-zA-Z][\w+.-]*:|//|#", href):
+                continue
+            target = (path.parent / unquote(href.split("#")[0])).resolve()
+            if unity.parent not in target.parents or not target.exists():
+                errors.append(f"{path.relative_to(skills)}: broken link {href}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    print(f"PASS: {len(entries)} Unity skills, {len(inventory.splitlines())} pinned files, navigation and local links.")
+
+
+if __name__ == "__main__":
+    try:
+        check(Path(__file__).resolve().parents[2])
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))

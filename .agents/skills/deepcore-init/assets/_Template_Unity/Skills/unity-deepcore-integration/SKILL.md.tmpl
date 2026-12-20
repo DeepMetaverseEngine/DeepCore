@@ -1,0 +1,11 @@
+---
+name: unity-deepcore-integration
+description: 在 __Game__Unity 接入 DeepCore 共享逻辑、协议、场景配置和客户端 DLL，定位 Host、Slave 与 Unity 显示差异。
+---
+
+# DeepCore 接入
+
+- [共享客户端](../../../../__Game__SLN/__Game__/__Game__.Client/__Game__GateClientManager.cs) 管理数据与连接。登录和选角通过现有 ClientSession 调用。新增协议在[解决方案](../../../../__Game__SLN/__Game__/AGENTS.md)维护定义与生成输入，Unity 消费客户端类型，服务端负责权限和持久化。
+- 在[战斗库](../../../../__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)定义共享数据和行为，在[宿主](../../../../__Game__SLN/__Game__/__Game__.BattleHost/AGENTS.md)装配工厂。Host 推进权威状态，Slave 接收同步，Unity 视图读取 Slave。对照同一场景、单位和帧，逐步核对创建、消息、接收和表现。
+- 根据[数据指南](../../../../Data/AGENTS.md)编辑源表和场景，保存后重开。游戏根运行 .\Data\Templates\Export_XLS.bat，检查 data.gz.bytes 更新时间。用 .\Check.ps1 比对场景 1001 的表标题、双端主角与客户端聚合数据。只改配置时复用原业务 DLL 验证变化，再在 Unity 播放检查。
+- [程序集交付工程](../../../../__Game__SLN/__Game__/__Game__.Client.UnityAssets/__Game__.Client.UnityAssets.csproj) 的 StageUnityClient 将客户端依赖复制到 Assets/Plugins/Library。发现缺库或服务端引用时修正源项目引用和复制范围，重新构建，禁止手改产物。刷新编辑器后检查 Console 和序列化引用。

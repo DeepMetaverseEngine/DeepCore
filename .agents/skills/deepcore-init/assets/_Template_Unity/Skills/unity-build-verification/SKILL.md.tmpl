@@ -1,0 +1,17 @@
+---
+name: unity-build-verification
+description: 构建并验收 __Game__Unity 的程序集交付、数据导出、Unity 播放模式和独立 Player。
+---
+
+# 构建与验收
+
+1. 在游戏根按[工程指南](../../../../AGENTS.md)还原框架和 LFS。未打开解决方案时执行下列命令，每步失败即停止。Visual Studio 已打开时在原会话生成 Release，使用导表脚本更新数据，再运行独立验收。
+
+~~~powershell
+.\Build.ps1 -PublishSkills -Verify
+.\Check.ps1
+~~~
+
+2. 检查 [Build.ps1](../../../../Build.ps1) 的依赖检查和导表输出，确认 Assets/Plugins/Library 有 __Game__.Client.dll，没有 Gen.Server、Protocol.Server 或 ServerMain。核对 Data/GameEditor/data/data.gz.bytes 和 [Check.ps1](../../../../Check.ps1) 的场景回读。仅需联机且开发服可用时才加 -Gate，可能写入开发数据。
+3. 在原 Unity 会话执行 Assets → Refresh，等待导入和编译，查看 Console。按[客户端调试](../unity-client-debug/SKILL.md)打开 Startup，检查登录面板和退出重进。记录业务编译、离线检查和实际播放的结果。
+4. 出包前核对 [Build Settings](../../../ProjectSettings/EditorBuildSettings.asset) 启用 Startup，确认目标平台及资源提供器。当前开发入口依赖相邻的 Data/GameEditor，发布前先解决独立数据交付。使用目标平台构建配置，启动实际 Player 并检查日志、数据路径和首屏。未启动 Player 时单列未验证项。

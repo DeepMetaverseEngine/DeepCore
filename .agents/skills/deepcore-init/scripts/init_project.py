@@ -97,6 +97,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".deepcore-stage-", dir=dest.parent) as staging:
         stage = Path(staging)
         render_game(core, stage, name, features, plan, dependency)
+        # Validate even --generate-only before installing files or touching the parent Git index.
+        checker = stage / f"{name}Unity/.agents/skills/using-unity/scripts/check_index.py"
+        subprocess.run([sys.executable, "-B", str(checker)], cwd=stage, check=True)
         if args.snapshot:
             copy_snapshot(core, template_path(stage, path), plan)
         else:

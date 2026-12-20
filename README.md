@@ -36,7 +36,7 @@ Set-Location -LiteralPath $Dest
 | [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、Build、Git/LFS、Artist、Docs |
 | [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，DeepCore 默认作为子模块，Rogue 子目录展开为 Aurora |
 | [`_Template_Data`](.agents/skills/deepcore-init/assets/_Template_Data/) | Data，包含 Excel、独立导表入口、GameEditor 与 FGUIEditor |
-| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含场景、启动、会话适配、UI、Packages 与 ProjectSettings |
+| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
 
 [初始化入口](.agents/skills/deepcore-init/scripts/init_project.py)按[文件清单](.agents/skills/deepcore-init/assets/init.json)从工作区提取模板。游戏的 `.deepcore-init.json` 记录初始化方式和入口。子模块固定到源仓库 HEAD，未提交的框架修改不会进入子模块。只有 `--snapshot` 使用离线副本，按索引选取工作区文件并过滤维护端原稿和构建缓存。
 
@@ -195,7 +195,9 @@ Aurora.Protocol.Server ────↗
 
 ### 4. 验收与交付
 
-在新游戏根目录执行。首次仅生成源码时先构建。日常 `.\Build.ps1` 执行构建和导表，单独 `dotnet build` 只编译和交付程序集。需要更新随包技能时加 `-PublishSkills`。有桌面时可另加 `-VerifyWindow`。
+Unity 技能在生成阶段自动检查。日常从 AuroraUnity 下的 AGENTS.md 进入，在该目录运行 `python -B .agents/skills/using-unity/scripts/check_index.py` 可独立复验技能文件和导航。
+
+以下命令在新游戏根目录执行。首次仅生成源码时先构建。日常 `.\Build.ps1` 执行构建和导表，单独 `dotnet build` 只编译和交付程序集。需要更新随包技能时加 `-PublishSkills`。有桌面时可另加 `-VerifyWindow`。
 
 ```powershell
 .\Build.ps1 -PublishSkills -Verify

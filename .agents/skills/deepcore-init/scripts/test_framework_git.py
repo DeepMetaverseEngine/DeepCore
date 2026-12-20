@@ -49,6 +49,22 @@ class InitTests(unittest.TestCase):
         self.check_module(self.generate())
         self.assertEqual(framework_git.git(self.root, "ls-files").splitlines(), [".gitmodules", MODULE])
 
+    def test_missing_unity_skill_input_stops_install(self):
+        render = init_project.render_game
+
+        def incomplete(core, stage, *args):
+            render(core, stage, *args)
+            skills = stage / "TrialUnity/.agents/skills"
+            (skills / "unity-cli/SKILL.md").unlink()
+            (skills / "unity-client-debug/SKILL.md").write_text("broken", encoding="utf-8")
+            with (skills / "using-unity/SKILL.md").open("a", encoding="utf-8") as guide:
+                guide.write("[bad](missing.md)")
+
+        with patch.object(init_project, "render_game", side_effect=incomplete):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.generate()
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_starter(self):
         self.root.mkdir(parents=True)
         framework_git.git(self.root, "init", "--quiet")

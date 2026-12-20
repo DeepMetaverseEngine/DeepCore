@@ -19,6 +19,10 @@
 
 [Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与独立验收路径。
 
+## Unity 技能
+
+[技能模板](_Template_Unity/Skills/) 只保存清单选定的文件，使用 .tmpl 后缀避免在框架中注册第二套技能。展开到游戏 Unity 工程的 .agents/skills。保留 Unity 来源版本、许可、脚本和参考资料，更新通用文件时按 LF 规范化后核对 [SHA-256 清单](_Template_Unity/Skills/using-unity/references/unity-files.sha256.tmpl)。项目导航和三项工程技能跟随实际启动、接入与构建代码维护。不要引入特定游戏的预览插件和专属路径。
+
 ## 参照数据
 
 仅选入训练场景与单位 1001、配套索引和通用配置。保留原配置、卡牌生成源码、体素、语言文件和业务表供查阅。新场景逐项核对出生区、单位、技能、法术、状态、事件、GUI 和资源。以 [T_Scene.xlsx](_Template_Data/Templates/excel/T_Scene.xlsx) 为样例，同时维护行类型、注册、导表与运行时读取。GameEditor 原稿的 AGENTS.md 依赖原游戏，交付[通用指南](_Template_Data/GameEditor/AGENTS.md.tmpl)。

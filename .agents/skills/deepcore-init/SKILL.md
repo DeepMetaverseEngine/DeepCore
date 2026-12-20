@@ -30,6 +30,16 @@ python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora -
 5. 编辑器日常编译不调用本技能。首次安装或更新公共技能运行 `.\Build.ps1 -PublishSkills`。Git 模式从子模块提交导出。离线快照从 Git 源按索引路径取工作区内容，新增文件先按所属清单暂存。离线分发使用完整、干净的框架包。只传递选中模板，原始玩法、数据库配置、证书、缓存和生成代码留在原稿。
 6. 维护交付文件时，先沿项目引用区分框架随附的编辑器 DLL 和数据库运行文件。XML、dir.list 与工作簿是源输入。禁止将 `*.xml.bin`、`*.json.bin`、bin/obj 编译产物或个人凭据写入清单。参阅[模板交付规则](assets/AGENTS.md#源文件与交付依赖)。
 
+## Unity 技能交付
+
+创建时从[清单](assets/init.json)的 files.unity 展开到游戏的 Unity 工程。普通生成、仅生成和离线快照均在安装前执行[独立检查](assets/_Template_Unity/Skills/using-unity/scripts/check_index.py.tmpl)。从 [using-unity](assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) 进入客户端调试、DeepCore 接入、构建验收和 37 个专项技能。工具与参考资料随游戏交付，日常使用不需要初始化器。
+
+在生成的 Unity 根运行以下命令。缺文件时查清单、Git 索引和对应模板。摘要不同先对照固定来源版本，勿直接覆盖摘要。项目技能的目录名和 name 必须一致，导航中逐项链接一次。检查不安装可选包，也不代替 Unity 播放验证。
+
+~~~powershell
+python -B .agents/skills/using-unity/scripts/check_index.py
+~~~
+
 ## 编辑器窗口验收
 
 - [启动程序](assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)在创建任何控件前设置与 DeepEditorMain 相同的 DPI 模式与视觉样式。旧布局若有可见标签却没有活动标签，先保留原文件再恢复默认布局。保留其他个人设置和有效布局。

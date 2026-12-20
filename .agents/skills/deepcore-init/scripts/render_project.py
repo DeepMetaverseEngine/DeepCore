@@ -130,7 +130,11 @@ def render_game(core, root, name, features, plan, dependency):
                 text = text.replace(comment, ("\n" + indent).join(lines))
                 hooks[key] = []
         text = text.replace("__FairyId__", uuid.uuid4().hex).replace(token, name)
-        target.write_text(text, encoding="utf-8")
+        # Shell scripts must keep LF on Windows, including before the first Git checkout.
+        if target.suffix == ".sh":
+            target.write_bytes(text.encode("utf-8"))
+        else:
+            target.write_text(text, encoding="utf-8")
     if any(hooks.values()):
         raise ValueError("A selected feature did not find its registration point.")
     for group, paths in plan["directories"].items():

@@ -1,0 +1,40 @@
+---
+name: using-unity
+description: 在 __Game__Unity 中开发、排查或验证客户端时，按启动链、数据来源、构建目标和已安装的 Unity 包选择技能。
+---
+
+# __Game__Unity 开发导航
+
+先读[客户端指南](../../../AGENTS.md)。核对[工程版本](../../../ProjectSettings/ProjectVersion.txt)和[包清单](../../../Packages/manifest.json)。已打开工程时复用当前会话，保护未保存的场景。使用专项技能前对照 required_editor_version、required_packages 和当前渲染管线。可选包缺失时先说明影响，不为检查技能自动安装包。
+
+| 任务 | 从这里开始 |
+| --- | --- |
+| 启动、登录面板、选角、连接中断与日志 | [客户端调试](../unity-client-debug/SKILL.md) |
+| 共享客户端、战斗 Host 与 Slave、协议、数据与 DLL 交接 | [DeepCore 接入](../unity-deepcore-integration/SKILL.md) |
+| 构建、导表、离线验收、播放与 Player 交付 | [构建验收](../unity-build-verification/SKILL.md) |
+
+## Unity 专项技能
+
+开发登录面板使用 IMGUI。按实际技术选用以下指南。已有工程直接在当前工程工作。
+
+| 方向 | 任务 |
+| --- | --- |
+| 编辑器与构建 | [Unity CLI、构建、测试](../unity-cli/SKILL.md) · [已运行的 Editor 或 Player、脚本执行与截图](../unity-pipeline/SKILL.md) · [编辑器搜索](../generate-editor-search-query/SKILL.md) · [UPM 包管理](../unity-package-management/SKILL.md) · [云构建](../manage-cloud-build/SKILL.md) |
+| 界面与工具 | [uGUI、UI Toolkit、IMGUI](../create-ui/SKILL.md) · [TMP 字体与性能](../optimize-text-mesh-pro/SKILL.md) · [Unity Localization](../localize-unity-project/SKILL.md) · [Graph Toolkit](../build-gtk/SKILL.md) |
+| 2D 资源 | [精灵切片和轴心](../sprite-editor/SKILL.md) · [九宫格分析](../sprite-segment-3x3grid/SKILL.md) · [图集](../manage-sprite-atlas/SKILL.md) · [像素对齐](../configure-2d-pixel-perfect/SKILL.md) · [Tile Palette 与 Rule Tile](../create-tile-palette-or-rule-tiles/SKILL.md) |
+| 光照与渲染 | [场景灯光与烘焙](../light-scene/SKILL.md) · [Shader Graph 自定义节点](../shader-graph-create-custom-node/SKILL.md) · [迁移到 URP](../migrate-birp-to-urp/SKILL.md) · [URP 后处理](../urp-postprocessing/SKILL.md) · [Render Graph 检查](../validate-urp-render-graph-renderer-feature/SKILL.md) |
+| 场景与交互 | [2D 物理](../create-2d-physics/SKILL.md) · [3D 碰撞](../fix-3d-physics-collisions/SKILL.md) · [导航网格](../initialize-ai-navigation/SKILL.md) · [XR](../create-xr/SKILL.md) |
+| 音频 | [音频优化](../optimize-audio/SKILL.md) · [混音器路由](../route-audio-to-mixer-groups/SKILL.md) · [Vivox 语音](../setup-vivox-voice-chat/SKILL.md) |
+| 性能与资产 | [Project Auditor](../project-auditor-fixes/SKILL.md) · [WebGL 和 WebGPU](../optimize-web/SKILL.md) · [CAD 导入](../import-and-optimize-cad-models/SKILL.md) · [Transform CLI](../transform-cli/SKILL.md) |
+| Unity 服务 | [UGS 后端](../build-live-game/SKILL.md) · [Unity 多人联网](../build-multiplayer-game/SKILL.md) · [事件遥测](../instrument-game-telemetry/SKILL.md) · [内购](../implement-in-app-purchases/SKILL.md) · [LevelPlay 广告](../levelplay-unity-integration/SKILL.md) |
+| 新工程与原型 | [新建 Unity 工程](../new-unity-project/SKILL.md) · [可玩原型与整体打磨](../craft-game-floors/SKILL.md) |
+
+## 技能维护
+
+专项指南和随附脚本来自 [Unity 官方技能库](https://github.com/Unity-Technologies/skills/tree/47a7723ca7f8d4e8fccd26eeb9bb98ab29716ae3/skills)，保留[许可](../Unity-Skills-LICENSE.md)。该版本修正了迁移指南的一个章节链接和精灵相关目录中的六处失效条目。
+
+在 Unity 工程根运行 [索引检查](scripts/check_index.py)。检查器按[文件摘要](references/unity-files.sha256)验证通用文件，检查项目导航、技能声明与本地链接。升级时核对来源版本、许可和实际改动，再更新摘要和导航。
+
+~~~powershell
+python -B .agents/skills/using-unity/scripts/check_index.py
+~~~

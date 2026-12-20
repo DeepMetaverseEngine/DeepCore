@@ -1,0 +1,13 @@
+---
+name: unity-client-debug
+description: 调试 __Game__Unity 的 Startup、登录、选角、断线和帧更新，定位数据加载与连接故障。
+---
+
+# 客户端调试
+
+1. 复用已打开的 Unity，在 [Startup 场景](../../../Assets/Scenes/Startup.unity) 确认 [Startup](../../../Assets/Scripts/Bootstrap/Startup.cs) 已挂载且脚本引用有效。查看本轮 Console 首条异常。缺少程序集时先按[构建验收](../unity-build-verification/SKILL.md)检查导入。
+2. 进入 Play Mode，核对 Start 从 Application.dataPath 解析到游戏根的 Data/GameEditor。OpenAsync 完成后才创建客户端和 [LoginPanel](../../../Assets/Scripts/UI/LoginPanel.cs)。卡在初始化时查看 OnGUI 显示的错误及聚合包路径。仅验证面板无需启动服务。
+3. 联机前按[游戏指南](../../../../AGENTS.md)确认开发服、账号和临时令牌。不要把凭据放在场景、截图或日志。沿 [ClientSession](../../../Assets/Scripts/Client/ClientSession.cs) 检查 LoginAsync 的角色列表。优先选已有角色，明确需要时才创建。核对 EnterAsync 后 Role.QueryAsync 返回的角色 ID。
+4. 收到响应但画面未更新时，核对 Update 传入未缩放的毫秒数、会话连接状态和当前角色。执行 Disconnect 后确认旧列表清空，可重新登录。退出播放时检查 OnDestroy 释放客户端与管理器，重新进入时无重复订阅。
+
+分别记录离线启动、真实登录、选角和重连的结果以及未执行的步骤。
