@@ -4,7 +4,7 @@
 
 | 源目录 | 展开位置 | 维护入口 |
 | --- | --- | --- |
-| `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、Build、[独立验收](_Template_Root/Check.ps1.tmpl) 与 Checks、Git 和 LFS、Artist、Docs |
+| `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、[跨模块技能](_Template_Root/Skills/)、Build、[独立验收](_Template_Root/Check.ps1.tmpl) 与 Checks、Git 和 LFS、Artist、Docs |
 | `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与 DeepCore 子模块。仅 `--snapshot` 复制离线框架 |
 | `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个业务工程及模板。框架依赖按原仓库分组列入 `0.Library`，直接引用同级 DeepCore 中的 csproj |
 | `_Template_Unity` | AuroraUnity | [Unity 指南](_Template_Unity/AGENTS.md.tmpl)、Assets、Packages、ProjectSettings。脚本和场景的 .meta 同时入清单。 |
@@ -18,6 +18,12 @@
 - 维护端的 .agents/.gitignore 保护原始目录。新增的入选文件按完整路径单独 `git add -f -- <文件>`，核对 LFS。禁止批量添加原稿。DeepCore.slnx 中的本机参考工程仅用于阅读，正式入口是展开后的游戏解决方案。初始化不会将维护端忽略规则或框架维护解决方案复制进新游戏。
 
 [Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与独立验收路径。
+
+## 游戏根与跨模块技能
+
+[游戏根](_Template_Root/AGENTS.md.tmpl)维护任务入口、目录归属和验证边界。[Checks 指南](_Template_Root/Checks/AGENTS.md.tmpl)说明独立验收与业务代码的依赖方向。预览与排查材料放在 `.output/`，由[根忽略规则](_Template_Root/gitignore.tmpl)排除。
+
+在 `files.root` 中逐个映射 `Skills/<名称>/...tmpl` 到 `.agents/skills/<名称>/...`，包含 SKILL.md、脚本和直接引用。保留 `__Game__` 代号，不带入来源项目的绝对路径、特定玩法、自动拉起数据库的约定或专用预览参数。增加技能时同步根指南任务表、[入口检查](_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)和[生成回归](../scripts/test_framework_git.py)。根技能随游戏提交，Unity 技能归 Unity，框架技能经导出脚本交付到 GameEditor。初始化器只从框架源码使用。
 
 ## Unity 技能
 

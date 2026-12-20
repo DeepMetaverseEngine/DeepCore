@@ -1,0 +1,32 @@
+---
+name: project-build
+description: 接手 __Game__ 仓库、还原框架、构建 C#、导表或交付 GameEditor 与 Unity 程序集时使用。定位缺项目、缺库和资源版本不一致。
+---
+
+# 从源码到可验证的工程
+
+从[游戏根](../../../AGENTS.md)执行。先明确本次需要的交付物，避免为单项修改重建所有产物。
+
+## 接手
+
+1. 查看 `.deepcore-init.json` 的 game、framework、features 和 outputs，确认当前目录、已装业务及[解决方案](../../../__Game__SLN/__Game__/__Game__.slnx)。该文件记录生成信息，后来新增的功能以实际源码为准。
+2. 首次还原按根指南分清子模块和快照。子模块路径应为 `__Game__SLN/DeepCore`。若出现空目录、版本不符或文本形式的 DLL、xlsx，先按 [Git 检查](../check-git-lfs/SKILL.md)恢复对应版本。不要在非空目录重新创建项目。
+3. 用 `dotnet --list-sdks` 和 `dotnet --list-runtimes` 检查 .NET 10 SDK 与 Windows Desktop Runtime。Unity 版本见[工程设置](../../../__Game__Unity/ProjectSettings/ProjectVersion.txt)。离线检查不需要数据库或 Unity 进程。
+
+## 按改动选择流程
+
+| 改动 | 从游戏根执行 | 验证点 |
+| --- | --- | --- |
+| 首次使用、框架或公共技能升级 | `.\Build.ps1 -PublishSkills -Verify` | [构建脚本](../../../Build.ps1)校验解决方案依赖、客户端和服务端 DLL 范围、编辑器插件与聚合包 |
+| 业务代码、协议或表结构 | `.\Build.ps1 -Verify`，成功后 `.\Check.ps1` | 重新生成编解码与映射，按[独立验收](../../../Checks/AGENTS.md)读取新数据 |
+| 只改工作簿值、单位或场景 | `.\Data\Templates\Export_XLS.bat`，成功后 `.\Check.ps1` | 使用现有 Release Tools，核对导出行与实际运行时读取值 |
+| 明确要求窗口自检 | 确认本项目编辑器已正常退出，再运行 `.\Build.ps1 -Verify -VerifyWindow` | 检查主窗口、停靠布局和本次 `Data/GameEditor/bin/GameEditor.log` |
+
+任何一步失败先查看首个错误。Visual Studio 已打开解决方案时直接在原会话生成 Release。再按需运行导表脚本、`.\__Game__SLN\DeepCore\Export-GameEditorSkills.ps1 -EditorRoot .\Data\GameEditor` 和独立验收。单独生成解决方案不能替代脚本中的各项检查。
+
+## 交接与排查
+
+- IDE 依赖缺失时对照[工程规范](../../../__Game__SLN/__Game__/AGENTS.md)检查项目引用和解决方案里的直接、传递依赖。不要复制 DLL 来掩盖缺少项目的问题。
+- [数据](../../../Data/AGENTS.md)从 Excel 和编辑器 XML 生成 JSON、二进制及 `Data/GameEditor/data/data.gz.bytes`。客户端仍读旧值时查导表退出码、实际数据根和加载值，不只看时间戳。
+- [GameEditor](../../../Data/GameEditor/AGENTS.md) 从 `Data/GameEditor/GameEditor.bat` 打开。发布公共技能后核对 `.agents/deepcore-revision` 和来源版本。镜像在构建时生成，不在其中修改。独立分发时保留完整编辑器目录，包括隐藏的 `.agents`。
+- Unity 接收 `__Game__Unity/Assets/Plugins/Library` 下的客户端程序集。按[客户端验收](../../../__Game__Unity/.agents/skills/unity-build-verification/SKILL.md)刷新原会话并验证 Startup。仅当工程已接入独立预览 Player 时，按项目编辑器指南另验该入口。

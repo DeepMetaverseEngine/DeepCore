@@ -1,15 +1,52 @@
 # __Game__ 工程指南
 
-工作从本目录开始。查看 `.deepcore-init.json` 的 `framework.mode`。子模块工程首次克隆后依次执行 `git submodule update --init --recursive`、`git lfs pull` 和 `git -C __Game__SLN/DeepCore lfs pull`。用 `git submodule status` 核对版本。离线快照跳过子模块操作。
+本指南适用于整个仓库。先读本页，再沿目标路径读取各级 `AGENTS.md`。跨模块任务同时读源文件和接收方的指南。命令默认从游戏根目录执行。
 
-首次生成源码后运行 `.\Build.ps1 -PublishSkills -Verify`。日常执行 `.\Build.ps1` 编译和导表。用 Visual Studio 打开 [游戏解决方案](__Game__SLN/__Game__/__Game__.slnx)。
+## 接手与任务分流
 
-| 工作 | 入口 |
+1. 先看 `.deepcore-init.json` 中的工程名、框架模式和已选功能。如果这里是 Git 仓库根，核对当前分支、`git status --short` 和 `git diff --cached --name-status`。离线目录避免误用上级仓库。
+2. 按交付物选择下表入口。只读咨询、审查和方案讨论只给依据与建议，不改文件、不构建、不启动工程、不提交。混合任务按各自范围执行，只有范围不清会改变交付物或副作用时才询问。
+3. 修改前查实际源码、资源和命令。若发现通用约定缺失，把归属与入口写进指南，把操作、常见故障和复验步骤写进所属技能。不要将一次性需求变成全仓规则。
+
+| 任务 | 首先读取 | 操作与验收 |
+| --- | --- | --- |
+| 审查工程规则 | [交付检查](.agents/skills/check-git-lfs/SKILL.md) | 只读检查指南、技能、脚本与链接 |
+| 首次接手与构建 | [构建与交付](.agents/skills/project-build/SKILL.md) | 核对框架与依赖，构建、导表、离线回读 |
+| 查询本机服状态 | [本地调试](.agents/skills/local-debug/SKILL.md) | 只读检查监听和所属进程，不启停服务 |
+| 联机调试 | [本地调试](.agents/skills/local-debug/SKILL.md) | 对照客户端与服务端验证登录、选角、查询和退出 |
+| 协议、角色与服务 | [解决方案](__Game__SLN/__Game__/AGENTS.md)、[服务端](__Game__SLN/__Game__/__Game__.Server/AGENTS.md)、[启动工程](__Game__SLN/__Game__/__Game__.Server.Main/AGENTS.md) | 追踪请求、持久化、回包与客户端状态 |
+| 修改配置或场景 | [数据](Data/AGENTS.md)、[编辑器](Data/GameEditor/AGENTS.md)、[战斗数据](__Game__SLN/__Game__/__Game__.Battle/AGENTS.md) | 修改源表或可编辑数据，导出、重开并回读 |
+| 接入新玩法 | [战斗接入](.agents/skills/battle-integration/SKILL.md)、[玩法装配](__Game__SLN/__Game__/__Game__.BattleHost/AGENTS.md) | 验证玩家入口、宿主和表现，回归原流程 |
+| Unity 客户端 | [Unity](__Game__Unity/AGENTS.md)、[技能导航](__Game__Unity/.agents/skills/using-unity/SKILL.md) | 按启动、接入或构建任务选专项技能 |
+| 美术与界面 | [美术](Artist/AGENTS.md)、[FairyGUI](Data/FGUIEditor/AGENTS.md) | 仅交付源稿时停在美术流程，要求绑定时再验证导入 |
+| 提交与推送 | [Git 与 LFS](.agents/skills/check-git-lfs/SKILL.md) | 按授权范围检查变更、子模块、LFS 与提交内容 |
+
+## 目录归属
+
+| 位置 | 维护内容 |
 | --- | --- |
-| C# 工程与服务 | [解决方案指南](__Game__SLN/__Game__/AGENTS.md)、[框架](__Game__SLN/DeepCore/AGENTS.md) |
-| 场景、单位与表格 | [数据与编辑器规范](Data/AGENTS.md)、[战斗开发规范](__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)、[玩法装配](__Game__SLN/__Game__/__Game__.BattleHost/AGENTS.md) |
-| 客户端和界面 | [Unity](__Game__Unity/AGENTS.md)、[FairyGUI](Data/FGUIEditor/AGENTS.md) |
-| 项目资料 | [美术源稿](Artist/AGENTS.md)、[文档](Docs/AGENTS.md) |
+| 根目录 | 本指南、工程元数据、版本控制配置、[构建](Build.ps1)和[验收](Check.ps1)入口。跨模块流程放在 [.agents/skills](.agents/skills/)，单模块技能跟随所属目录。 |
+| [__Game__SLN](__Game__SLN/AGENTS.md) | 业务代码放在 `__Game__SLN/__Game__/`，从[解决方案](__Game__SLN/__Game__/__Game__.slnx)打开。框架共用逻辑和公共技能由 [DeepCore](__Game__SLN/DeepCore/AGENTS.md) 维护。 |
+| [Data](Data/AGENTS.md) | 工作簿放在 `Templates/excel`，编辑器 XML、索引和绑定资源放在 `GameEditor`，可编辑界面包放在 `FGUIEditor`。 |
+| [__Game__Unity](__Game__Unity/AGENTS.md) | 场景、输入、显示、脚本和运行资源。保留资产与 `.meta` 的对应关系，业务 DLL 从 C# 工程交付。 |
+| [Artist](Artist/AGENTS.md)、[Docs](Docs/AGENTS.md) | 分别放可编辑源稿与授权记录、设计决策与长期验收记录。 |
+| [Checks](Checks/AGENTS.md) | 独立验收源码。业务工程不引用测试工程。 |
+| `.output/<任务>/` | 临时截图、录屏、预览和排查材料。按需创建，交付时给出路径，不提交。 |
+
+不要在根目录散放临时脚本、资源包、截图或工程副本。可复用工具放在负责模块或对应技能的 `scripts/`，参考资料放在 `references/`。保护已有改动、存档、数据库、个人设置和交付包，清理前确认具体路径和归属。
+
+## 原工程与交付
+
+- 复用已打开的 Visual Studio 和 Unity 会话。先刷新、编译并查看本轮错误。遇到占锁先定位占用方，保护未保存内容，避免为绕过占锁复制工程、缓存或 Player。
+- 策划参数以工作簿为源，场景与单位通过编辑器维护。禁止在静态数组、Unity 脚本或生成物中另存一套数值。只改值时复用原业务 DLL，导表后回读变化。场景同时检查列表定位、编辑保存、重开和预览。
+- 交付时说明源文件、生成物去向、验证命令、实际结果和未覆盖项。离线检查、窗口启动、Unity 播放、真实联机和 Player 发布分别报告。
+- 从根目录执行 `python -B .agents/skills/check-git-lfs/scripts/check_skills.py --worktree` 可只读检查工作入口。已有工程的日常开发无需再次执行初始化器。
+
+## 首次构建与日常验证
+
+Windows 下准备 Git LFS、.NET 10 SDK 和 Windows Desktop Runtime。检查指南与技能另需 Python 3.8+。`.deepcore-init.json` 标明 `framework.mode`。首次克隆子模块工程时依次运行 `git submodule update --init --recursive`、`git lfs pull`、`git -C __Game__SLN/DeepCore lfs pull`，核对 `git submodule status`。离线快照使用随附框架，跳过子模块操作。
+
+首次生成源码或更新框架后运行 `.\Build.ps1 -PublishSkills -Verify`，再运行 `.\Check.ps1`。日常 `.\Build.ps1` 编译并导表。表内改值只需 `.\Data\Templates\Export_XLS.bat` 和回读。具体步骤见[构建与交付](.agents/skills/project-build/SKILL.md)。
 
 ## 开发服
 

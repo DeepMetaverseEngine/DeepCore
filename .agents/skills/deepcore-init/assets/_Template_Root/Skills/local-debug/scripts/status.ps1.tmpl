@@ -1,0 +1,16 @@
+[CmdletBinding()]
+param([ValidateRange(1, 65535)][int[]]$Ports = @(19300, 19301, 19302))
+
+$ErrorActionPreference = 'Stop'
+$listeners = @(Get-NetTCPConnection | Where-Object { $_.State -eq 'Listen' -and $_.LocalPort -in $Ports })
+foreach ($port in $Ports) {
+    $matchesForPort = @($listeners | Where-Object LocalPort -eq $port)
+    if (!$matchesForPort.Count) {
+        [pscustomobject]@{ Port = $port; State = 'Not listening'; PID = $null; Address = ''; Program = '' }
+    }
+    foreach ($item in $matchesForPort) {
+        $owner = Get-Process -Id $item.OwningProcess -ErrorAction SilentlyContinue
+        $program = if ($owner.Path) { $owner.Path } elseif ($owner) { $owner.ProcessName } else { 'Unknown' }
+        [pscustomobject]@{ Port = $port; State = 'Listen'; PID = $item.OwningProcess; Address = $item.LocalAddress; Program = $program }
+    }
+}

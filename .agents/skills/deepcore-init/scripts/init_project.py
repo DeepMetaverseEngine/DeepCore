@@ -60,7 +60,7 @@ def main():
     parser.add_argument("--core", type=Path, default=SKILL.parents[2], help="DeepCore source root")
     parser.add_argument("--with-sign-in", action="store_true", help="Include the optional seven-day sign-in modules and checks")
     parser.add_argument("--feature", action="append", default=[], help="Optional feature ID, repeatable")
-    parser.add_argument("--generate-only", action="store_true", help="Skip the initial build and checks")
+    parser.add_argument("--generate-only", action="store_true", help="Skip build and runtime checks, still validate root and Unity skills")
     args = parser.parse_args()
     name = args.name
     if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name) or name in CS_KEYWORDS
@@ -104,6 +104,9 @@ def main():
             copy_snapshot(core, template_path(stage, path), plan)
         else:
             framework_git.checkout(core, stage, dependency)
+        # The root guide also links to the just-installed framework.
+        checker = template_path(stage, plan["outputs"]["skillCheck"])
+        subprocess.run([sys.executable, "-B", str(checker), "--worktree"], cwd=stage, check=True)
         # Keep the lock during installation and roll back only entries installed by this run.
         lock = dest / ".deepcore-init.lock"
         lock.touch(exist_ok=False)

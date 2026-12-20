@@ -1,0 +1,34 @@
+---
+name: local-debug
+description: 查询 __Game__ 本机端口和服务归属，启动或停止开发服，排查 Gate、Session、Logic、Unity 登录连接与角色回读问题。
+---
+
+# 本机调试与服务边界
+
+## 只查状态
+
+从游戏根运行[监听检查](scripts/status.ps1)。脚本不启停进程、不建立连接、不读取凭据。默认端口来自[服表](../../../__Game__SLN/__Game__/__Game__.Protocol.Data/__Game__ServerList.cs)和启动配置，配置已改时用 `-Ports` 指定实际端口。
+
+~~~powershell
+.\.agents\skills\local-debug\scripts\status.ps1
+~~~
+
+按端口、PID、程序路径判断是否属于当前工程。端口占用不能证明登录成功，其他工程或归属不明的进程不能直接复用或停止。只问状态到此为止。
+
+## 启动与停止
+
+1. 只有需要联机时才进入本节。先按[构建流程](../project-build/SKILL.md)完成 Release 构建、导表和离线检查。仅本地制作场景不需要开发服。
+2. 对照[环境读取代码](../../../__Game__SLN/__Game__/__Game__.Server.Main/Configuration/ServerSettings.cs)和[根指南](../../../AGENTS.md)准备独立开发 Redis、MySQL ORM 和 Gate 库。默认 ServerMain 连接已有数据库。确认环境变量已设置即可，不打印连接串、账号和令牌。
+3. 复用现有健康实例。确需启动时在一个可见控制台按[启动工程](../../../__Game__SLN/__Game__/__Game__.Server.Main/AGENTS.md)运行以下命令。默认从项目路径查找已导表的 Data/GameEditor。数据库连接失败先核对开发库和配置，不重建或清空库。
+
+~~~powershell
+dotnet run --project .\__Game__SLN\__Game__\__Game__.Server.Main\__Game__.ServerMain.csproj -c Release --no-build
+~~~
+
+4. 等待 Gate 和 Connect 就绪。需要停止时在所属控制台按 Ctrl+C，等待[主循环](../../../__Game__SLN/__Game__/__Game__.Server.Main/Program.cs)处理退出，再查监听。重启先确认旧实例已释放端口。不要按进程名批量终止。
+
+## 联机验证
+
+开发服可用且允许写测试数据时，在另一终端为同一开发身份注入 `__Game___DEV_ACCOUNT` 和 `__Game___DEV_TOKEN`，运行 `.\Check.ps1 -Gate`。[联机用例](../../../Checks/Client/GateCheck.cs)会选择已有角色，列表为空时可能创建 DevRole。仅使用开发环境。按[客户端调试](../../../__Game__Unity/.agents/skills/unity-client-debug/SKILL.md)另验 Startup。
+
+登录失败先核对公开服表、端口和身份验证。登录后无法选角再查 Session 归属、映射与 Logic 回包。分别记录校时、断线重登与持久化结果，脱敏后再分享日志。

@@ -1,0 +1,163 @@
+"""Read-only check of the game's root task routes, skills and local references."""
+import argparse
+import os
+import posixpath
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote
+
+ROOT = Path(__file__).resolve().parents[4]
+GAME = "__Game__"
+CORE = GAME + "SLN/DeepCore"
+SKILLS = ".agents/skills/"
+UNITY = GAME + "Unity/"
+SLN = GAME + "SLN/" + GAME + "/"
+SKILL_ROUTES = {
+    "审查工程规则": "check-git-lfs",
+    "首次接手与构建": "project-build",
+    "查询本机服状态": "local-debug",
+    "联机调试": "local-debug",
+    "接入新玩法": "battle-integration",
+    "提交与推送": "check-git-lfs",
+}
+ROUTES = {
+    **{task: SKILLS + name + "/SKILL.md" for task, name in SKILL_ROUTES.items()},
+    "协议、角色与服务": SLN + "AGENTS.md",
+    "修改配置或场景": "Data/AGENTS.md",
+    "Unity 客户端": UNITY + "AGENTS.md",
+    "美术与界面": "Artist/AGENTS.md",
+}
+GUIDES = [
+    "Artist/", "Docs/", "Checks/", "Data/", "Data/GameEditor/", "Data/FGUIEditor/",
+    GAME + "SLN/", CORE + "/", SLN, UNITY,
+    *(SLN + GAME + "." + suffix + "/" for suffix in ("Battle", "BattleHost", "Server", "Server.Main")),
+]
+
+
+def git(*args, repo=ROOT):
+    env = os.environ.copy()
+    if repo != ROOT:
+        # A commit hook's index and Git directory belong to the parent.
+        for key in git("rev-parse", "--local-env-vars").decode().splitlines():
+            env.pop(key, None)
+    return subprocess.check_output(["git", "-C", str(repo), *args], env=env)
+
+
+def inventory(ref):
+    """Use only the selected tree, including its pinned framework, for Git checks."""
+    if ref is None:
+        return None
+    if ref == ":":
+        raw = git("ls-files", "--stage", "-z")
+    else:
+        tree = git("rev-parse", "--verify", "--end-of-options", ref + "^{tree}").decode().strip()
+        raw = git("ls-tree", "-rz", tree)
+    files = {}
+    for record in raw.decode().split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        mode, value, last = meta.split()
+        if ref == ":" and last != "0":
+            raise ValueError(f"Unmerged file: {path}")
+        oid = value if ref == ":" else last
+        if path == CORE and mode == "160000":
+            for child in git("ls-tree", "-rz", "--name-only", oid, repo=ROOT / CORE).decode().split("\0"):
+                if child:
+                    files[CORE + "/" + child] = None
+        else:
+            files[path] = oid
+    return files
+
+
+def links(text):
+    prose = re.sub(r"(?ms)^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$", "", text)
+    return re.findall(r"\]\(([^)\n]+)\)", prose)
+
+
+def check(files):
+    errors = []
+
+    def exists(path, folder=False):
+        if path == ".." or path.startswith(("../", "/")) or ":" in path or "\\" in path:
+            return False
+        if files is not None:
+            return any(p.startswith(path + "/") for p in files) if folder else path in files
+        target = (ROOT / path).resolve()
+        return ROOT in target.parents and (target.is_dir() if folder else target.is_file())
+
+    def read(path):
+        data = (ROOT / path).read_bytes() if files is None else git("cat-file", "blob", files[path])
+        return data.decode("utf-8-sig").replace("\r\n", "\n")
+
+    guide = read("AGENTS.md")
+    routes = {}
+    for row in guide.splitlines():
+        cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[0] in ROUTES:
+            if cells[0] in routes:
+                errors.append(f"Duplicate task: {cells[0]}")
+            routes[cells[0]] = cells[1:]
+    for task, target in ROUTES.items():
+        entry, scope = routes.get(task, ("", ""))
+        if links(entry)[:1] != [target] or not scope:
+            errors.append(f"AGENTS.md: expected {task} -> {target}")
+        if task in ("审查工程规则", "查询本机服状态") and not scope.startswith("只读"):
+            errors.append(f"AGENTS.md: expected read-only scope for {task}")
+
+    targets = set(links(guide))
+    for path in [folder + "AGENTS.md" for folder in GUIDES] + [
+            "Build.ps1", "Check.ps1", SLN + GAME + ".slnx", UNITY + SKILLS + "using-unity/SKILL.md"]:
+        if path not in targets:
+            errors.append(f"AGENTS.md: missing route to {path}")
+    if "/.output/" not in read(".gitignore").splitlines():
+        errors.append(".gitignore: missing /.output/")
+
+    if files is None:
+        paths = {p.relative_to(ROOT).as_posix() for p in (ROOT / SKILLS).rglob("*") if p.is_file()}
+    else:
+        paths = {p for p in files if p.startswith(SKILLS)}
+    names = {p[len(SKILLS):].split("/")[0] for p in paths if "/" in p[len(SKILLS):]}
+    docs = {"AGENTS.md": guide, "Checks/AGENTS.md": read("Checks/AGENTS.md")}
+    for path in sorted(paths):
+        if path.endswith(".md") and exists(path):
+            docs[path] = read(path)
+    for name in sorted(names | set(SKILL_ROUTES.values())):
+        path = SKILLS + name + "/SKILL.md"
+        if path not in targets:
+            errors.append(f"AGENTS.md: unrouted root skill {name}")
+        text = docs.get(path, "")
+        header = re.match(r"\A---\n(.*?)\n---\n(.+)", text, re.S)
+        if (not header or not header[2].strip() or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)
+                or not re.search(rf"^name: {re.escape(name)}$", header[1], re.M)
+                or not re.search(r"^description:[ \t]+\S", header[1], re.M)):
+            errors.append(f"Missing or invalid root skill: {path}")
+    for path in ("local-debug/scripts/status.ps1", "check-git-lfs/scripts/check_skills.py"):
+        if SKILLS + path not in paths or not read(SKILLS + path).strip():
+            errors.append(f"Missing helper: {path}")
+    for path, text in docs.items():
+        if not text.strip():
+            errors.append(f"Empty document: {path}")
+        for href in links(text):
+            if re.match(r"^(https?://|mailto:|#)", href):
+                continue
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(href.split("#")[0])))
+            if not exists(target, href.split("#")[0].endswith("/")):
+                errors.append(f"{path}: broken link {href}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    print(f"PASS: {GAME} root guide, {len(names)} skills, {len(ROUTES)} task routes and local links.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--worktree", action="store_true", help="Inspect disk files (default)")
+    mode.add_argument("--index", action="store_true", help="Inspect the Git index")
+    mode.add_argument("--ref", help="Inspect a Git commit or tree")
+    args = parser.parse_args()
+    try:
+        check(inventory(":" if args.index else args.ref))
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"Root skill check failed: {error}")

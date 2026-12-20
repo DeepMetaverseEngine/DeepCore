@@ -13,6 +13,8 @@ import init_project
 ENTRY = Path(__file__).resolve().with_name("init_project.py")
 CORE = ENTRY.parents[4]
 MODULE = "TrialSLN/DeepCore"
+ROOT_CHECK = ".agents/skills/check-git-lfs/scripts/check_skills.py"
+STATUS = ".agents/skills/local-debug/scripts/status.ps1"
 
 
 class InitTests(unittest.TestCase):
@@ -29,7 +31,27 @@ class InitTests(unittest.TestCase):
         self.assertIn("TrialSLN/Trial", (self.root / "Check.ps1").read_text(encoding="utf-8"))
         self.assertNotIn("deepcore-init", (self.root / "Check.ps1").read_text(encoding="utf-8"))
         self.assertNotIn("Checks/", (self.root / "TrialSLN/Trial/Trial.slnx").read_text(encoding="utf-8"))
-        return json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
+        data = json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["outputs"]["rootGuide"], "AGENTS.md")
+        self.assertEqual(data["outputs"]["skillCheck"], ROOT_CHECK)
+        skills = self.root / data["outputs"]["rootSkills"]
+        self.assertEqual({p.parent.name for p in skills.glob("*/SKILL.md")},
+                         {"project-build", "local-debug", "battle-integration", "check-git-lfs"})
+        for path in [self.root / "AGENTS.md", self.root / "Checks/AGENTS.md", *skills.rglob("*")]:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("__Game__", text)
+                self.assertNotIn("Rogue", text)
+        return data
+
+    def check_routes(self, *args, error=None):
+        result = subprocess.run([sys.executable, "-B", str(self.root / ROOT_CHECK), *args],
+                                cwd=self.root, capture_output=True)
+        if error:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error.encode(), result.stderr)
+        else:
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def check_module(self, data):
         child = self.root / MODULE
@@ -48,6 +70,38 @@ class InitTests(unittest.TestCase):
     def test_new(self):
         self.check_module(self.generate())
         self.assertEqual(framework_git.git(self.root, "ls-files").splitlines(), [".gitmodules", MODULE])
+
+        # This disposable repository has no files from the developer.
+        git = framework_git.git
+        self.assertEqual(git(self.root, "check-ignore", ".output/test.txt"), ".output/test.txt")
+        git(self.root, "-c", "core.autocrlf=false", "add", "--", ".")
+        tree = git(self.root, "write-tree")
+        self.check_routes("--index")
+        git(self.root, "rm", "--cached", "--", STATUS)
+        self.check_routes("--index", error="status.ps1")
+        self.check_routes("--worktree")
+        guide = self.root / "AGENTS.md"
+        text = guide.read_text(encoding="utf-8")
+        guide.write_text(text.replace("只读检查监听", "重启并检查监听"), encoding="utf-8")
+        self.check_routes("--worktree", error="read-only")
+        guide.write_text(text + "[broken](missing.md)\n", encoding="utf-8")
+        self.check_routes("--worktree", error="missing.md")
+        guide.unlink()
+        self.check_routes("--worktree", error="AGENTS.md")
+        self.check_routes("--ref", tree)
+
+    def test_missing_root_skill_stops_install(self):
+        render = init_project.render_game
+
+        def incomplete(core, stage, *args):
+            render(core, stage, *args)
+            (stage / ".agents/skills/project-build/SKILL.md").unlink()
+
+        with patch.object(init_project, "render_game", side_effect=incomplete):
+            with self.assertRaises(subprocess.CalledProcessError) as failure:
+                self.generate("--snapshot")
+        self.assertTrue(any(str(p).endswith("check_skills.py") for p in failure.exception.cmd))
+        self.assertEqual(list(self.root.iterdir()), [])
 
     def test_missing_unity_skill_input_stops_install(self):
         render = init_project.render_game
@@ -111,7 +165,15 @@ class InitTests(unittest.TestCase):
         self.assertTrue((editor / ".agents/skills/deepcore-fullstack/SKILL.md").is_file())
         self.assertEqual(data["features"], ["chat", "mail"])
         entry = child / ENTRY.relative_to(CORE)
-        subprocess.run([sys.executable, "-B", str(entry), "--help"], stdout=subprocess.DEVNULL, check=True)
+        # The offline distribution must carry the template inputs for the next game too.
+        other = self.root.parent / "Second game"
+        subprocess.run([sys.executable, "-B", str(entry), "--name", "Demo_2", "--dest", str(other),
+                        "--snapshot", "--generate-only"], cwd=child, check=True)
+        guide = (other / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Demo_2SLN/Demo_2/Demo_2.slnx", guide)
+        self.assertNotIn("Trial", guide)
+        self.assertTrue((other / ROOT_CHECK).is_file())
+        self.assertTrue((other / STATUS).is_file())
         with self.assertRaisesRegex(ValueError, "--snapshot"):
             framework_git.describe(child, MODULE)
 

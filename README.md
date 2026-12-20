@@ -4,7 +4,7 @@ DeepCore 提供 C# 战斗、编辑器接口、消息生成、Gate、Session、Lo
 
 ## 把这段话交给 Agent
 
-> 请从本 README 所在目录创建 Aurora，目标为 D:\Games\Aurora。先确认依赖和目标目录，再调用仓库内的 deepcore-init。保留已有文件。默认使用基础工程，按明确需求选择业务模块。生成后分开报告编译、离线验收、真实联机、Unity 与编辑器窗口的状态。返回工程根、解决方案、GameEditor 和 Unity 场景路径。
+> 请从本 README 所在目录创建 Aurora，目标为 D:\Games\Aurora。先确认依赖和目标目录，再调用仓库内的 deepcore-init。保留已有文件。默认使用基础工程，按明确需求选择业务模块。生成后分开报告编译、离线验收、真实联机、Unity 与编辑器窗口的状态。返回工程根、根指南与技能目录、解决方案、GameEditor 和 Unity 场景路径。
 
 ### 1. 检查输入
 
@@ -25,7 +25,7 @@ if ($LASTEXITCODE) { throw '创建或构建失败，请从最后一条日志定�
 Set-Location -LiteralPath $Dest
 ```
 
-默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 42 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建与验收，仍会注册子模块。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
+默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 42 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建和业务验收，默认仍注册子模块。所有模式都会在安装前检查根指南、跨模块技能和 Unity 技能。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
 
 首次生成可加 `--with-sign-in` 选择[签到范例](.agents/skills/deepcore-init/references/features/seven-day-sign-in/README.md)。也可重复传 `--feature chat --feature mail`。聊天、公会、邮件、玩家名称、排行和社交只提供可选的通用源码，由游戏定义协议、授权和存储绑定。见[功能组合约定](.agents/skills/deepcore-init/references/architecture.md)。
 
@@ -33,7 +33,7 @@ Set-Location -LiteralPath $Dest
 
 | [模板规范](.agents/skills/deepcore-init/assets/AGENTS.md)中的目录 | 新项目中的位置 |
 | --- | --- |
-| [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、Build、Git/LFS、Artist、Docs |
+| [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、AGENTS.md、[跨模块技能](.agents/skills/deepcore-init/assets/_Template_Root/Skills/)、Build、Checks、Git/LFS、Artist、Docs |
 | [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，DeepCore 默认作为子模块，Rogue 子目录展开为 Aurora |
 | [`_Template_Data`](.agents/skills/deepcore-init/assets/_Template_Data/) | Data，包含 Excel、独立导表入口、GameEditor 与 FGUIEditor |
 | [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
@@ -44,14 +44,22 @@ Set-Location -LiteralPath $Dest
 
 ### 3. 核对生成结果
 
+接手已有游戏先读游戏根 `AGENTS.md`，按任务进入构建、本地调试、战斗接入或 Git 与 LFS 检查。根入口可以用 `python -B .agents/skills/check-git-lfs/scripts/check_skills.py --worktree` 复验。临时材料按需放在被忽略的 `.output/`。日常运行 `.\Check.ps1` 无需初始化器。
+
 以下是 `Aurora` 首次构建成功后的主要目录。`Artist/` 和 `Docs/` 初始只含各自的工作指南。换项目名时，`AuroraSLN`、`AuroraUnity` 和 `Aurora.*` 一起换前缀，`Artist`、`Data`、`Docs` 和 `DeepCore` 保持原名。
 
 ```text
 Aurora/
-├── AGENTS.md                           项目工作入口
+├── AGENTS.md                           任务分流、目录归属与模块入口
+├── .agents/skills/                     跨模块开发与交付
+│   ├── project-build/
+│   ├── local-debug/
+│   ├── battle-integration/
+│   └── check-git-lfs/
 ├── Build.ps1                           构建、导表和编辑器自检
 ├── Check.ps1                           默认离线验收，-Gate 连接开发服
 ├── Checks/                             独立验收源码，不加入业务解决方案
+│   └── AGENTS.md                       验收范围与排错方法
 ├── .deepcore-init.json                 清单版本、摘要、选装模块和交付路径
 ├── Artist/                             可编辑美术源稿
 ├── Data/

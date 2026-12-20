@@ -1,0 +1,34 @@
+---
+name: check-git-lfs
+description: 只读检查 __Game__ 的根指南、任务入口、技能与引用，或在提交和推送前后核对 Git 范围、LFS 文件、子模块和交付物。
+---
+
+# 工程入口与版本交付
+
+## 只读检查
+
+从[游戏根](../../../AGENTS.md)运行[根技能检查](scripts/check_skills.py)，需要 Python 3.8+。检查工作区时不启动工程、不导表、不暂存。Unity 专项技能由[独立检查](../../../__Game__Unity/.agents/skills/using-unity/scripts/check_index.py)核对。
+
+~~~powershell
+python -B .agents/skills/check-git-lfs/scripts/check_skills.py --worktree
+python -B .\__Game__Unity\.agents\skills\using-unity\scripts\check_index.py
+~~~
+
+根检查覆盖任务分流、根技能声明、脚本、目录指南和本地链接。新增跨模块技能时在根指南增加任务入口，随技能提交脚本和资料。模块专用技能放在所属目录。临时材料放在 `.output/`，不得在工作区根另建重复工程。
+
+## 暂存和提交
+
+1. 先核对 `git status --short`、`git diff --cached --name-status` 和 `git diff --stat`。已有修改按归属保留。只推送时先看分支和待推送提交，不自动提交未暂存内容。离线快照没有父 Git 仓库时只做文件检查。
+2. 子模块工程用 `git submodule status --recursive`、`git ls-files --stage -- __Game__SLN/DeepCore` 和 `git -C __Game__SLN/DeepCore rev-parse HEAD` 交叉核对。期望一条 160000 引用且提交一致。缺检出先查 .gitmodules，升级时先验证框架提交已在远端可取，再更新父仓库引用与工程记录。快照工程使用随附源码与快照索引。
+3. 按明确路径暂存源文件、Unity 资源和配套 .meta、编辑器 XML 和 dir.list、模板输入及工作簿。排除个人设置、凭据、数据库、生成缓存和不相关产物。用 `git check-ignore -v --no-index -- <路径>` 排查技能或脚本漏加。不要用全仓暂存覆盖别人的提交范围。
+4. 用 `git check-attr --cached filter -- <路径>` 核对实际生效的 LFS 规则。对 LFS 文件用 `git lfs status` 和 `git show :<路径>` 核对暂存指针及内容摘要。查 `git ls-files -v` 的 S 标记，防止本机文件与交付不一致。工作区仍是指针时在所属仓库还原对应 LFS 对象。
+5. 执行 `git diff --cached --check` 和下列暂存区检查，确认仅包含本任务，再按授权提交。检查提交树时用实际提交号替换 HEAD。暂存区和提交检查针对根入口及其引用，不能靠本地未跟踪文件补齐。
+
+~~~powershell
+python -B .agents/skills/check-git-lfs/scripts/check_skills.py --index
+python -B .agents/skills/check-git-lfs/scripts/check_skills.py --ref HEAD
+~~~
+
+## 推送
+
+用 `git show --name-status HEAD` 复核清单。含 LFS 变更时执行 `git lfs fsck --objects HEAD`。确认远端与目标分支，按授权正常推送并核对 LFS 上传结果。用 `git ls-remote origin refs/heads/<分支>` 与本地提交号比较，复验该提交。连接中断先查远端，不能凭上传进度判断分支已更新。

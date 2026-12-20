@@ -1,0 +1,22 @@
+---
+name: battle-integration
+description: 在 __Game__ 接入新战斗模式、拆分玩法程序集、打通场景与玩家入口，排查编辑器、客户端和 Area 分派或表现不同步。
+---
+
+# 接入战斗玩法
+
+先确定交付的是配置、玩法规则还是客户端表现。纯配置修改从[数据指南](../../../Data/AGENTS.md)与[编辑器](../../../Data/GameEditor/AGENTS.md)开始，纯表现修改从[Unity 指南](../../../__Game__Unity/AGENTS.md)开始。新增规则或跨端流程继续以下步骤。
+
+## 源码与数据
+
+1. 记录原始玩家入口、场景 ID、主角、表键、胜负条件与状态归属。沿用已有登录、选角、角色状态与会话。缺少玩法入口时说明新增位置，不把编辑器试跑当作正式入口。
+2. 共享能力、稳定消息 ID 和表行放在[战斗库](../../../__Game__SLN/__Game__/__Game__.Battle/AGENTS.md)。新模式按[宿主约定](../../../__Game__SLN/__Game__/__Game__.BattleHost/AGENTS.md)建立 `__Game__.Battle.<Mode>` 类库，实现 [IBattleMode](../../../__Game__SLN/__Game__/__Game__.Battle/Host/IBattleMode.cs)。玩法依赖 Battle，BattleHost 引用玩法。保持 Battle 不反向引用。
+3. 在[工厂](../../../__Game__SLN/__Game__/__Game__.BattleHost/Host/__Game__ZoneHostFactory.cs)注册无状态适配器。用场景能力确定匹配，覆盖默认回退、唯一命中和冲突。核对 CreateEditorScene 与 CreateBattle 对同一场景的分派，分开检查服务端 Area 与本地运行。
+4. 将新工程及依赖加入[解决方案](../../../__Game__SLN/__Game__/__Game__.slnx)。有新消息、反射或映射时，核对[生成入口](../../../__Game__SLN/__Game__/__Game__.Gen/Program.cs)的项目引用和输入范围。客户端不得引入服务端协议、ORM 或凭据，不修改 obj 中的生成源码。
+5. 策划参数放到 [Excel](../../../Data/Templates/excel/)。在编辑器核对文件名、XML 内部 ID、`dir.list`、表主键、出生区、单位和资源引用。经[客户端接入](../../../__Game__Unity/.agents/skills/unity-deepcore-integration/SKILL.md)将 Slave 的同步状态交给 Unity。联网结算由服务端校验角色与状态。
+
+## 验收
+
+- 按[构建流程](../project-build/SKILL.md)验证。参考[战斗检查](../../../Checks/Battle/BattleCheck.cs)添加针对新场景的断言，比较 Host、Slave 和聚合包的实际值。
+- 从编辑器列表定位、修改、保存、关闭并重开，确认可预览。只改表值后重新导表，不重编业务 DLL，记录前后读值并恢复测试数据。
+- 从玩家入口验证开局、操作、结算、状态回显和再次进入，同时回归原玩法。涉及联机再按[本机调试](../local-debug/SKILL.md)检查重连和持久化。记录每端实际使用的 DLL、场景和数据目录。
