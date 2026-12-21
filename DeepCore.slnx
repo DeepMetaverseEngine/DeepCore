@@ -86,4 +86,38 @@
       <Build Solution="Debug|*" Project="false" />
     </Project>
   </Folder>
+  <Folder Name="/9._Temp_/">
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/D2Core.Tests/D2Core.Tests.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/D2Core/D2Core.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/D2CoreGen/D2CoreGen.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle.Dragon/Rogue.Battle.Dragon.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle.Forest/Rogue.Battle.Forest.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle.Home/Rogue.Battle.Home.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle.PVP/Rogue.Battle.PVP.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Battle/Rogue.Battle.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.BattleHost/Rogue.BattleHost.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.Bots/Rogue.Client.Bots.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.Chat/Rogue.Client.Chat.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.Common/Rogue.Client.Common.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.Unity/Rogue.Client.Unity.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.UnityAssets/Rogue.Client.UnityAssets.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.UnityPreview/Rogue.Client.UnityPreview.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client.Win32/Rogue.Client.Win32.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Client/Rogue.Client.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Clients.Bots.Chat/Rogue.Clients.Bots.Chat.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Clients.Bots.New/Rogue.Clients.Bots.New.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Gen.Client/Rogue.Gen.Client.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Gen.Server/Rogue.Gen.Server.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Gen/Rogue.Gen.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Protocol.Data/Rogue.Protocol.Data.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Common/Rogue.Server.Common.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.ContractTests/Rogue.Server.ContractTests.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server.Main/Rogue.ServerMain.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Server/Rogue.Server.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Service.Chat/Rogue.Service.Chat.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Service.Logic/Rogue.Service.Logic.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Service.Ranking/Rogue.Service.Ranking.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Tools/Rogue.Tools.csproj" />
+    <Project Path=".agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.Win32Editor/Rogue.Win32Editor.csproj" />
+  </Folder>
 </Solution>
