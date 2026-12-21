@@ -50,7 +50,7 @@ Set-Location -LiteralPath $Dest
 
 ```text
 Aurora/
-├── AGENTS.md                           任务分流、目录归属与模块入口
+├── AGENTS.md                           全仓规则、配置规范、原工程验证与模块入口
 ├── .agents/skills/                     跨模块开发与交付
 │   ├── project-build/
 │   ├── local-debug/
@@ -212,7 +212,7 @@ Unity 技能在生成阶段自动检查。日常从 AuroraUnity 下的 AGENTS.md
 .\Check.ps1
 ```
 
-离线检查覆盖工程边界、编解码、映射装配和训练场景。真实联机需要独立的 Redis、MySQL ORM 库与 Gate 库。在服务端进程配置 `Aurora_REDIS`、`Aurora_MYSQL_ORM`、`Aurora_MYSQL_GATE`、`Aurora_DEV_ACCOUNT` 和 `Aurora_DEV_TOKEN`。连接串和凭据通过环境注入。见[游戏启动指南](.agents/skills/deepcore-init/assets/_Template_Root/AGENTS.md.tmpl)。
+离线检查覆盖工程边界、编解码、映射装配和训练场景。真实联机需要独立的 Redis、MySQL ORM 库与 Gate 库。在服务端进程配置 `Aurora_REDIS`、`Aurora_MYSQL_ORM`、`Aurora_MYSQL_GATE`、`Aurora_DEV_ACCOUNT` 和 `Aurora_DEV_TOKEN`。连接串和凭据通过环境注入。见[本地调试技能](.agents/skills/deepcore-init/assets/_Template_Root/Skills/local-debug/SKILL.md.tmpl)。
 
 ```powershell
 dotnet run --project .\AuroraSLN\Aurora\Aurora.Server.Main\Aurora.ServerMain.csproj -c Release --no-build

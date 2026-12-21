@@ -34,7 +34,16 @@ class InitTests(unittest.TestCase):
         data = json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
         self.assertEqual(data["outputs"]["rootGuide"], "AGENTS.md")
         self.assertEqual(data["outputs"]["skillCheck"], ROOT_CHECK)
+        guide = (self.root / data["outputs"]["rootGuide"]).read_text(encoding="utf-8")
+        self.assertEqual([line for line in guide.splitlines() if line.startswith("#")], [
+            "# Trial 全仓工作规则", "## 关卡、场景与战斗配置", "## 在原工程开发、构建和验证", "## 模块入口",
+        ])
+        self.assertIn("| 工作目录 | 职责 |", guide)
+        for obsolete in ("| 任务 |", "~~~powershell", "```powershell", "KingMod", "TemplateMMO"):
+            self.assertNotIn(obsolete, guide)
         skills = self.root / data["outputs"]["rootSkills"]
+        self.assertIn("git -C TrialSLN/DeepCore lfs pull", (skills / "project-build/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Trial_MYSQL_GATE", (skills / "local-debug/SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual({p.parent.name for p in skills.glob("*/SKILL.md")},
                          {"project-build", "local-debug", "battle-integration", "check-git-lfs"})
         for path in [self.root / "AGENTS.md", self.root / "Checks/AGENTS.md", *skills.rglob("*")]:
@@ -82,8 +91,12 @@ class InitTests(unittest.TestCase):
         self.check_routes("--worktree")
         guide = self.root / "AGENTS.md"
         text = guide.read_text(encoding="utf-8")
-        guide.write_text(text.replace("只读检查监听", "重启并检查监听"), encoding="utf-8")
-        self.check_routes("--worktree", error="read-only")
+        for task in ("查询本机服状态", "审查工程规则"):
+            line = next(row for row in text.splitlines() if task in row)
+            guide.write_text(text.replace(line, line.replace("只读", "")), encoding="utf-8")
+            self.check_routes("--worktree", error="read-only")
+        guide.write_text(text.replace("首次接手与构建", "构建"), encoding="utf-8")
+        self.check_routes("--worktree", error="expected one route")
         guide.write_text(text + "[broken](missing.md)\n", encoding="utf-8")
         self.check_routes("--worktree", error="missing.md")
         guide.unlink()
@@ -170,6 +183,7 @@ class InitTests(unittest.TestCase):
         subprocess.run([sys.executable, "-B", str(entry), "--name", "Demo_2", "--dest", str(other),
                         "--snapshot", "--generate-only"], cwd=child, check=True)
         guide = (other / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertTrue(guide.startswith("# Demo_2 全仓工作规则\n"))
         self.assertIn("Demo_2SLN/Demo_2/Demo_2.slnx", guide)
         self.assertNotIn("Trial", guide)
         self.assertTrue((other / ROOT_CHECK).is_file())

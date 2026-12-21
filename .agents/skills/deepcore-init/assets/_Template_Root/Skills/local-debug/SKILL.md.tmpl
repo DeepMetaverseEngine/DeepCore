@@ -18,7 +18,7 @@ description: 查询 __Game__ 本机端口和服务归属，启动或停止开发
 ## 启动与停止
 
 1. 只有需要联机时才进入本节。先按[构建流程](../project-build/SKILL.md)完成 Release 构建、导表和离线检查。仅本地制作场景不需要开发服。
-2. 对照[环境读取代码](../../../__Game__SLN/__Game__/__Game__.Server.Main/Configuration/ServerSettings.cs)和[根指南](../../../AGENTS.md)准备独立开发 Redis、MySQL ORM 和 Gate 库。默认 ServerMain 连接已有数据库。确认环境变量已设置即可，不打印连接串、账号和令牌。
+2. 对照[环境读取代码](../../../__Game__SLN/__Game__/__Game__.Server.Main/Configuration/ServerSettings.cs)准备独立开发库。ServerMain 使用 `__Game___REDIS` 连接 Redis，使用 `__Game___MYSQL_ORM` 和 `__Game___MYSQL_GATE` 连接 ORM 冷存储与 Gate 业务库。开发身份由 `__Game___DEV_ACCOUNT` 和 `__Game___DEV_TOKEN` 指定。仅在当前进程环境中设置，禁止打印或提交凭据。
 3. 复用现有健康实例。确需启动时在一个可见控制台按[启动工程](../../../__Game__SLN/__Game__/__Game__.Server.Main/AGENTS.md)运行以下命令。默认从项目路径查找已导表的 Data/GameEditor。数据库连接失败先核对开发库和配置，不重建或清空库。
 
 ~~~powershell

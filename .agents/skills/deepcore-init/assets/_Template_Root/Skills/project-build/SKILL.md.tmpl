@@ -10,14 +10,14 @@ description: 接手 __Game__ 仓库、还原框架、构建 C#、导表或交付
 ## 接手
 
 1. 查看 `.deepcore-init.json` 的 game、framework、features 和 outputs，确认当前目录、已装业务及[解决方案](../../../__Game__SLN/__Game__/__Game__.slnx)。该文件记录生成信息，后来新增的功能以实际源码为准。
-2. 首次还原按根指南分清子模块和快照。子模块路径应为 `__Game__SLN/DeepCore`。若出现空目录、版本不符或文本形式的 DLL、xlsx，先按 [Git 检查](../check-git-lfs/SKILL.md)恢复对应版本。不要在非空目录重新创建项目。
-3. 用 `dotnet --list-sdks` 和 `dotnet --list-runtimes` 检查 .NET 10 SDK 与 Windows Desktop Runtime。Unity 版本见[工程设置](../../../__Game__Unity/ProjectSettings/ProjectVersion.txt)。离线检查不需要数据库或 Unity 进程。
+2. 按 `framework.mode` 还原依赖。子模块工程首次克隆后，从游戏根依次执行 `git submodule update --init --recursive`、`git lfs pull`、`git -C __Game__SLN/DeepCore lfs pull`，再用 `git submodule status` 核对版本。离线快照使用随附框架，跳过子模块操作。若出现空目录、版本不符或文本形式的 DLL、xlsx，先按 [Git 检查](../check-git-lfs/SKILL.md)恢复对应版本。不要在非空目录重新创建项目。
+3. 用 `dotnet --list-sdks` 和 `dotnet --list-runtimes` 检查 .NET 10 SDK 与 Windows Desktop Runtime。检查指南与技能另需 Python 3.8+。Unity 版本见[工程设置](../../../__Game__Unity/ProjectSettings/ProjectVersion.txt)。离线检查不需要数据库或 Unity 进程。
 
 ## 按改动选择流程
 
 | 改动 | 从游戏根执行 | 验证点 |
 | --- | --- | --- |
-| 首次使用、框架或公共技能升级 | `.\Build.ps1 -PublishSkills -Verify` | [构建脚本](../../../Build.ps1)校验解决方案依赖、客户端和服务端 DLL 范围、编辑器插件与聚合包 |
+| 首次使用、框架或公共技能升级 | `.\Build.ps1 -PublishSkills -Verify`，成功后 `.\Check.ps1` | [构建脚本](../../../Build.ps1)校验解决方案依赖、客户端和服务端 DLL 范围、编辑器插件与聚合包 |
 | 业务代码、协议或表结构 | `.\Build.ps1 -Verify`，成功后 `.\Check.ps1` | 重新生成编解码与映射，按[独立验收](../../../Checks/AGENTS.md)读取新数据 |
 | 只改工作簿值、单位或场景 | `.\Data\Templates\Export_XLS.bat`，成功后 `.\Check.ps1` | 使用现有 Release Tools，核对导出行与实际运行时读取值 |
 | 明确要求窗口自检 | 确认本项目编辑器已正常退出，再运行 `.\Build.ps1 -Verify -VerifyWindow` | 检查主窗口、停靠布局和本次 `Data/GameEditor/bin/GameEditor.log` |

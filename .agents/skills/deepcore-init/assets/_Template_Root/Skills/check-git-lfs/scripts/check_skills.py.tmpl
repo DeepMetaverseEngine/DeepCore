@@ -92,18 +92,13 @@ def check(files):
         return data.decode("utf-8-sig").replace("\r\n", "\n")
 
     guide = read("AGENTS.md")
-    routes = {}
-    for row in guide.splitlines():
-        cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
-        if len(cells) == 3 and cells[0] in ROUTES:
-            if cells[0] in routes:
-                errors.append(f"Duplicate task: {cells[0]}")
-            routes[cells[0]] = cells[1:]
+    # Task links can appear in a rule or in the module directory.
+    lines = guide.splitlines()
     for task, target in ROUTES.items():
-        entry, scope = routes.get(task, ("", ""))
-        if links(entry)[:1] != [target] or not scope:
-            errors.append(f"AGENTS.md: expected {task} -> {target}")
-        if task in ("审查工程规则", "查询本机服状态") and not scope.startswith("只读"):
+        entries = [line for line in lines if task in line and target in links(line)]
+        if len(entries) != 1:
+            errors.append(f"AGENTS.md: expected one route for {task} -> {target}")
+        elif task in ("审查工程规则", "查询本机服状态") and "只读" not in entries[0]:
             errors.append(f"AGENTS.md: expected read-only scope for {task}")
 
     targets = set(links(guide))

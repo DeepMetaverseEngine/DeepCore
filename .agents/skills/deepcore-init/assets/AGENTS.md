@@ -23,7 +23,7 @@
 
 [游戏根](_Template_Root/AGENTS.md.tmpl)维护任务入口、目录归属和验证边界。[Checks 指南](_Template_Root/Checks/AGENTS.md.tmpl)说明独立验收与业务代码的依赖方向。预览与排查材料放在 `.output/`，由[根忽略规则](_Template_Root/gitignore.tmpl)排除。
 
-在 `files.root` 中逐个映射 `Skills/<名称>/...tmpl` 到 `.agents/skills/<名称>/...`，包含 SKILL.md、脚本和直接引用。保留 `__Game__` 代号，不带入来源项目的绝对路径、特定玩法、自动拉起数据库的约定或专用预览参数。增加技能时同步根指南任务表、[入口检查](_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)和[生成回归](../scripts/test_framework_git.py)。根技能随游戏提交，Unity 技能归 Unity，框架技能经导出脚本交付到 GameEditor。初始化器只从框架源码使用。
+在 `files.root` 中逐个映射 `Skills/<名称>/...tmpl` 到 `.agents/skills/<名称>/...`，包含 SKILL.md、脚本和直接引用。保留 `__Game__` 代号，不带入来源项目的绝对路径、特定玩法、自动拉起数据库的约定或专用预览参数。根指南保持简短，任务与链接写在同一条规则或模块入口行。首次还原和构建细节归 project-build，开发服配置归 local-debug。增加技能时同步根指南、[入口检查](_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)和[生成回归](../scripts/test_framework_git.py)。根技能随游戏提交，Unity 技能归 Unity，框架技能经导出脚本交付到 GameEditor。初始化器只从框架源码使用。
 
 ## Unity 技能
 

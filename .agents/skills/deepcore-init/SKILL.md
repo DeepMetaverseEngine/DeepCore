@@ -32,7 +32,7 @@ python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora -
 
 ## 根目录与 Agent 交接
 
-从[游戏根指南](assets/_Template_Root/AGENTS.md.tmpl)进入，按交付物读各模块的 AGENTS.md。生成的 `.deepcore-init.json` 在 outputs 中记录 rootGuide、rootSkills 和 skillCheck。根目录保留构建与验收入口。模块源码回所属目录，临时截图和排查记录放 `.output/<任务>/`，不随仓库提交。
+[游戏根指南](assets/_Template_Root/AGENTS.md.tmpl)只保留全仓工作规则、关卡与战斗配置、原工程开发验证和模块入口。把环境准备、命令和排查步骤留在对应技能中。按任务读取所属模块的 AGENTS.md。生成的 `.deepcore-init.json` 在 outputs 中记录 rootGuide、rootSkills 和 skillCheck。根目录保留构建与验收入口。模块源码回所属目录，临时截图和排查记录放 `.output/<任务>/`，不随仓库提交。
 
 | 新工程根技能 | 使用场景 |
 | --- | --- |
@@ -85,7 +85,7 @@ python -B .agents/skills/using-unity/scripts/check_index.py
 | 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
 | 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 58 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
 | 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
-| 真实联机 | 按生成的根指南配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能执行 `.\Check.ps1 -Gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
+| 真实联机 | 按[本地调试](assets/_Template_Root/Skills/local-debug/SKILL.md.tmpl)配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能执行 `.\Check.ps1 -Gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
 | Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |
 | 输出 | 分别说明已完成、失败、未执行及原因。提供工程根、根指南、跨模块技能、解决方案、编辑器、Unity 场景和后续入口。 |
 
