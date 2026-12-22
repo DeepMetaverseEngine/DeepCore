@@ -17,6 +17,12 @@ namespace Battlehub.RTCommon.URP
         [SerializeField]
         public RenderCacheSettings m_settings = new RenderCacheSettings();
 
+#if UNITY_6000_6_OR_NEWER
+        // Keep renderer data references intact. Unity 6.6 removed the legacy URP pass API.
+        public override void Create() { }
+
+        public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData) { }
+#else
         private class RenderCachePass : ScriptableRenderPass
         {
             private IRenderersCache m_renderersCache;
@@ -74,6 +80,7 @@ namespace Battlehub.RTCommon.URP
             m_ScriptablePass.Setup(renderersCache);
             renderer.EnqueuePass(m_ScriptablePass);
         }
+#endif
     }
 
 

@@ -32,6 +32,12 @@ namespace Battlehub.RTHandles.URP
         [SerializeField]
         public RenderSelectionSettings m_settings = new RenderSelectionSettings();
 
+#if UNITY_6000_6_OR_NEWER
+        // Keep renderer data references intact. Unity 6.6 removed the legacy URP pass API.
+        public override void Create() { }
+
+        public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData) { }
+#else
         class RenderSelectionPass : ScriptableRenderPass
         {
             public RenderSelectionSettings Settings;
@@ -278,5 +284,6 @@ namespace Battlehub.RTHandles.URP
             m_scriptablePass = null;
             base.Dispose(disposing);
         }
+#endif
     }
 }

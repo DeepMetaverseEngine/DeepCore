@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+﻿#if UNITY_EDITOR && !UNITY_6000_6_OR_NEWER
 using UnityEngine;
 using UnityEditor;
 using UnityObject = UnityEngine.Object;

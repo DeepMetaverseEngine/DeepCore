@@ -5,6 +5,12 @@ namespace Battlehub.RTCommon
 {
     public class ExecuteCommandBuffers : ScriptableRendererFeature
     {
+#if UNITY_6000_6_OR_NEWER
+        // Keep renderer data references intact. Unity 6.6 removed the legacy URP pass API.
+        public override void Create() { }
+
+        public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData) { }
+#else
         private class RendererPass : ScriptableRenderPass
         {
             private CameraEvent m_cameraEvent;
@@ -53,6 +59,7 @@ namespace Battlehub.RTCommon
             }  
         }
 
+#endif
         public RenderPassEvent ToRenderPassEvent(CameraEvent cameraEvent)
         {
             switch(cameraEvent)

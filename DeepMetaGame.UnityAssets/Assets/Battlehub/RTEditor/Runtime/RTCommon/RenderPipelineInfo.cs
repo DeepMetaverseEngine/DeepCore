@@ -71,7 +71,7 @@ namespace Battlehub.RTCommon
                         {
                             try
                             {
-                                return Convert.ToInt32(m_msaaProperty.GetValue(GraphicsSettings.renderPipelineAsset));
+                                return Convert.ToInt32(m_msaaProperty.GetValue(GraphicsSettings.defaultRenderPipeline));
                             }
                             catch (Exception e)
                             {
@@ -156,7 +156,7 @@ namespace Battlehub.RTCommon
 
         static RenderPipelineInfo()
         {
-            if (GraphicsSettings.renderPipelineAsset == null)
+            if (GraphicsSettings.defaultRenderPipeline == null)
             {
                 Type = RPType.Standard;
                 DefaultShaderName = "Standard";
@@ -165,7 +165,7 @@ namespace Battlehub.RTCommon
             }
             else
             {
-                Type pipelineType = GraphicsSettings.renderPipelineAsset.GetType();
+                Type pipelineType = GraphicsSettings.defaultRenderPipeline.GetType();
                 if (pipelineType.Name == "UniversalRenderPipelineAsset")
                 {
                     Type = RPType.URP;
@@ -202,7 +202,7 @@ namespace Battlehub.RTCommon
                 }
                 else
                 {
-                    Debug.Log(GraphicsSettings.renderPipelineAsset.GetType());
+                    Debug.Log(GraphicsSettings.defaultRenderPipeline.GetType());
                     Type = RPType.Unknown;
                     ColorPropertyID = Shader.PropertyToID("_Color");
                     MainTexturePropertyID = Shader.PropertyToID("_MainTex");
@@ -219,7 +219,7 @@ namespace Battlehub.RTCommon
         public static bool IsXRDeviceResent()
         {
             var xrDisplaySubsystems = new List<XRDisplaySubsystem>();
-            SubsystemManager.GetInstances(xrDisplaySubsystems);
+            SubsystemManager.GetSubsystems(xrDisplaySubsystems);
             foreach (var xrDisplay in xrDisplaySubsystems)
             {
                 if (xrDisplay.running)

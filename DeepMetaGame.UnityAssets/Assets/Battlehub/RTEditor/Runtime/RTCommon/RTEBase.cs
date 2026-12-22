@@ -673,11 +673,7 @@ namespace Battlehub.RTCommon
                 else
                 {
                     RTEStandaloneInputModule standaloneInputModule = editor.AddComponent<RTEStandaloneInputModule>();
-                    #if UNITY_ANDROID || UNITY_IOS
-                    standaloneInputModule.UseMouse = false;
-                    #else
                     standaloneInputModule.UseMouse = true;
-                    #endif
                 }
             }
 
@@ -810,11 +806,7 @@ namespace Battlehub.RTCommon
                     m_eventSystem = eventSystem.AddComponent<EventSystem>();
                     RTEStandaloneInputModule standaloneInputModule = eventSystem.AddComponent<RTEStandaloneInputModule>();
 
-                    #if UNITY_ANDROID || UNITY_IOS
-                    standaloneInputModule.UseMouse = false;
-                    #else
                     standaloneInputModule.UseMouse = true;
-                    #endif
                 }
             }
 

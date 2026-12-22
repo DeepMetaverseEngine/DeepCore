@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,43 +7,6 @@ using static Battlehub.Utils.Lock;
 
 namespace Battlehub.Utils
 {
-    #if UNITY_WEBGL
-    public class Lock
-    {
-        private long m_lock;
-        
-        public async Task<LockReleaser> Wait(Action lockedCallback = null, Action releasedCallback = null, CancellationToken ct = default)
-        {
-            while (Interlocked.CompareExchange(ref m_lock, 1L, 0L) == 1L)
-            {
-                await Task.Yield();
-            }
-
-            lockedCallback?.Invoke();
-            return new LockReleaser(this, releasedCallback);
-        }
-
-        public struct LockReleaser : IDisposable
-        {
-            private readonly Lock m_toRelease;
-            private Action m_callback;
-
-            public LockReleaser(Lock toRelease, Action callback = null)
-            {
-                m_toRelease = toRelease;
-                m_callback = callback;
-            }
-            public void Dispose()
-            {
-                m_callback?.Invoke();
-                if (m_toRelease != null)
-                {
-                    Interlocked.Exchange(ref m_toRelease.m_lock, 0L);
-                }
-            }
-        }
-    }
-    #else
     public class Lock
     {
         private readonly SemaphoreSlim toLock;
@@ -81,7 +44,6 @@ namespace Battlehub.Utils
             }
         }
     }
-    #endif
 
     public class YieldLock : CustomYieldInstruction, IDisposable
     {

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System;
 using System.Threading;
 using System.Collections.Generic;
@@ -34,9 +34,6 @@ namespace Battlehub.Utils
 
         public static void BeginInvoke(Action action)
         {
-#if UNITY_WEBGL
-            action();
-#else
             if (m_current != null)
             {
                 m_current._BeginInvoke(action);
@@ -45,7 +42,6 @@ namespace Battlehub.Utils
             {
                 action();
             }
-#endif
         }
 
         private void Awake()

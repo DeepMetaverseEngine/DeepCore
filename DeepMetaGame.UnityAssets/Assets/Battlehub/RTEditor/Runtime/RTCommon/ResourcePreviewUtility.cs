@@ -1,4 +1,4 @@
-﻿using Battlehub.Utils;
+using Battlehub.Utils;
 using System;
 using UnityEngine;
 
@@ -202,10 +202,8 @@ namespace Battlehub.RTCommon
                     texture = texture.DeCompress();
                 }
 
-#if !UNITY_WEBGL
                 float textureAspect = texture.width * m_objectToTextureCamera.snapshotTextureHeight / (float)Mathf.Max(1, texture.height * m_objectToTextureCamera.snapshotTextureWidth);
                 TextureScale.Bilinear(texture, Mathf.RoundToInt(m_objectToTextureCamera.snapshotTextureWidth * textureAspect), m_objectToTextureCamera.snapshotTextureHeight);
-#endif
                 previewTexture = texture;
             }
             else if (obj is Sprite)

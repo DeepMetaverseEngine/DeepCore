@@ -8,7 +8,6 @@ namespace Battlehub.Cubeman
         // The target we are following
 
         private Transform m_target;
-		[SerializeField]
 		public Transform target
         {
             get { return m_target; }
