@@ -33,6 +33,13 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("Checks/", (self.root / "TrialSLN/Trial/Trial.slnx").read_text(encoding="utf-8"))
         data = json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
         assets = self.root / "TrialUnity/Assets"
+        for key in ("yooSettings", "yooBuild", "yooRuntime"):
+            self.assertTrue((self.root / data["outputs"][key]).is_file(), key)
+        settings = (self.root / data["outputs"]["yooSettings"]).read_text(encoding="utf-8")
+        self.assertIn("PackageName: BasePackage", settings)
+        self.assertIn("PackageName: MPQFiles", settings)
+        self.assertIn("Trial/资源打包/构建资源包", (self.root / data["outputs"]["yooBuild"]).read_text(encoding="utf-8"))
+        self.assertNotIn("Data/GameEditor", (assets / "Scripts/Bootstrap/Startup.cs").read_text(encoding="utf-8"))
         player = self.root / data["outputs"]["unityPreview"]
         prefab = self.root / data["outputs"]["battlehub"]
         self.assertEqual(prefab, assets / "Battlehub/RTH/RTHTransformHandles.prefab")
@@ -145,6 +152,22 @@ class InitTests(unittest.TestCase):
         with patch.object(init_project, "render_game", side_effect=incomplete):
             with self.assertRaisesRegex(ValueError, "Battlehub.meta"):
                 self.generate()
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_missing_yooasset_stops_install(self):
+        render = init_project.render_game
+
+        def incomplete(core, stage, *args):
+            render(core, stage, *args)
+            # Keep documentation links valid so the YooAsset guard must catch the missing package.
+            settings = stage / "TrialUnity/Assets/YooAssetSettings.asset"
+            base_only = settings.read_text(encoding="utf-8").split("  - PackageName: MPQFiles")[0]
+            settings.write_text(base_only, encoding="utf-8")
+
+        with patch.object(init_project, "render_game", side_effect=incomplete):
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                self.generate()
+            self.assertIn("check_yooasset.py", str(error.exception))
         self.assertEqual(list(self.root.iterdir()), [])
 
     def test_missing_unity_skill_input_stops_install(self):

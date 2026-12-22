@@ -1,0 +1,110 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using YooAsset;
+using YooAsset.Editor;
+
+namespace __Game__.Unity.Editor
+{
+    public static class YooPackageBuild
+    {
+        private const BuildTarget Target = BuildTarget.StandaloneWindows64;
+
+        [MenuItem("__Game__/资源打包/配置收集器")]
+        public static void Configure()
+        {
+            BundleCollectorWindow.OpenWindow();
+        }
+
+        [MenuItem("__Game__/资源打包/构建资源包")]
+        public static void BuildPackages()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != Target)
+                throw new BuildFailedException("Switch to Windows x64 before building the offline packages.");
+            GameAssets.StageBattleData();
+            string output = BundleBuilderHelper.GetDefaultBuildOutputRoot();
+            string builtin = Path.Combine(BundleBuilderHelper.GetStreamingAssetsRoot(), Target.ToString());
+
+            var assets = new ScriptableBuildParameters
+            {
+                BuildPipeline = EBuildPipeline.ScriptableBuildPipeline.ToString(),
+                BuildBundleType = (int)EBundleType.AssetBundle,
+                BuiltinShadersBundleName = DefaultBundlePackRule.CreateShadersPackRuleResult()
+                    .GetBundleName(GameAssets.BaseName, BundleCollectorSettingData.Setting.UniqueBundleName),
+                PackageName = GameAssets.BaseName
+            };
+            var raw = new RawFileBuildParameters
+            {
+                BuildPipeline = EBuildPipeline.RawFileBuildPipeline.ToString(),
+                BuildBundleType = (int)EBundleType.RawBundle,
+                PackageName = GameAssets.RawName
+            };
+            Prepare(assets, output, builtin);
+            Prepare(raw, output, builtin);
+            Verify(assets, new ScriptableBuildPipeline().Run(assets, true));
+            Verify(raw, new RawFileBuildPipeline().Run(raw, true));
+            AssetDatabase.Refresh();
+            Debug.Log($"[YooAsset] Built BasePackage and MPQFiles at {builtin}");
+        }
+
+        private static void Prepare(BuildParameters parameters, string output, string builtin)
+        {
+            parameters.BuildOutputRoot = output;
+            parameters.BundledFileRoot = builtin;
+            parameters.BuildTarget = Target;
+            parameters.PackageVersion = "1";
+            parameters.FileNameStyle = EFileNameStyle.HashName;
+            parameters.BundledCopyOption = EBundledCopyOption.ClearAndCopyAll;
+            parameters.VerifyBuildingResult = true;
+            // Only replace this offline version. Keep the build cache and other packages.
+            var version = parameters.GetPackageOutputDirectory();
+            if (Directory.Exists(version) && !FileUtil.DeleteFileOrDirectory(version))
+                throw new BuildFailedException($"Cannot replace YooAsset build at {version}");
+        }
+
+        private static void Verify(BuildParameters parameters, YooAsset.Editor.BuildResult result)
+        {
+            if (!result.Success)
+                throw new BuildFailedException($"{parameters.PackageName} {result.FailedTask}: {result.ErrorInfo}");
+            var catalog = Path.Combine(parameters.BundledFileRoot, parameters.PackageName, "BuiltinCatalog.bytes");
+            if (!File.Exists(catalog))
+                throw new BuildFailedException($"Missing offline catalog at {catalog}");
+        }
+
+        [MenuItem("__Game__/资源打包/构建 Windows 客户端")]
+        public static void BuildWindows()
+        {
+            var group = NamedBuildTarget.Standalone;
+            var backend = PlayerSettings.GetScriptingBackend(group);
+            var stripping = PlayerSettings.GetManagedStrippingLevel(group);
+            try
+            {
+                // DeepCore creates generated client and battle types by reflection.
+                if (backend != ScriptingImplementation.Mono2x)
+                    PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.Mono2x);
+                if (stripping != ManagedStrippingLevel.Disabled)
+                    PlayerSettings.SetManagedStrippingLevel(group, ManagedStrippingLevel.Disabled);
+                BuildPackages();
+                var player = Path.GetFullPath("../.output/Windows/__Game__.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(player));
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    target = Target,
+                    scenes = new[] { "Assets/Scenes/Startup.unity" },
+                    locationPathName = player
+                });
+                if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    throw new BuildFailedException($"Windows build {report.summary.result}");
+                Debug.Log($"[YooAsset] Windows client ready at {player}");
+            }
+            finally
+            {
+                if (stripping != ManagedStrippingLevel.Disabled)
+                    PlayerSettings.SetManagedStrippingLevel(group, stripping);
+                if (backend != ScriptingImplementation.Mono2x)
+                    PlayerSettings.SetScriptingBackend(group, backend);
+            }
+        }
+    }
+}

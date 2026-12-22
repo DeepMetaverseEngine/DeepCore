@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using DeepCore.IO;
+using UnityEngine;
+using YooAsset;
+
+namespace __Game__.Unity
+{
+    // Startup owns the YooAsset session. Callers release the handles they acquire from each package.
+    public sealed class GameAssets : IDisposable
+    {
+        public const string BaseName = "BasePackage";
+        public const string RawName = "MPQFiles";
+        public const string DataAsset = "Assets/MPQFiles/data.gz.bytes";
+        public const string BattleRoot = "yoo://MPQFiles";
+        public ResourcePackage BasePackage { get; private set; }
+        public ResourcePackage MPQFiles { get; private set; }
+        public Font LoginFont => (Font)font.AssetObject;
+        public bool BattleDataRead => data != null && data.Read;
+
+        private AssetHandle font;
+        private BattleData data;
+        private bool ownsSession;
+
+#if UNITY_EDITOR
+        public static void StageBattleData()
+        {
+            var source = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Data/GameEditor/data/data.gz.bytes"));
+            if (!File.Exists(source) || new FileInfo(source).Length == 0)
+                throw new FileNotFoundException("Run Build.ps1 to export battle data before playing or building.", source);
+            if (File.Exists(DataAsset) && File.ReadAllBytes(source).AsSpan().SequenceEqual(File.ReadAllBytes(DataAsset)))
+                return;
+            Directory.CreateDirectory(Path.GetDirectoryName(DataAsset));
+            File.Copy(source, DataAsset, true);
+            UnityEditor.AssetDatabase.ImportAsset(DataAsset, UnityEditor.ImportAssetOptions.ForceSynchronousImport);
+        }
+#endif
+
+        public async Task OpenAsync()
+        {
+#if UNITY_EDITOR
+            StageBattleData();
+#endif
+            YooAssets.Initialize();
+            ownsSession = true;
+            BasePackage = await OpenPackage(BaseName);
+            MPQFiles = await OpenPackage(RawName);
+
+            font = BasePackage.LoadAssetAsync<Font>("FontOpenSansBold");
+            await font;
+            Check(font.Status, BaseName, font.Error);
+            var raw = MPQFiles.LoadAssetAsync<RawFileObject>(DataAsset);
+            try
+            {
+                await raw;
+                Check(raw.Status, DataAsset, raw.Error);
+                var bytes = ((RawFileObject)raw.AssetObject).GetBytes();
+                if (bytes == null || bytes.Length == 0)
+                    throw new InvalidDataException($"Empty {DataAsset}");
+                data = new BattleData(bytes);
+                Resource.AddLoaderAt(data, 0);
+            }
+            finally { raw.Release(); }
+        }
+
+        private static async Task<ResourcePackage> OpenPackage(string name)
+        {
+            var package = YooAssets.CreatePackage(name);
+#if UNITY_EDITOR
+            var type = name == RawName ? EBundleType.VirtualRawBundle : EBundleType.VirtualAssetBundle;
+            var build = EditorSimulateBuildInvoker.Build(name, (int)type);
+            var options = new EditorSimulateModeOptions
+            {
+                EditorFileSystemParameters = FileSystemParameters.CreateDefaultEditorFileSystemParameters(build.PackageRootDirectory)
+            };
+#else
+            var root = Path.Combine(Application.streamingAssetsPath, YooAssetConfiguration.GetYooFolderName(), "StandaloneWindows64", name);
+            var options = new OfflinePlayModeOptions
+            {
+                BuiltinFileSystemParameters = FileSystemParameters.CreateDefaultBuiltinFileSystemParameters(root)
+            };
+#endif
+            var init = package.InitializePackageAsync(options);
+            await init;
+            Check(init.Status, name, init.Error);
+            var version = package.RequestPackageVersionAsync();
+            await version;
+            Check(version.Status, name, version.Error);
+            var manifest = package.LoadPackageManifestAsync(new LoadPackageManifestOptions(version.PackageVersion, 60));
+            await manifest;
+            Check(manifest.Status, name, manifest.Error);
+            Debug.Log($"[YooAsset] {name} {version.PackageVersion} {options.GetType().Name}");
+            return package;
+        }
+
+        private static void Check(EOperationStatus status, string name, string error)
+        {
+            if (status != EOperationStatus.Succeeded)
+                throw new InvalidOperationException($"YooAsset {name}: {error}");
+        }
+
+        // Only the explicit offline check walks the prefab group. Normal startup stays lazy.
+        internal async Task CheckPrefabsAsync()
+        {
+            var prefabs = BasePackage.GetAssetInfos("Prefab");
+            foreach (var prefab in prefabs)
+            {
+                var handle = BasePackage.LoadAssetAsync<GameObject>(prefab.Address);
+                try
+                {
+                    await handle;
+                    Check(handle.Status, prefab.Address, handle.Error);
+                    if (!(handle.AssetObject is GameObject))
+                        throw new InvalidDataException($"Invalid prefab: {prefab.AssetPath}");
+                    Debug.Log($"[YooAsset] Loaded prefab {prefab.Address}");
+                }
+                finally { handle.Release(); }
+            }
+            Debug.Log($"[YooAsset] Verified {prefabs.Length} prefabs.");
+        }
+
+        public void Dispose()
+        {
+            if (data != null) Resource.RemoveLoader(data);
+            data = null;
+            if (!ownsSession) return;
+            ownsSession = false;
+            if (!YooAssets.IsInitialized) return;
+            font?.Release();
+            YooAssets.Destroy();
+        }
+
+        // Intercept only the aggregate requested by EditorTemplates. Other file loaders stay intact.
+        private sealed class BattleData : FileResourceLoader, IResourceLoader
+        {
+            private readonly byte[] bytes;
+            public bool Read { get; private set; }
+            public BattleData(byte[] bytes) { this.bytes = bytes; }
+            private byte[] GetBytes() { Read = true; return bytes; }
+            bool IResourceLoader.IsStartWith(string path) => path == BattleRoot + "/data/data.gz.bytes";
+            bool IResourceLoader.ExistData(string path) => true;
+            Task<bool> IResourceLoader.ExistDataAsync(string path) => Task.FromResult(true);
+            byte[] IResourceLoader.LoadData(string path) => GetBytes();
+            Task<byte[]> IResourceLoader.LoadDataAsync(string path) => Task.FromResult(GetBytes());
+            Stream IResourceLoader.OpenStream(string path) => new System.IO.MemoryStream(GetBytes(), false);
+            Task<Stream> IResourceLoader.OpenStreamAsync(string path) => Task.FromResult<Stream>(new System.IO.MemoryStream(GetBytes(), false));
+        }
+    }
+}

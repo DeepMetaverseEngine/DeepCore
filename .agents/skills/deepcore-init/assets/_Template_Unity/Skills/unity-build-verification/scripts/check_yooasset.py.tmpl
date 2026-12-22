@@ -1,0 +1,58 @@
+"""Check the mandatory YooAsset inputs without starting Unity or requiring generated files."""
+import json
+import re
+from pathlib import Path
+
+
+def check(unity):
+    def read(name):
+        text = (unity / name).read_text(encoding="utf-8-sig")
+        if not text.strip() or text.startswith("version https://git-lfs.github.com/spec/"):
+            raise ValueError(f"Restore Unity source or Git LFS content: {name}")
+        return text
+
+    dependencies = json.loads(read("Packages/manifest.json"))["dependencies"]
+    lock = json.loads(read("Packages/packages-lock.json"))["dependencies"]
+    package = "com.tuyoogame.yooasset"
+    for key in (package, "com.unity.scriptablebuildpipeline"):
+        if not dependencies.get(key) or lock.get(key, {}).get("version") != dependencies[key]:
+            raise ValueError(f"Missing or unlocked Unity dependency: {key}")
+    revision = dependencies[package].rsplit("#", 1)[-1]
+    if not re.fullmatch("[0-9a-f]{40}", revision) or revision != lock[package].get("hash"):
+        raise ValueError("Pin YooAsset to the Git commit in packages-lock.json")
+
+    for asset in ("Assets/YooAssetSettings.asset", "Assets/Editor/YooPackageBuild.cs",
+                  "Assets/Scripts/Bootstrap/GameAssets.cs", "Assets/Scripts/Bootstrap/Startup.cs"):
+        read(asset)
+        if not re.search(r"(?m)^guid: [a-f0-9]{32}$", read(asset + ".meta")):
+            raise ValueError(f"Missing GUID for {asset}")
+
+    settings = read("Assets/YooAssetSettings.asset")
+    packages = re.split(r"(?m)^  - PackageName: ", settings)[1:]
+    for name, rules in {
+        "BasePackage": [("Assets/Art", "PackSeparately", "CollectPrefab"),
+                        ("Assets/Battlehub/RTEditor/Content/Runtime/RTHandles/Fonts/FontOpenSansBold.ttf",
+                         "PackSeparately", "CollectAll")],
+        "MPQFiles": [("Assets/MPQFiles", "PackRawFile", "CollectAll")],
+    }.items():
+        matches = [block for block in packages if block.splitlines()[0].strip() == name]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one YooAsset package named {name}")
+        collectors = re.split(r"(?m)^      - CollectPath: ", matches[0])[1:]
+        for path, pack, collect in rules:
+            blocks = [item for item in collectors if item.splitlines()[0].strip() == path]
+            if not (unity / path).exists() or len(blocks) != 1:
+                raise ValueError(f"Missing or duplicate collector: {name}/{path}")
+            fields = dict(re.findall(r"(?m)^        (\w+): ([^\n]+)$", blocks[0]))
+            guid = fields.get("CollectorGUID", "").strip()
+            if (not re.fullmatch("[a-f0-9]{32}", guid) or f"guid: {guid}" not in read(path + ".meta")
+                    or fields.get("PackRuleName") != pack or fields.get("FilterRuleName") != collect):
+                raise ValueError(f"Check YooAsset GUID and rules: {name}/{path}")
+    print("PASS: YooAsset dependencies, BasePackage, MPQFiles, collectors, GUIDs and entry points.")
+
+
+if __name__ == "__main__":
+    try:
+        check(Path(__file__).resolve().parents[4])
+    except (OSError, KeyError, ValueError) as error:
+        raise SystemExit(str(error))

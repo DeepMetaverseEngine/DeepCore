@@ -1,6 +1,6 @@
 ---
 name: deepcore-init
-description: 从 DeepCore 创建游戏，默认注册 Git 子模块，按需生成离线快照。维护工程模板、根目录 AGENTS.md、跨模块技能与可选模块，装配战斗、Unity、GameEditor、Gate、Session 和 Logic，并生成独立验收入口。
+description: 从 DeepCore 创建游戏，默认注册 Git 子模块，按需生成离线快照。维护工程模板、根目录 AGENTS.md、跨模块技能与可选模块，装配战斗、Unity、YooAsset、GameEditor、Gate、Session 和 Logic，并生成独立验收入口。
 ---
 
 # 从 DeepCore 创建游戏
@@ -41,7 +41,7 @@ python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora -
 | [battle-integration](assets/_Template_Root/Skills/battle-integration/SKILL.md.tmpl) | 玩法从源表与编辑器到宿主、客户端和实际玩家入口的验证 |
 | [check-git-lfs](assets/_Template_Root/Skills/check-git-lfs/SKILL.md.tmpl) | 只读审查、技能完整性、Git 与 LFS 交付 |
 
-在安装到目标目录之前，生成器先准备对应版本的框架，安装 Battlehub，检查 Unity 技能，再运行[根入口检查](assets/_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)。新仓库、已有空仓库、离线快照和 `--generate-only` 均执行。失败时按报错核对 files.root、模板、技能名、脚本和相对链接，修复源文件再生成。不要靠本机全局技能补缺。
+在安装到目标目录之前，生成器先准备对应版本的框架，安装 Battlehub，检查 Unity 技能和 YooAsset，再运行[根入口检查](assets/_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)。新仓库、已有空仓库、离线快照和 `--generate-only` 均执行。失败时按报错核对 files.root、模板、技能名、脚本和相对链接，修复源文件再生成。不要靠本机全局技能补缺。
 
 在游戏根复验。只读检查不启动服务。只验证窗口、只查状态和实际联机需分别报告。日常业务验证走 [Checks](assets/_Template_Root/Checks/AGENTS.md.tmpl)，不依赖初始化器。
 
@@ -60,6 +60,12 @@ python -B .agents/skills/check-git-lfs/scripts/check_skills.py --worktree
 ~~~powershell
 python -B .agents/skills/using-unity/scripts/check_index.py
 ~~~
+
+## YooAsset 与客户端打包
+
+YooAsset 是基础工程的必装依赖。所有生成模式都执行[输入检查](assets/_Template_Unity/Skills/unity-build-verification/scripts/check_yooasset.py.tmpl)，缺少锁定依赖、默认包、收集路径、匹配的 .meta 或加载入口时停止安装。生成时只交付源码和配置，Unity 打开后还原包。不得从原游戏复制缓存、已构建资源、账号配置或业务预制体。
+
+先构建业务 DLL 并导表，再按[构建验收](assets/_Template_Unity/Skills/unity-build-verification/SKILL.md.tmpl)使用 **Aurora → 资源打包**。配置收集器、构建资源包和构建 Windows 客户端的入口必须随项目名变化。区分 Unity 模拟加载、Windows 内置包和 GameEditor 的独立 .ab 预览。离线启动检查不得依赖本机相邻的 Data 目录或已启动的服务器。
 
 ## Battlehub 与 Unity 预览
 
@@ -94,6 +100,7 @@ Battlehub 随所有生成模式安装。框架完成检出或快照复制后，[
 | 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 64 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
 | 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
 | 真实联机 | 按[本地调试](assets/_Template_Root/Skills/local-debug/SKILL.md.tmpl)配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能执行 `.\Check.ps1 -Gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
+| YooAsset | 检查 BasePackage、MPQFiles 的报告和内置清单。实际运行 .output/Windows 下的客户端加 -yooCheck，核对两个离线包、登录字体和战斗聚合数据。 |
 | Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |
 | 输出 | 分别说明已完成、失败、未执行及原因。提供工程根、根指南、跨模块技能、解决方案、编辑器、Unity 场景和后续入口。 |
 

@@ -104,8 +104,9 @@ def main():
         # Validate the materialized framework and Unity assets before installing even --generate-only.
         unity = stage / f"{name}Unity"
         install_battlehub(template_path(stage, path), unity)
-        checker = unity / ".agents/skills/using-unity/scripts/check_index.py"
-        subprocess.run([sys.executable, "-B", str(checker)], cwd=stage, check=True)
+        for script in ("using-unity/scripts/check_index.py", "unity-build-verification/scripts/check_yooasset.py"):
+            checker = unity / ".agents/skills" / script
+            subprocess.run([sys.executable, "-B", str(checker)], cwd=stage, check=True)
         # The root guide also links to the just-installed framework.
         checker = template_path(stage, plan["outputs"]["skillCheck"])
         subprocess.run([sys.executable, "-B", str(checker), "--worktree"], cwd=stage, check=True)

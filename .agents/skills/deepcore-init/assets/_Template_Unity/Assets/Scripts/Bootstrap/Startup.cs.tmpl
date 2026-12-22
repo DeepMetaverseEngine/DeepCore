@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using UnityEngine;
 using __Game__.Client;
 using __Game__.Protocol.Data;
@@ -12,27 +11,46 @@ namespace __Game__.Unity
         private LoginPanel panel;
         private __Game__GateClient client;
         private string status = "Initializing";
+        private GUIStyle title;
         private bool closed;
+        public GameAssets Assets { get; } = new GameAssets();
 
         private async void Start()
         {
+            bool check = Array.IndexOf(Environment.GetCommandLineArgs(), "-yooCheck") >= 0;
             try
             {
-                var editor = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Data/GameEditor"));
-                var ready = await __Game__GateClientManager.OpenAsync(editor);
+                await Assets.OpenAsync();
+                if (closed) return;
+                if (check) await Assets.CheckPrefabsAsync();
+                var ready = await __Game__GateClientManager.OpenAsync(GameAssets.BattleRoot);
                 if (closed) { ready.Dispose(); return; }
                 manager = ready;
+                if (!Assets.BattleDataRead || Assets.LoginFont == null)
+                    throw new InvalidOperationException("Login resources did not load from YooAsset.");
                 client = (__Game__GateClient)manager.CreateGateClient();
                 panel = new LoginPanel(new ClientSession(client, manager.ServerList.GetServer(__Game__ServerList.ServerId)));
+                Debug.Log("[YooAsset] Login ready, font and battle data loaded.");
+                if (check) Application.Quit(0);
             }
-            catch (Exception error) { status = error.Message; }
+            catch (Exception error)
+            {
+                status = error.Message;
+                Debug.LogException(error);
+                if (check) Application.Quit(1);
+            }
         }
 
         private void Update() => client?.Update(Time.unscaledDeltaTime * 1000f);
         private void OnGUI()
         {
             if (panel == null) GUILayout.Label(status);
-            else panel.Draw();
+            else
+            {
+                title ??= new GUIStyle(GUI.skin.label) { font = Assets.LoginFont };
+                GUILayout.Label("__Game__", title);
+                panel.Draw();
+            }
         }
 
         private void OnDestroy()
@@ -40,6 +58,7 @@ namespace __Game__.Unity
             closed = true;
             client?.Dispose();
             manager?.Dispose();
+            Assets.Dispose();
         }
     }
 }

@@ -2,7 +2,9 @@
 
 开发与排查先读 [Unity 技能导航](.agents/skills/using-unity/SKILL.md)，按任务选择专项流程。技能完整性可在本目录运行 `python -B .agents/skills/using-unity/scripts/check_index.py` 检查。
 
-打开 `Assets/Scenes/Startup.unity`。场景、脚本和资源的 `.meta` 必须一起提交，保留 GUID。源工程开发时从相邻的 `Data/GameEditor/data/data.gz.bytes` 加载战斗聚合包。首次打开前从游戏根执行 `.\Build.ps1 -PublishSkills -Verify`。修改表格或编辑器数据后执行 `.\Data\Templates\Export_XLS.bat` 再进入播放模式，确认显示登录面板。发布 Player 时应切换为项目资源提供器。
+打开 `Assets/Scenes/Startup.unity`。场景、脚本和资源的 `.meta` 必须一起提交，保留 GUID。首次打开前从游戏根执行 `.\Build.ps1 -PublishSkills -Verify`。修改表格或编辑器数据后执行 `.\Data\Templates\Export_XLS.bat` 再进入播放模式，确认显示登录面板。
+
+**YooAsset 是必装组件。** 从 **__Game__ → 资源打包** 配置收集器、构建资源包或构建 Windows 客户端。[收集配置](Assets/YooAssetSettings.asset)定义 BasePackage 和 MPQFiles。[启动加载器](Assets/Scripts/Bootstrap/GameAssets.cs)在 Unity 中模拟加载，独立客户端从 StreamingAssets 加载。按[构建验收](.agents/skills/unity-build-verification/SKILL.md)检查依赖、资源地址和离线启动。战斗编辑器的预制体导出与 F5 预览保持独立。
 
 | 目录 | 职责 |
 | --- | --- |

@@ -1,6 +1,6 @@
 ---
 name: unity-build-verification
-description: 构建并验收 __Game__Unity 的程序集交付、数据导出、Unity 播放模式和独立 Player。
+description: 构建并验收 __Game__Unity 的程序集交付、数据导出、YooAsset 资源打包、Unity 播放模式和独立 Player。
 ---
 
 # 构建与验收
@@ -14,4 +14,34 @@ description: 构建并验收 __Game__Unity 的程序集交付、数据导出、U
 
 2. 检查 [Build.ps1](../../../../Build.ps1) 的依赖检查和导表输出，确认 Assets/Plugins/Library 有 __Game__.Client.dll，没有 Gen.Server、Protocol.Server 或 ServerMain。核对 Data/GameEditor/data/data.gz.bytes 和 [Check.ps1](../../../../Check.ps1) 的场景回读。仅需联机且开发服可用时才加 -Gate，可能写入开发数据。
 3. 在原 Unity 会话执行 Assets → Refresh，等待导入和编译，查看 Console。按[客户端调试](../unity-client-debug/SKILL.md)打开 Startup，检查登录面板和退出重进。记录业务编译、离线检查和实际播放的结果。
-4. 出包前核对 [Build Settings](../../../ProjectSettings/EditorBuildSettings.asset) 启用 Startup，确认目标平台及资源提供器。当前开发入口依赖相邻的 Data/GameEditor，发布前先解决独立数据交付。使用目标平台构建配置，启动实际 Player 并检查日志、数据路径和首屏。未启动 Player 时单列未验证项。
+4. 出包前核对 [Build Settings](../../../ProjectSettings/EditorBuildSettings.asset) 启用 Startup，切换到 Windows x64。按下方流程生成两个内置包，再运行独立客户端。
+
+## YooAsset 资源配置与打包
+
+在 Unity 工程根执行 `python -B .agents/skills/unity-build-verification/scripts/check_yooasset.py`，核对默认依赖、入口、收集目录和 GUID。首次打开 Unity 时由 UPM 按清单及锁文件还原 YooAsset 3.0.6 和 Scriptable Build Pipeline 3.0.3。若还原失败，检查 Git、网络和包缓存，保留锁定版本。
+
+打开 **__Game__ → 资源打包 → 配置收集器**，也可以使用 **YooAsset → Bundle Collector**。修改[收集配置](../../../Assets/YooAssetSettings.asset)后保存。新增业务资源先确定所属包，按需增加分组和收集器，避免地址重名。
+
+| 包 | 默认输入和寻址 | 构建方式 |
+| --- | --- | --- |
+| BasePackage | `Assets/Art` 下的预制体按父目录名和文件名寻址。例如 `Assets/Art/Hero/Knight.prefab` 使用 `Hero_Knight`。登录字体复用 Battlehub 随附的 `FontOpenSansBold`，空项目也能验证实际资源加载。 | ScriptableBuildPipeline，预制体单独打包并自动收集依赖 |
+| MPQFiles | 从 `Data/GameEditor/data/data.gz.bytes` 同步到 `Assets/MPQFiles/data.gz.bytes`，按完整路径读取。只收集允许交付客户端的文件。 | RawFileBuildPipeline，使用 PackRawFile |
+
+- 改表或编辑器数据后先在游戏根运行 `.\Data\Templates\Export_XLS.bat`。播放和构建都会同步导出结果。缺失或空文件会报错，不会沿用旧副本。不要复制整个 GameEditor、数据库、凭据或服务端配置。
+- [GameAssets](../../../Assets/Scripts/Bootstrap/GameAssets.cs) 在编辑器里模拟两个包，Windows 客户端读取 StreamingAssets 内置包。Startup 等待包初始化、版本和清单加载完成，再将战斗数据交给 DeepCore，退出时移除加载器。业务预制体从 `Startup.Assets.BasePackage` 的实例调用 `LoadAssetAsync<GameObject>("Hero_Knight")`，检查结果，实例使用结束后释放句柄。
+- **__Game__ → 资源打包 → 构建资源包** 会执行[两条构建管线](../../../Assets/Editor/YooPackageBuild.cs)。检查 `Bundles/StandaloneWindows64/<包名>/1/` 的报告和 `Assets/StreamingAssets/yoo/StandaloneWindows64/<包名>/` 的版本、清单、BuiltinCatalog.bytes 与包文件。版本 1 用于本地离线覆盖。报错 Found invalid asset 时，沿预制体依赖检查源文件、缺失脚本和 .meta 的主对象 ID，保留已引用的 GUID 和子对象 ID。
+- **__Game__ → 资源打包 → 构建 Windows 客户端** 会重建两个包并生成游戏根的 `.output/Windows/__Game__.exe`。交付整个 Windows 目录。在 Unity 未打开该工程时，也可从游戏根调用下列批处理入口。仅需构建资源时将 BuildWindows 换成 BuildPackages。
+
+~~~powershell
+unity run .\__Game__Unity --no-tail -- -executeMethod __Game__.Unity.Editor.YooPackageBuild.BuildWindows
+~~~
+
+从游戏根执行离线启动检查。确认退出码为 0，日志中两个包都使用 OfflinePlayModeOptions，且登录初始化实际读到了字体和战斗数据。验收模式还会逐个按地址加载并释放带 Prefab 标签的预制体，核对日志中的数量与构建报告一致。空工程可以是 0。正常运行去掉 `-yooCheck`。真实登录、选角、战斗和编辑器 F5 分开验收。
+
+~~~powershell
+$player = Start-Process .\.output\Windows\__Game__.exe -ArgumentList '-yooCheck','-logFile',"`"$PWD\.output\yoo-check.log`"" -PassThru -Wait -WindowStyle Hidden
+if ($player.ExitCode -ne 0) { throw "YooAsset startup failed" }
+Select-String -Path .\.output\yoo-check.log -Pattern '\[YooAsset\]'
+~~~
+
+提交清单、锁文件、收集配置、源码、原始资源和配套 .meta。构建报告、内置包、自动同步的 data.gz.bytes 及其 .meta 不提交。战斗编辑器 F5 仍使用[独立预览流程](../unity-battle-preview/SKILL.md)及其 .ab 资源。

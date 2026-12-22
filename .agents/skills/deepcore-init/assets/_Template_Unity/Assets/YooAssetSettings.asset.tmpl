@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 185f6993d5150494d98da50e26cb1c25, type: 3}
+  m_Name: YooAssetSettings
+  m_EditorClassIdentifier:
+  ShowPackageView: 1
+  ShowEditorAlias: 1
+  UniqueBundleName: 1
+  Packages:
+  - PackageName: BasePackage
+    PackageDesc: required
+    EnableAddressable: 1
+    SupportExtensionless: 0
+    LocationToLower: 0
+    IncludeAssetGUID: 0
+    AutoCollectShaders: 1
+    IgnoreRuleName: NormalIgnoreRule
+    Groups:
+    - GroupName: Prefab
+      GroupDesc: Game prefabs
+      AssetTags: required
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Art
+        CollectorGUID: 7b951b3b32b5c9e4c87ce24fe2aec2c6
+        CollectorType: 0
+        AddressRuleName: AddressByFolderAndFileName
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectPrefab
+        AssetTags: Prefab
+        UserData:
+    - GroupName: Login
+      GroupDesc: Startup UI
+      AssetTags: required
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Battlehub/RTEditor/Content/Runtime/RTHandles/Fonts/FontOpenSansBold.ttf
+        CollectorGUID: 64294437bfa54d745b7e36d10f12441b
+        CollectorType: 0
+        AddressRuleName: AddressByFileName
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: UI
+        UserData:
+  - PackageName: MPQFiles
+    PackageDesc: GameEditor raw data
+    EnableAddressable: 0
+    SupportExtensionless: 0
+    LocationToLower: 0
+    IncludeAssetGUID: 0
+    AutoCollectShaders: 0
+    IgnoreRuleName: RawFileIgnoreRule
+    Groups:
+    - GroupName: GameData
+      GroupDesc: Client battle data
+      AssetTags: required
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/MPQFiles
+        CollectorGUID: 0fb89d66d19f849ca45435b9894f9000
+        CollectorType: 0
+        AddressRuleName: AddressByFolderAndFileName
+        PackRuleName: PackRawFile
+        FilterRuleName: CollectAll
+        AssetTags: GameData
+        UserData:

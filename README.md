@@ -36,7 +36,7 @@ Set-Location -LiteralPath $Dest
 | [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、AGENTS.md、[跨模块技能](.agents/skills/deepcore-init/assets/_Template_Root/Skills/)、Build、Checks、Git/LFS、Artist、Docs |
 | [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，DeepCore 默认作为子模块，Rogue 子目录展开为 Aurora |
 | [`_Template_Data`](.agents/skills/deepcore-init/assets/_Template_Data/) | Data，包含 Excel、独立导表入口、GameEditor 与 FGUIEditor |
-| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含 Battlehub、战斗预览 Player 源码、场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
+| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含必装的 Battlehub 与 YooAsset、战斗预览 Player 源码、场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
 
 [初始化入口](.agents/skills/deepcore-init/scripts/init_project.py)按[文件清单](.agents/skills/deepcore-init/assets/init.json)从工作区提取模板。游戏的 `.deepcore-init.json` 记录初始化方式和入口。子模块固定到源仓库 HEAD，未提交的框架修改不会进入子模块。只有 `--snapshot` 使用离线副本，按索引选取工作区文件并过滤维护端原稿和构建缓存。
 
@@ -156,12 +156,16 @@ Aurora/
     ├── AGENTS.md                       Unity 工程规范
     ├── Assets/
     │   ├── Battlehub/                  运行时选择、变换手柄、工具栏和 RTH 代理
-    │   ├── Editor/                     战斗编辑器菜单、导出与预制体检查
+    │   ├── Art/                        BasePackage 收集的项目预制体
+    │   ├── Editor/                     战斗编辑器菜单、预制体检查和 YooPackageBuild
+    │   ├── MPQFiles/                   客户端可交付的原始文件，自动同步战斗聚合包
+    │   ├── YooAssetSettings.asset      两个默认包及其分组和收集规则
     │   ├── Plugins/DeepCore/Battle/    BattleBootstrap 与 BaseBattleRoot
     │   ├── Plugins/Library/            构建复制的客户端与预览 DLL
     │   ├── Scenes/Startup.unity        客户端启动场景
     │   └── Scripts/
     │       ├── Bootstrap/Startup.cs     初始化与逐帧更新
+    │       ├── Bootstrap/GameAssets.cs  资源模拟、离线加载及 DeepCore 数据接入
     │       ├── Client/ClientSession.cs  登录、创角与进入会话
     │       └── UI/LoginPanel.cs         开发登录界面
     ├── BattleEditor/                   预览 Player 构建入口、脚本与框架资源清单
@@ -207,6 +211,12 @@ Aurora.Protocol.Server ────↗
 - **数据**　在 Excel 维护策划值，Battle/Data/Table 定义强类型行并注册。运行 `.\Data\Templates\Export_XLS.bat` 调用 Tools，生成 JSON、注册表二进制及 Unity 启动所需的 `Data/GameEditor/data/data.gz.bytes`。修改数值后重新导表，离线验收会复用原业务 DLL，核对 Host、Slave 和客户端聚合包中的场景标题。重新构建保留编辑器保存的场景与单位。
 
 ### 4. 验收与交付
+
+**YooAsset 是必装组件。** 普通生成、`--generate-only` 和 `--snapshot` 都会交付依赖清单、锁文件、[收集配置](.agents/skills/deepcore-init/assets/_Template_Unity/Assets/YooAssetSettings.asset.tmpl)、[构建入口](.agents/skills/deepcore-init/assets/_Template_Unity/Assets/Editor/YooPackageBuild.cs.tmpl)和[运行时加载器](.agents/skills/deepcore-init/assets/_Template_Unity/Assets/Scripts/Bootstrap/GameAssets.cs.tmpl)。生成前检查输入，首次打开 Unity 时由 UPM 还原依赖。首次播放或打包前先完成游戏根目录的构建和导表。
+
+1. 在 Unity 选择 **Aurora → 资源打包 → 配置收集器**。默认 BasePackage 收集 `Assets/Art` 下的预制体和登录字体，MPQFiles 收集 `Assets/MPQFiles` 下的原始数据。导出的 `Data/GameEditor/data/data.gz.bytes` 在播放和打包前自动同步。
+2. 选择 **构建资源包** 查看两个包的报告及内置目录。选择 **构建 Windows 客户端** 会重新打包，并生成 `.output/Windows/Aurora.exe`。启动场景在 Unity 中使用模拟模式，Windows 玩家端从 StreamingAssets 离线加载，无需随包交付游戏工程或 GameEditor。
+3. 按[构建验收技能](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/unity-build-verification/SKILL.md.tmpl)运行 `-yooCheck`，核对两个包、字体与战斗数据的实际加载结果。战斗编辑器 F5 仍走独立的预制体导出和预览流程。
 
 **Battlehub 是必装组件。** 初始化器从锁定的 DeepCore 按[资源清单](.agents/skills/deepcore-init/assets/_Template_Unity/BattleEditor/FrameworkAssets.txt.tmpl)把源码、预制体、图标和配套 .meta 放入 Unity 主工程。即使仅生成源码也应看到 AuroraUnity/Assets/Battlehub/RTH/RTHTransformHandles.prefab。安装工程指定的 Unity 和 Windows Mono 构建支持后，在游戏根执行以下命令。
 
