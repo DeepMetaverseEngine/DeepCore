@@ -4,6 +4,8 @@ using DeepMetaGame.Data;
 using DeepMetaGame.Data.ZoneEditor.Prewview;
 using UnityEngine;
 using UnityEngine.XR;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace DeepMetaGame.Unity.Preview.Preview
 {
@@ -278,12 +280,19 @@ namespace DeepMetaGame.Unity.Preview.Preview
         }
     
 #else
+        private ResourceAnimateWindow animWindow;
+        protected override void DoDestory()
+        {
+            animWindow?.StopClip();
+            base.DoDestory();
+        }
+
         protected override void OnInitGUI(GUICanvas canvas)
         {
             if (MainRes?.gameObject)
             {
                 {
-                    var animWindow = new ResourceAnimateWindow(MainRes);
+                    animWindow = new ResourceAnimateWindow(MainRes);
                     animWindow.Position = new Vector2(0, 100);
                     //attachWindow.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Bottom;
                     animWindow.AnchorPadding = new Padding(0, 100, 0, 60);
@@ -364,130 +373,133 @@ namespace DeepMetaGame.Unity.Preview.Preview
 
     public class ResourceAnimateWindow : PreviewWindow
     {
+        private PlayableGraph graph;
+
+        internal void StopClip()
+        {
+            if (graph.IsValid()) graph.Destroy();
+        }
+
+        protected override void Disposing()
+        {
+            StopClip();
+            base.Disposing();
+        }
+
+        private void PreviewClip(Animator animator, AnimationClip clip)
+        {
+            // Clip names do not have to match controller states (e.g. Run_Static vs Run).
+            animator.enabled = true;
+            animator.applyRootMotion = false;
+            graph = PlayableGraph.Create("Resource clip preview");
+            var output = AnimationPlayableOutput.Create(graph, "Model", animator);
+            var playable = AnimationClipPlayable.Create(graph, clip);
+            output.SetSourcePlayable(playable);
+            graph.Play();
+            graph.Evaluate(0);
+        }
+
         public ResourceAnimateWindow(IViewResource wrap)
         {
-            this.Text = "模型动画";
-            var res = wrap.gameObject;
-            var panel = new GUIPanel();
-            panel.Dock = DockStyle.Fill;
-            var sx = 0;
-            var sy = 0;
-            var tex_copy = Proxy.Textures.MakeAssemblyTexture(this.GetType().Assembly, "icon_common_19.png");
-            var tex_play = Proxy.Textures.MakeAssemblyTexture(this.GetType().Assembly, "icon_simpleshape_23.png");
-            if (res.TryGetComponentsInChildren<Animation>(out var animations))
+            Text = "模型动画";
+            var panel = new GUIPanel { Dock = DockStyle.Fill };
+            var copy = Proxy.Textures.MakeAssemblyTexture(GetType().Assembly, "icon_common_19.png");
+            var play = Proxy.Textures.MakeAssemblyTexture(GetType().Assembly, "icon_simpleshape_23.png");
+            var listed = new HashSet<string>();
+            float width = Mathf.Clamp(Screen.width * 0.28f, 228, 320);
+            float y = 4;
+            const float icon = 28;
+            const float gap = 4;
+            GUIButton selected = null;
+            var normalColor = GUI.skin.button.normal.textColor;
+
+            void AddText(GUIObject item, float x, float w)
             {
+                var style = item.Style;
+                style.fontSize = 14;
+                style.fixedHeight = 0;
+                style.wordWrap = true;
+                style.alignment = TextAnchor.MiddleLeft;
+                style.clipping = TextClipping.Clip;
+                style.padding = new RectOffset(5, 5, 4, 4);
+                var h = Mathf.Max(icon, Mathf.Ceil(style.CalcHeight(item.Content, w)) + 4);
+                item.Bounds = new Rect(x, y, w, h);
+                panel.AddChild(item);
+                y += h + gap;
+            }
+
+            void Header(string text) => AddText(new GUILabel { Text = text }, 4, width);
+
+            void Row(string name, string action, Action run)
+            {
+                var start = y;
+                var label = new GUIButton { Text = name, Tooltip = "播放 " + name };
+                AddText(label, 4 + icon + gap, width - 2 * (icon + gap));
+                float top = start + (label.Height - icon) / 2;
+                var button = new GUIButton { Image = play, Tooltip = label.Tooltip,
+                    Bounds = new Rect(4, top, icon, icon) };
+                var clipboard = new GUIButton { Image = copy, Tooltip = "复制 " + action,
+                    Bounds = new Rect(4 + width - icon, top, icon, icon) };
+                void Play(GUIButton _)
+                {
+                    StopClip();
+                    run();
+                    if (selected != null) selected.Style.normal.textColor = normalColor;
+                    selected = label;
+                    selected.Style.normal.textColor = new Color(0.45f, 0.92f, 1f);
+                }
+                label.Click += Play;
+                button.Click += Play;
+                clipboard.Click += _ => GUIUtility.systemCopyBuffer = action;
+                panel.AddChild(button);
+                panel.AddChild(clipboard);
+            }
+
+            var res = wrap.gameObject;
+            if (res.TryGetComponentsInChildren<Animation>(out var animations))
                 foreach (var anim in animations)
                 {
-                    var head = new GUILabel()
-                    {
-                        Bounds = new Rect(sx, sy, 180, 20),
-                        Text = $"Animation:{anim.name}",
-                    };
-                    panel.AddChild(head);
-                    sy += 20;
+                    Header("Animation: " + anim.name);
                     foreach (AnimationState state in anim)
                     {
-                        var btn = new GUIButton()
-                        {
-                            Bounds = new Rect(sx, sy, 20, 20),
-                            Image = tex_play,
-                            Tooltip = "复制文本到剪贴板",
-                        };
-                        btn.Click += new Action<GUIButton>(btn =>
+                        listed.Add("Animation: " + state.name);
+                        Row(state.name, state.name, () =>
                         {
                             anim.enabled = true;
                             anim.wrapMode = WrapMode.Loop;
+                            anim.Rewind(state.name);
                             anim.Play(state.name);
-                            GUIUtility.systemCopyBuffer = state.name;
                         });
-                        panel.AddChild(btn);
-                        var txt = new GUITextField()
-                        {
-                            Bounds = new Rect(sx + 20, sy, 100, 20),
-                            Text = $"{state.name}",
-                        };
-                        panel.AddChild(txt);
-                        sy += 20;
                     }
                 }
-            }
             if (res.TryGetComponentsInChildren<Animator>(out var animators))
-            {
                 foreach (var anim in animators)
                 {
-                    var head = new GUILabel()
+                    var clips = anim.runtimeAnimatorController?.animationClips;
+                    if (clips == null || clips.Length == 0) continue;
+                    Header("Animator: " + anim.name);
+                    foreach (var clip in clips.Distinct())
                     {
-                        Bounds = new Rect(sx, sy, 160, 20),
-                        Text = $"Animator:{anim.name}",
-                    };
-                    panel.AddChild(head);
-                    sy += 20;
-                    if (anim?.runtimeAnimatorController?.animationClips != null)
-                    {
-                        foreach (var clip in anim.runtimeAnimatorController.animationClips)
-                        {
-                            var btn = new GUIButton()
-                            {
-                                Bounds = new Rect(sx, sy, 20, 20),
-                                Image = tex_play,
-                                Tooltip = "复制文本到剪贴板",
-                            };
-                            btn.Click += new Action<GUIButton>(btn =>
-                            {
-                                anim.enabled = true;
-                                anim.applyRootMotion = false;
-                                anim.Play(clip.name);
-                                GUIUtility.systemCopyBuffer = clip.name;
-                            });
-                            panel.AddChild(btn);
-                            var txt = new GUITextField()
-                            {
-                                Bounds = new Rect(sx + 20, sy, 100, 20),
-                                Text = $"{clip.name}",
-                            };
-                            panel.AddChild(txt);
-                            sy += 20;
-                        }
+                        if (!clip) continue;
+                        listed.Add("Animator: " + clip.name);
+                        Row(clip.name, clip.name, () => PreviewClip(anim, clip));
                     }
                 }
-            }
             var anims = new List<AnimInfo>();
             if (wrap.TryListAnims(anims))
             {
-                var title = new GUILabel()
-                {
-                    Bounds = new Rect(sx, sy, 160, 20),
-                    Text = $"ListAnims",
-                };
-                panel.AddChild(title);
-                sy += 20;
+                bool first = true;
                 foreach (var anim in anims)
                 {
-                    var head = new GUITextField()
-                    {
-                        Bounds = new Rect(sx, sy, 160, 20),
-                        Text = $"{anim.Name}",
-                    };
-                    panel.AddChild(head);
-                    var btn = new GUIButton()
-                    {
-                        Bounds = new Rect(sx + 160, sy, 20, 20),
-                        Image = tex_play,
-                        Tooltip = "复制文本到剪贴板",
-                    };
-                    btn.Click += new Action<GUIButton>(btn =>
-                    {
-                        wrap.PlayAnim(anim.Action);
-                        GUIUtility.systemCopyBuffer = anim.Action;
-                    });
-                    panel.AddChild(btn);
-                    sy += 20;
+                    if (listed.Contains(anim.Name)) continue;
+                    if (first) Header("其他动作");
+                    first = false;
+                    Row(anim.Name, anim.Action, () => wrap.PlayAnim(anim.Action));
                 }
             }
-            this.Bounds = new Rect(0, 100, 200, Math.Min(sy + 60, Screen.height - 160));
-            this.AddChild(panel);
+            Bounds = new Rect(0, 100, width + 36, Mathf.Min(y + 58, Mathf.Max(100, Screen.height - 160)));
+            AddChild(panel);
         }
-
     }
     public class ResourcePartWindow : PreviewWindow
     {
@@ -541,6 +553,8 @@ namespace DeepMetaGame.Unity.Preview.Preview
                 //                 Anchor = AnchorStyles.LeftRight,
                 //                 AnchorPadding = new Padding(20, 0, 0, 0),
             };
+            text.Style = new GUIStyle(text.Style) { fontSize = 13, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
+            text.Tooltip = part.gameObject.name;
             text.CheckChanged += new Action<GUIToggle, bool>((btn, chk) =>
             {
                 part.gameObject.SetActive(chk);

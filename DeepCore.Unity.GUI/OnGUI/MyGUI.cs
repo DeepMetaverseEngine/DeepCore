@@ -74,6 +74,17 @@ namespace DeepCore.Unity.OnGUI
 
         private GUIContainer parent;
         private bool firstShown = false;
+        private bool pointerInside;
+        private HoverTip hoverTip;
+
+        private sealed class HoverTip
+        {
+            public readonly GUIStyle Style = new GUIStyle(GUI.skin.box) { fontSize = 14, wordWrap = true };
+            public readonly GUIContent Content = new GUIContent();
+            public Rect ScreenBounds;
+            public GUIWindow Window;
+            public int Frame;
+        }
 
 
         public GUIContainer Parent
@@ -98,7 +109,50 @@ namespace DeepCore.Unity.OnGUI
                 firstShown = true;
                 OnShown();
             }
+            // GUI.tooltip can still describe a focused control in another window.
+            // Test each viewport before Unity switches to its scrolled local coordinates.
+            pointerInside = Event.current.type == EventType.Repaint
+                && (parent == null || parent.pointerInside)
+                && g.LocalBounds.Contains(Event.current.mousePosition);
+            if (pointerInside && !string.IsNullOrEmpty(Tooltip))
+            {
+                // Unity can invoke GUI.Window callbacks after the canvas has painted.
+                // Queue one hit on the root and recheck it when the canvas next paints.
+                var root = this;
+                GUIWindow window = null;
+                while (root.parent != null)
+                {
+                    root = root.parent;
+                    if (root is GUIWindow w) window = w;
+                }
+                var tip = root.hoverTip ??= new HoverTip();
+                tip.Content.text = Tooltip;
+                tip.ScreenBounds = GUIUtility.GUIToScreenRect(g.LocalBounds);
+                tip.Window = window;
+                tip.Frame = Time.frameCount;
+            }
             OnVisit(g);
+        }
+
+        protected void DrawHoveredTooltip()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            // Native buttons also publish their content to other OnGUI callbacks.
+            GUI.tooltip = string.Empty;
+            var tip = hoverTip;
+            if (tip == null || tip.Frame < Time.frameCount - 1) return;
+            tip.Frame = -2;
+            var rect = GUIUtility.ScreenToGUIRect(tip.ScreenBounds);
+            var mouse = Event.current.mousePosition;
+            if (GUIUtility.hotControl != 0 || !rect.Contains(mouse)) return;
+            // GUI.Window composites above ordinary labels. Keep the tip outside the panel.
+            var panel = tip.Window?.Bounds ?? rect;
+            if (!panel.Contains(mouse)) return;
+            float width = Mathf.Min(Mathf.Min(Screen.width, 360), Mathf.Ceil(tip.Style.CalcSize(tip.Content).x) + 12);
+            float height = Mathf.Min(Screen.height, Mathf.Ceil(tip.Style.CalcHeight(tip.Content, width)) + 6);
+            float x = Screen.width - panel.xMax >= panel.xMin ? panel.xMax + 8 : panel.xMin - width - 8;
+            GUI.Label(new Rect(Mathf.Clamp(x, 0, Screen.width - width),
+                Mathf.Clamp(rect.center.y - height / 2, 0, Screen.height - height), width, height), tip.Content, tip.Style);
         }
         protected virtual void OnShown()
         {
@@ -113,7 +167,7 @@ namespace DeepCore.Unity.OnGUI
                 g.ParentSize = new Vector2(Screen.width, Screen.height);
                 g.LocalBounds = this.Bounds;
                 InternalVisit(g);
-                GUIUtils.AutoTooltips();
+                DrawHoveredTooltip();
             }
         }
     }
@@ -224,7 +278,7 @@ namespace DeepCore.Unity.OnGUI
             {
                 Input.ResetInputAxes();
             }
-            GUIUtils.AutoTooltips();
+            DrawHoveredTooltip();
         }
     }
 

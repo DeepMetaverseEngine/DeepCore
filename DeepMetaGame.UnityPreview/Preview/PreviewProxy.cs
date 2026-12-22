@@ -608,6 +608,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
             try
             {
                 bool ispause = Time.timeScale == 0;
+                GUI.tooltip = string.Empty;
                 GUIUtils.DrawGrid(new Vector2(0, Screen.height), new Vector2(45, -24), 100, 1, new DrawGridActionRect[]
                 {
                      (rect) =>
@@ -762,6 +763,8 @@ namespace DeepMetaGame.Unity.Preview.Preview
                      },
                 });
 
+                if (Event.current.type == EventType.Repaint && !string.IsNullOrEmpty(GUI.tooltip))
+                    GUIUtils.AutoTooltips();
                 UnityBattleConfig.ENABLE_BATTLE_GIZMOS = PreviewConfig.IsShowGizmos;
                 UnityBattleConfig.ENABLE_BATTLE_GIZMOS_FLAGS = PreviewConfig.IsShowFlag;
             }

@@ -323,7 +323,8 @@ namespace DeepMetaGame.Unity.Preview.Preview
         {
             try
             {
-
+                // The battle HUD also runs underneath resource previews. Only show HUD tips.
+                GUI.tooltip = string.Empty;
                 using (var gui = new GUIGraphics())
                 {
                     gui.CurrentStype.fontSize = 9;
