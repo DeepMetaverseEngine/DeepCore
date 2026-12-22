@@ -1,0 +1,69 @@
+using DeepCore.Game3D.Slave.Layer;
+using DeepCore.Game3D.Slave.Runtime;
+using DeepGame3D.Unity.BattleView;
+using DeepMetaGame.Data.ZoneEditor;
+using DeepMetaGame.Unity.BattleView;
+using DeepMetaGame.Unity.Preview;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+using UnityEngine;
+
+public sealed class PreviewBattle : BaseBattleRoot
+{
+    protected override void Awake()
+    {
+        MainCamera = new GameObject("Battle camera").AddComponent<Camera>();
+        MainCamera.tag = "MainCamera";
+        MainCamera.gameObject.AddComponent<AudioListener>();
+        BGMPlayer = gameObject.AddComponent<AudioSource>();
+        SceneID = 1001;
+        ActorTemplateID = 0;
+        base.Awake();
+        battle.OnAddZoneObject += OnUnitAdded;
+        battle.OnRemoveZoneObject += RemoveMarker;
+    }
+
+    protected override AbstractBattle CreateBattleRuntime(SceneData scene)
+    {
+        if (ActorTemplateID <= 0 && scene.TryGetStartTestRegion(out _, out var spawn))
+            ActorTemplateID = spawn.TestActorTemplateID;
+        var start = new BattleStartInfo { SceneId = scene.ID, ActorTemplateId = ActorTemplateID };
+        Debug.Log($"__Game__ F5: scene={scene.ID}, actor={ActorTemplateID}");
+        return ((__Game__ZoneHostFactory)HostFactory).CreateBattle(Templates, scene,
+            (__Game__ZoneSlaveFactory)SlaveFactory, start);
+    }
+
+    protected override void Layer_LayerInit(LayerZone layer)
+    {
+        if (!string.IsNullOrEmpty(layer.Data.FileName) || battle.VoxelTerrainObject) return;
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.name = "Preview terrain";
+        floor.transform.localScale = new Vector3(battle.TerrainW, 0.1f, battle.TerrainH);
+        floor.transform.position = new Vector3(battle.terrain.ResX + battle.TerrainW / 2,
+            -0.05f, battle.terrain.ResY + battle.TerrainH / 2);
+        floor.GetComponent<Renderer>().material.color = new Color(0.26f, 0.37f, 0.33f);
+    }
+
+    private void OnUnitAdded(UnityLayerObject obj)
+    {
+        if (!(obj is UnityZoneUnit unit)) return;
+        if (unit is UnityZoneActor actor)
+        {
+            Debug.Log($"__Game__ actor ready: {unit.info.ID} {unit.layerUnit.DisplayName}");
+        }
+        if (!string.IsNullOrEmpty(unit.layerUnit.AResource?.FileName)) return;
+        var marker = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        marker.name = "Preview marker";
+        Destroy(marker.GetComponent<Collider>());
+        marker.transform.SetParent(obj.transform, false);
+        marker.transform.localPosition = Vector3.up;
+        marker.GetComponent<Renderer>().material.color = unit is UnityZoneActor ? Color.cyan : Color.yellow;
+    }
+
+    private static void RemoveMarker(UnityLayerObject obj)
+    {
+        var marker = obj.transform.Find("Preview marker");
+        if (marker) Destroy(marker.gameObject);
+    }
+}

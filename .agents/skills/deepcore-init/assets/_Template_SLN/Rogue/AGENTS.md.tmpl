@@ -17,13 +17,13 @@
 | __Game__.Gen.Server | [ServerCodec](__Game__.Gen.Server/ServerCodec.cs) 增加内部消息与 ORM，禁止进入 Unity。 |
 | __Game__.Client.Common | [ClientModule](__Game__.Client.Common/ClientModule.cs) 管通用组件的异步操作和缓存，[传输适配器](__Game__.Client.Common/DeepCoreClientTransport.cs) 封装 INetClient。可选业务按子目录组合。 |
 | __Game__.Client | [GateClient](__Game__.Client/__Game__GateClient.cs) 处理连接与模块注册，[管理器](__Game__.Client/__Game__GateClientManager.cs) 装配客户端数据和 Slave，Battle/ 提供本地战斗入口。 |
-| __Game__.Client.UnityAssets | [交付目标](__Game__.Client.UnityAssets/__Game__.Client.UnityAssets.csproj) 只复制 Unity 需要的程序集。 |
+| __Game__.Client.UnityAssets | [交付目标](__Game__.Client.UnityAssets/__Game__.Client.UnityAssets.csproj) 引用 DeepMetaGame.UnityPreview，交付 Battlehub 依赖和共享客户端程序集，排除服务端 ORM。 |
 | __Game__.Server.Common | [存储契约](__Game__.Server.Common/RoleStore.cs) 与选用的通用服务。共享模型仍归 Protocol.Data。 |
 | __Game__.Server | [服务端类库](__Game__.Server/AGENTS.md)。由启动工程和角色服务共享。负责 GateServerManager、验证器、服务器列表、角色映射、Area 节点和服务消息通道。 |
 | __Game__.Server.Main | [启动工程](__Game__.Server.Main/AGENTS.md)。读取配置，注册管理器、Launcher、Gate、Session 和 Logic，管理进程生命周期。 |
 | __Game__.Service.Logic | [Logic 服务](__Game__.Service.Logic/__Game__LogicService.cs) 按角色装配 Modules。处理权限、成本、状态、幂等与回包。 |
 | __Game__.Tools | [命令行入口](__Game__.Tools/Program.cs) 导表、写注册表二进制。项目烘焙和聚合包在这里增加独立命令。 |
-| __Game__.Win32Editor | [编辑器入口](__Game__.Win32Editor/Program.cs) 注册编解码、数据工厂、Host、Slave 和插件。构建发布程序及依赖到 Data/GameEditor/bin。 |
+| __Game__.Win32Editor | [编辑器入口](__Game__.Win32Editor/Program.cs) 注册编解码、数据工厂、Host、Slave 和插件。构建发布程序及依赖到 Data/GameEditor/bin。安装 Unity 预览 Player 后使用 U3dGamePlugin，按[预览验收](__Game__.Win32Editor/UnityPreviewCheck.cs)检查握手、相机与 F5。 |
 
 ## 服务端项目引用
 

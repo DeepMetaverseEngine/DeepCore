@@ -1,0 +1,34 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class BattlehubCheck
+{
+    private const string Path = "Assets/Battlehub/RTH/RTHTransformHandles.prefab";
+
+    [MenuItem("__Game__/战斗编辑器/检查 Battlehub")]
+    public static void Validate() => LoadHandles();
+
+    public static GameObject LoadHandles()
+    {
+        var handles = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+        if (!handles) throw new InvalidDataException("Missing " + Path + ". Check Git LFS.");
+        foreach (var node in handles.GetComponentsInChildren<Transform>(true))
+            if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(node.gameObject) > 0)
+                throw new InvalidDataException("Missing Battlehub script on " + node.name);
+        var root = handles.GetComponentInChildren<SimpleEdiorRoot>(true);
+        var gizmo = handles.GetComponentInChildren<SimpleEditorRTH>(true);
+        if (!root || !root.SceneEditor || !root.Preview || !root.Resource ||
+            !root.SceneEditor.GetComponentInChildren<SimpleEditorProxy>(true) ||
+            !root.Preview.GetComponentInChildren<SimplePreviewProxy>(true) ||
+            !root.Resource.GetComponentInChildren<SimpleResourceProxy>(true) ||
+            !gizmo || !gizmo.ongui_font)
+            throw new InvalidDataException("Incomplete Battlehub RTH proxies, handles or IMGUI font in " + Path);
+        if (!TMPro.TMP_Settings.instance || !TMPro.TMP_Settings.defaultFontAsset ||
+            handles.GetComponentsInChildren<TMPro.TMP_Text>(true).Any(text => !text.font))
+            throw new InvalidDataException("Import TMP Essential Resources before using Battlehub.");
+        Debug.Log("PASS: Battlehub RTH prefab, scripts, handles, preview, scene and resource proxies.");
+        return handles;
+    }
+}

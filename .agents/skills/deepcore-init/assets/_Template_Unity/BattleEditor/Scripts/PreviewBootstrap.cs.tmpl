@@ -1,0 +1,72 @@
+using System;
+using Cysharp.Threading.Tasks;
+using DeepCore;
+using DeepCore.Concurrent;
+using DeepCore.Template.NewtonJson;
+using DeepMetaGame.Data.Template;
+using DeepMetaGame.Unity;
+using DeepMetaGame.Unity.Preview;
+using DeepMetaGame.Unity.Preview.Resource;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+using __Game__.Client;
+using __Game__.Generated.Client;
+using UnityEngine;
+
+public sealed class PreviewBootstrap : BattleBootstrap<ClientCodec, __Game__DataFactory,
+    __Game__ZoneHostFactory, __Game__ZoneSlaveFactory, __Game__GateClientManager,
+    UnityBattleFactory, UnityPreviewFactory>
+{
+    public GameObject handles;
+
+    private void Awake()
+    {
+        OnFinish(Launch);
+    }
+
+    protected override UniTask OnInitBegin()
+    {
+        new ReflectionTypes();
+        new NewtonJsonTemplateLoader(true);
+        TemplateManager.IsEditor = true;
+        TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+        UnityIPC.EditorRootDir = EditorRootPath;
+        return UniTask.CompletedTask;
+    }
+
+    protected override UnityBattleFactory CreateUnityFactory(string root) => new UnityBattleFactory(root);
+
+    protected override UniTask OnLoadTemplatesAsync(IRangeValue progress)
+    {
+        // Like __Game__.Tools, tolerate an absent dir.list in empty template categories.
+        UnityIPC.Templates = Templates = DataFactory.CreateEditorTemplates(EditorRootPath + "/data");
+        Templates.LoadAllTemplates(false, progress);
+        return UniTask.CompletedTask;
+    }
+
+    private void Launch()
+    {
+        Debug.Log($"__Game__ preview: {RuntimeGameMode}, root={EditorRootPath}");
+        if (RuntimeGameMode == EGameMode.BattleTest)
+            gameObject.AddComponent<PreviewBattle>();
+        else
+            Instantiate(handles);
+    }
+
+    protected override void OnError(Exception error) => Application.Quit(1);
+
+    private void LateUpdate()
+    {
+        if (RuntimeGameMode != EGameMode.Editor_Resource || !ResourceProxy.Proxy) return;
+        var views = ResourceProxy.Proxy.GetComponentsInChildren<ResourceView>();
+        if (views.Length == 0) return;
+        foreach (var view in views)
+        {
+            if (string.IsNullOrEmpty(view.ResName)) Debug.LogError("Resource unavailable: " + view.File.FullName);
+            else Debug.Log("__Game__ resource loaded: " + view.ResName);
+        }
+        ResourceProxy.Proxy.FocusDefault();
+        enabled = false;
+    }
+}

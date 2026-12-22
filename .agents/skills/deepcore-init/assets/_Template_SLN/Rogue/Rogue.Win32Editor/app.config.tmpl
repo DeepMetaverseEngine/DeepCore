@@ -3,5 +3,9 @@
     <add key="zone_host_class" value="__Game__.BattleHost.Host.__Game__ZoneHostFactory" />
     <add key="zone_slave_class" value="__Game__.Battle.Slave.__Game__ZoneSlaveFactory" />
     <add key="fgui_root" value="../FGUIEditor/assets" />
+    <add key="u3d_editor" value="../bin_unity/__Game__Preview.exe -editor=1 -SceneEditor=1 &quot;-editorRoot={EditorRoot}&quot; &quot;-resRoot={EditorRoot}/res&quot; -host={EditorHost} -port={EditorPort} -logFile &quot;{EditorRoot}/bin_unity/Embedded-{EditorPort}.log&quot; -parentHWND {HWND} delayed" />
+    <add key="u3d_preview" value="../bin_unity/__Game__Preview.exe -editor=1 -Preview=1 &quot;-editorRoot={EditorRoot}&quot; &quot;-resRoot={EditorRoot}/res&quot; -host={EditorHost} -port={EditorPort} -logFile &quot;{EditorRoot}/bin_unity/Embedded-{EditorPort}.log&quot; -parentHWND {HWND} delayed" />
+    <add key="u3d_view" value="../bin_unity/__Game__Preview.exe -editor=1 -Resource=1 &quot;-editorRoot={EditorRoot}&quot; &quot;-resRoot={EditorRoot}/res&quot; -logFile &quot;{EditorRoot}/bin_unity/Resources.log&quot; &quot;-file={File}&quot; &quot;-dir={Dir}&quot; &quot;-resID={ResID}&quot; -resType=Any -resList={IsResList}" />
+    <add key="u3d_runtime" value="../bin_unity/__Game__Preview.exe -battle=1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0 &quot;-editorRoot={EditorRoot}&quot; &quot;-resRoot={EditorRoot}/res&quot; -logFile &quot;{EditorRoot}/bin_unity/Battle.log&quot; -SceneID={SceneID} -ActorTemplateID={ActorTemplateID}" />
   </appSettings>
 </configuration>

@@ -1,0 +1,76 @@
+param([switch]$PrepareOnly)
+$ErrorActionPreference = 'Stop'
+$unityRoot = Split-Path $PSScriptRoot
+$source = Join-Path $unityRoot 'Assets'
+$project = Join-Path $unityRoot 'Library/__Game__Preview'
+$assets = Join-Path $project 'Assets'
+$output = Join-Path (Split-Path $unityRoot) 'Data/GameEditor/bin_unity/__Game__Preview.exe'
+$log = Join-Path $project 'Build.log'
+$files = Get-Content -LiteralPath "$PSScriptRoot/FrameworkAssets.txt" -Encoding UTF8
+$handles = 'Battlehub/RTH/RTHTransformHandles.prefab'
+if ($files -notcontains $handles) { throw 'Missing Battlehub prefab in FrameworkAssets.txt' }
+foreach ($item in $files) {
+    $file = Join-Path $source $item
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Unity input: $file" }
+    $stream = [IO.File]::OpenRead($file)
+    try {
+        $bytes = New-Object byte[] 48
+        $size = $stream.Read($bytes,0,$bytes.Length)
+        if (!$size -or [Text.Encoding]::ASCII.GetString($bytes).StartsWith('version https://git-lfs.github.com/spec/')) {
+            throw "Restore Unity input with git lfs pull: $file"
+        }
+    } finally { $stream.Dispose() }
+}
+foreach ($dll in 'DeepMetaGame.UnityPreview','DeepMetaGame.Unity','DeepCore.Unity3D.Win32','UniTask','System.Drawing.Common') {
+    if (!(Test-Path -LiteralPath "$source/Plugins/Library/$dll.dll")) { throw "Build __Game__.Client.UnityAssets first. Missing $dll.dll" }
+}
+Write-Output "PASS: $($files.Count) Battlehub and bootstrap inputs in __Game__Unity/Assets."
+$version = (Get-Content "$unityRoot/ProjectSettings/ProjectVersion.txt" -First 1).Split(' ')[1]
+$exe = "$env:ProgramFiles/Unity/Hub/Editor/$version/Editor/Unity.exe"
+$cli = Get-Command unity -ErrorAction SilentlyContinue
+if ($cli -and !(Test-Path $exe)) {
+    $editors = (& $cli.Source editors --json | ConvertFrom-Json).data.items
+    $exe = ($editors | Where-Object version -eq $version | Select-Object -First 1).location
+}
+# No Unity installation is required for a .NET-only checkout.
+if (!$exe -or !(Test-Path $exe)) {
+    if ($PrepareOnly) { Write-Output "Unity $version unavailable. Skipping TMP import."; return }
+    throw "Unity $version is required for -UnityPreview"
+}
+# Import Unity's bundled essentials once, keeping any project customization.
+if (!(Test-Path "$source/TextMesh Pro/Resources/TMP Settings.asset")) {
+    $tmp = Join-Path (Split-Path $exe) 'Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage'
+    $cache = New-Item -ItemType Directory -Path "$unityRoot/Library/TMP-$version" -Force
+    tar -xf $tmp -C $cache.FullName
+    if ($LASTEXITCODE) { throw "Cannot unpack $tmp" }
+    foreach ($path in Get-ChildItem "$cache/*/pathname") {
+        $name = (Get-Content $path.FullName -Raw -Encoding UTF8).Trim()
+        if ($name -notlike 'Assets/TextMesh Pro/*' -or $name.Contains('..')) { continue }
+        $dest = Join-Path $unityRoot $name
+        New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+        $src = Join-Path $path.DirectoryName 'asset'
+        if ((Test-Path $src) -and !(Test-Path $dest)) { Copy-Item $src $dest }
+        if (!(Test-Path "$dest.meta")) { Copy-Item "$src.meta" "$dest.meta" }
+    }
+}
+if ($PrepareOnly) { return }
+# The preview has its own scene and Player settings. Always read the game's editable sources.
+foreach ($dir in "$project/Packages","$project/ProjectSettings","$assets/Plugins/DeepCore","$assets/Editor") {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+}
+Copy-Item "$unityRoot/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings"
+Copy-Item "$PSScriptRoot/manifest.json" "$project/Packages"
+Copy-Item "$PSScriptRoot/Scripts" $assets -Recurse -Force
+Copy-Item "$source/Editor/BattlehubCheck.cs" "$assets/Editor"
+Copy-Item "$source/Battlehub","$source/Battlehub.meta","$source/TextMesh Pro" $assets -Recurse -Force
+Copy-Item "$source/Plugins/DeepCore/Battle" "$assets/Plugins/DeepCore" -Recurse -Force
+Copy-Item "$source/Plugins/Library/*.dll" "$assets/Plugins" -Force
+if ($cli) {
+    & $cli.Source run $project --no-tail --log-file $log -- -executeMethod PreviewBuild.Build -previewOutput $output
+    $code = $LASTEXITCODE
+} else {
+    $argsList = "-batchmode -quit -projectPath `"$project`" -logFile `"$log`" -executeMethod PreviewBuild.Build -previewOutput `"$output`""
+    $code = (Start-Process $exe -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru).ExitCode
+}
+if ($code -or !(Test-Path $output)) { throw "Unity preview build failed. Check $log" }
+Write-Output "Unity Player: $output"

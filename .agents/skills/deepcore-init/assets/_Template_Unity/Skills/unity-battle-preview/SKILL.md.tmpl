@@ -1,0 +1,22 @@
+---
+name: unity-battle-preview
+description: 在 __Game__ 中检查 Battlehub、构建 Windows 战斗编辑器预览并验证场景编辑和 F5 试跑。
+---
+
+# Battlehub 与战斗编辑器
+
+从[游戏根](../../../../AGENTS.md)还原主仓和 DeepCore 的 Git LFS。先运行 .\Build.ps1 -Verify。第一次安装 Unity 时，重新执行该命令导入对应版本的 TMP Essential Resources。查看[客户端工程](../../../AGENTS.md)和[战斗编辑器](../../../../Data/GameEditor/AGENTS.md)。
+
+1. 在 Unity 主工程运行 **__Game__ → 战斗编辑器 → 检查 Battlehub**。检查 [RTH 预制体](../../../Assets/Battlehub/RTH/RTHTransformHandles.prefab)、工具栏、字体、场景编辑、对象预览和资源代理。脚本在 [BattlehubCheck.cs](../../../Assets/Editor/BattlehubCheck.cs)。
+2. 关闭本游戏的 GameEditor 和 Player，保留已打开的主 Unity 工程。在游戏根执行以下命令。需要指定版本的 Unity 和 Windows Mono 构建支持。普通 .NET 构建不启动 Unity，无法替代本次验收。
+
+~~~powershell
+.\Build.ps1 -PublishSkills -UnityPreview -Verify -VerifyWindow
+.\Check.ps1
+~~~
+
+3. [构建脚本](../../../BattleEditor/BuildPlayer.ps1)从主工程 Assets 读取 Battlehub、启动脚本、TMP 和 DLL，组装预览 Player 并发布到 Data/GameEditor/bin_unity。临时构建目录在 Library。修改预览脚本、客户端库或 Battlehub 后重新构建。禁止修改缓存副本。修改模型或控制器时，从 Unity 菜单导出选中预制体，按 /res/unity/ 下的对应路径绑定。
+4. [自动检查](../../../../__Game__SLN/__Game__/__Game__.Win32Editor/UnityPreviewCheck.cs)验证主窗口 IPC、场景 1001 的相机应答和 F5 创建示例主角。手动从 GameEditor.bat 或 Unity 菜单打开，双击 1001，选中出生区域并检查坐标轴与属性，按 F5 试跑。未绑定美术时示例使用地面和角色占位。检查后退出，避免保存临时改动。
+5. 缺脚本或工具栏图标先比对 [文件清单](../../../BattleEditor/FrameworkAssets.txt) 和 .meta，检查 LFS 实体与 Packages 依赖。不要直接覆盖已定制文件。检查 bin/GameEditor.log、bin_unity/Embedded-*.log、Battle.log 及 Library/__Game__Preview/Build.log。资源解压失败时，按当前 Unity 版本重新导出对应的 Windows 包。
+
+未发布 Unity Player 时 WinForms 仅提供原生数据编辑。不能将原生窗口自检记为 Battlehub 验收。

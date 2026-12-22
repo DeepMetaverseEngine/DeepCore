@@ -1,6 +1,7 @@
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [switch]$PublishSkills,
+    [switch]$UnityPreview,
     [switch]$Verify,
     [switch]$VerifyWindow
 )
@@ -38,6 +39,7 @@ if ($LASTEXITCODE) { throw 'Table export failed.' }
 if ($PublishSkills) {
     & (Join-Path $core 'Export-GameEditorSkills.ps1') -EditorRoot $editor
 }
+& (Join-Path $PSScriptRoot '__Game__Unity/BattleEditor/BuildPlayer.ps1') -PrepareOnly:(!$UnityPreview)
 if ($Verify) {
     $aggregate = Join-Path $editor 'data/data.gz.bytes'
     if (!(Test-Path -LiteralPath $aggregate -PathType Leaf) -or !(Get-Item -LiteralPath $aggregate).Length) {
@@ -66,12 +68,18 @@ if ($VerifyWindow) {
     if (Test-Path -LiteralPath $log) {
         Move-Item -LiteralPath $log -Destination "$log.$([DateTime]::UtcNow.Ticks).bak"
     }
-    $process = Start-Process -FilePath (Join-Path $editor 'bin/__Game__.Win32Editor.exe') -ArgumentList '--check-window' -WindowStyle Hidden -PassThru
-    if (!$process.WaitForExit(90000)) { $process.Kill(); throw 'Editor window timed out.' }
+    $check = if ($UnityPreview) { '--check-unity' } else { '--check-window' }
+    $process = Start-Process -FilePath (Join-Path $editor 'bin/__Game__.Win32Editor.exe') -ArgumentList $check -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(150000)) { $process.Kill(); throw 'Editor window timed out.' }
     if ($process.ExitCode) { throw 'Editor window failed.' }
     if (!(Test-Path -LiteralPath $log) -or
         (Select-String -LiteralPath $log -Pattern 'Exception - |Invalid Content:|SetParentHandle\(|ResetDockingLayout\(' -Quiet)) {
         throw "GameEditor log missing or startup exception detected. Check $log"
     }
     Write-Output 'PASS: GameEditor completed docking layout without startup exceptions.'
+    if ($UnityPreview) {
+        $checks = Select-String -LiteralPath $log -Pattern '^PASS:'
+        if ($checks.Count -ne 3) { throw "Incomplete Unity preview checks. Check $log" }
+        $checks.Line
+    }
 }

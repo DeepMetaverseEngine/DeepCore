@@ -1,6 +1,7 @@
 using __Game__.Battle.Slave;
 using __Game__.BattleHost.Host;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
@@ -9,6 +10,7 @@ using DeepCore.Reflection;
 using DeepCore.Template.NewtonJson;
 using DeepEditor.Main;
 using DeepEditor.Plugin3D;
+using DeepGameEditor3D.Unity3D;
 using DeepMetaGame.Data;
 using DeepMetaGame.Data.ZoneEditor;
 using __Game__.Battle;
@@ -33,7 +35,10 @@ internal static class Program
         var codec = new ClientCodec();
         ZoneDataFactory.Codec = codec;
         var data = new __Game__DataFactory();
-        var plugin = new GamePlugin(codec, data, new __Game__ZoneHostFactory(), new __Game__ZoneSlaveFactory(), new GamePlugin3D());
+        // A source-only checkout can still edit data before the first Player build.
+        var player = Path.Combine(AppContext.BaseDirectory, "../bin_unity/__Game__Preview.exe");
+        GamePlugin3D view = File.Exists(player) ? new U3dGamePlugin() : new GamePlugin3D();
+        var plugin = new GamePlugin(codec, data, new __Game__ZoneHostFactory(), new __Game__ZoneSlaveFactory(), view);
         ReflectionUtil.RegistAssembly(typeof(__Game__DataFactory).Assembly);
         if (Array.IndexOf(args, "--check-package") >= 0)
         {
@@ -49,23 +54,35 @@ internal static class Program
         }
         PreserveInvalidLayout();
         bool checkWindow = Array.IndexOf(args, "--check-window") >= 0;
+        bool checkUnity = Array.IndexOf(args, "--check-unity") >= 0;
+        var results = new List<string>();
         bool loaded = false;
-        if (checkWindow)
+        if (checkWindow || checkUnity)
         {
+            if (checkUnity && view is not U3dGamePlugin) return 1;
             // OnLoadingOver precedes ResetDockingLayout. Check the panes after layout and the next UI turn.
             GameEditor.OnEditorLoaded += window =>
             {
-                window.BeginInvoke(new Action(() =>
+                window.BeginInvoke(new Action(async () =>
                 {
-                    loaded = window.Visible && window.DockingPreview.Pane != null
-                        && window.DockingProperties.Pane != null && window.DockingConsole.Pane != null
-                        && window.DockingWorkSpace.Pane != null;
-                    window.Dispose();
+                    try
+                    {
+                        if (checkUnity) await UnityPreviewCheck.Run(window, results.Add);
+                        loaded = window.Visible && window.DockingPreview.Pane != null
+                            && window.DockingProperties.Pane != null && window.DockingConsole.Pane != null
+                            && window.DockingWorkSpace.Pane != null;
+                    }
+                    catch (Exception error) { results.Add(error.ToString()); }
+                    finally { window.Dispose(); }
                 }));
             };
         }
         GameEditorLauncher.Main(args, plugin);
-        return checkWindow && !loaded ? 1 : 0;
+        // The first docking layout can redirect Console.Out to the editor pane.
+        // Persist the check results once the launcher has closed its log stream.
+        if (results.Count > 0)
+            File.AppendAllLines(Path.Combine(AppContext.BaseDirectory, "GameEditor.log"), results);
+        return (checkWindow || checkUnity) && !loaded ? 1 : 0;
     }
 
     // DockPanelSuite rejects a null active tab in a pane with visible content.

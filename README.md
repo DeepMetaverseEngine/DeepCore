@@ -25,7 +25,7 @@ if ($LASTEXITCODE) { throw '创建或构建失败，请从最后一条日志定�
 Set-Location -LiteralPath $Dest
 ```
 
-默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 42 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建和业务验收，默认仍注册子模块。所有模式都会在安装前检查根指南、跨模块技能和 Unity 技能。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
+默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 48 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建和业务验收，默认仍注册子模块。所有模式都会在安装前检查根指南、跨模块技能和 Unity 技能。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
 
 首次生成可加 `--with-sign-in` 选择[签到范例](.agents/skills/deepcore-init/references/features/seven-day-sign-in/README.md)。也可重复传 `--feature chat --feature mail`。聊天、公会、邮件、玩家名称、排行和社交只提供可选的通用源码，由游戏定义协议、授权和存储绑定。见[功能组合约定](.agents/skills/deepcore-init/references/architecture.md)。
 
@@ -36,7 +36,7 @@ Set-Location -LiteralPath $Dest
 | [`_Template_Root`](.agents/skills/deepcore-init/assets/_Template_Root/) | 游戏根、AGENTS.md、[跨模块技能](.agents/skills/deepcore-init/assets/_Template_Root/Skills/)、Build、Checks、Git/LFS、Artist、Docs |
 | [`_Template_SLN`](.agents/skills/deepcore-init/assets/_Template_SLN/) | AuroraSLN，DeepCore 默认作为子模块，Rogue 子目录展开为 Aurora |
 | [`_Template_Data`](.agents/skills/deepcore-init/assets/_Template_Data/) | Data，包含 Excel、独立导表入口、GameEditor 与 FGUIEditor |
-| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
+| [`_Template_Unity`](.agents/skills/deepcore-init/assets/_Template_Unity/) | AuroraUnity，包含 Battlehub、战斗预览 Player 源码、场景、启动、会话适配、UI、Packages、ProjectSettings 和 [Unity 技能导航](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/using-unity/SKILL.md.tmpl) |
 
 [初始化入口](.agents/skills/deepcore-init/scripts/init_project.py)按[文件清单](.agents/skills/deepcore-init/assets/init.json)从工作区提取模板。游戏的 `.deepcore-init.json` 记录初始化方式和入口。子模块固定到源仓库 HEAD，未提交的框架修改不会进入子模块。只有 `--snapshot` 使用离线副本，按索引选取工作区文件并过滤维护端原稿和构建缓存。
 
@@ -77,6 +77,7 @@ Aurora/
 │       ├── AGENTS.md                   编辑器使用说明
 │       ├── .agents/skills/             随包的开发和编辑器技能，不含初始化器
 │       ├── bin/                        编辑器程序、插件和依赖
+│       ├── bin_unity/                  -UnityPreview 构建的 Windows Player
 │       ├── data/                       全局配置和可编辑数据
 │       │   ├── scenes/                 1001.xml 与场景索引 dir.list
 │       │   └── units/                  1001.xml 与单位索引 dir.list
@@ -154,12 +155,16 @@ Aurora/
 └── AuroraUnity/                        用 Unity Hub 打开的目录
     ├── AGENTS.md                       Unity 工程规范
     ├── Assets/
-    │   ├── Plugins/Library/            构建复制的共享 DLL
+    │   ├── Battlehub/                  运行时选择、变换手柄、工具栏和 RTH 代理
+    │   ├── Editor/                     战斗编辑器菜单、导出与预制体检查
+    │   ├── Plugins/DeepCore/Battle/    BattleBootstrap 与 BaseBattleRoot
+    │   ├── Plugins/Library/            构建复制的客户端与预览 DLL
     │   ├── Scenes/Startup.unity        客户端启动场景
     │   └── Scripts/
     │       ├── Bootstrap/Startup.cs     初始化与逐帧更新
     │       ├── Client/ClientSession.cs  登录、创角与进入会话
     │       └── UI/LoginPanel.cs         开发登录界面
+    ├── BattleEditor/                   预览 Player 构建入口、脚本与框架资源清单
     ├── Packages/                       Unity 包依赖
     └── ProjectSettings/                Unity 版本和构建设置
 ```
@@ -202,6 +207,14 @@ Aurora.Protocol.Server ────↗
 - **数据**　在 Excel 维护策划值，Battle/Data/Table 定义强类型行并注册。运行 `.\Data\Templates\Export_XLS.bat` 调用 Tools，生成 JSON、注册表二进制及 Unity 启动所需的 `Data/GameEditor/data/data.gz.bytes`。修改数值后重新导表，离线验收会复用原业务 DLL，核对 Host、Slave 和客户端聚合包中的场景标题。重新构建保留编辑器保存的场景与单位。
 
 ### 4. 验收与交付
+
+**Battlehub 是必装组件。** 初始化器从锁定的 DeepCore 按[资源清单](.agents/skills/deepcore-init/assets/_Template_Unity/BattleEditor/FrameworkAssets.txt.tmpl)把源码、预制体、图标和配套 .meta 放入 Unity 主工程。即使仅生成源码也应看到 AuroraUnity/Assets/Battlehub/RTH/RTHTransformHandles.prefab。安装工程指定的 Unity 和 Windows Mono 构建支持后，在游戏根执行以下命令。
+
+~~~powershell
+.\Build.ps1 -PublishSkills -UnityPreview -Verify -VerifyWindow
+~~~
+
+在主工程运行 **Aurora → 战斗编辑器 → 检查 Battlehub**。从 GameEditor 打开 1001 场景，检查选中与变换手柄，再按 F5。自动验收覆盖预览连接、场景相机回传和示例角色创建。只运行原生窗口无法验证这三项。发布编辑器须同时交付 bin_unity。详见[战斗预览技能](.agents/skills/deepcore-init/assets/_Template_Unity/Skills/unity-battle-preview/SKILL.md.tmpl)。
 
 Unity 技能在生成阶段自动检查。日常从 AuroraUnity 下的 AGENTS.md 进入，在该目录运行 `python -B .agents/skills/using-unity/scripts/check_index.py` 可独立复验技能文件和导航。
 

@@ -1,0 +1,62 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace __Game__.Unity.Editor
+{
+    public static class BattleEditorMenu
+    {
+        private const string Menu = "__Game__/战斗编辑器/";
+        private static string Root => Path.GetFullPath(Path.Combine(Application.dataPath, "../../Data/GameEditor"));
+
+        [MenuItem(Menu + "打开编辑器")]
+        private static void Open()
+        {
+            var editor = Path.Combine(Root, "bin/__Game__.Win32Editor.exe");
+            if (!File.Exists(editor) || !File.Exists(Path.Combine(Root, "bin_unity/__Game__Preview.exe")))
+            {
+                EditorUtility.DisplayDialog("__Game__", @"请先在游戏根目录执行 .\Build.ps1 -UnityPreview", "确定");
+                return;
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(editor)
+            {
+                WorkingDirectory = Path.GetDirectoryName(editor)
+            });
+        }
+
+        [MenuItem(Menu + "导出选中预制体")]
+        private static void ExportSelected()
+        {
+            var paths = Selection.objects.Select(AssetDatabase.GetAssetPath)
+                .Where(path => path.StartsWith("Assets/", StringComparison.Ordinal)
+                    && path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)).Distinct().ToArray();
+            if (paths.Length == 0)
+            {
+                EditorUtility.DisplayDialog("__Game__", "请在 Project 中选择要导出的 Prefab。", "确定");
+                return;
+            }
+            foreach (var path in paths) Export(path, Root);
+        }
+
+        // One self-contained bundle per prefab. DeepCore looks up the object by the file stem.
+        public static void Export(string path, string editorRoot)
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            var id = "/res/unity/" + Path.ChangeExtension(path.Substring("Assets/".Length), "ab");
+            var output = Path.Combine(editorRoot, id.Substring(1));
+            var cache = Directory.CreateDirectory("Library/__Game__Bundles").FullName;
+            var bundle = new AssetBundleBuild
+            {
+                assetBundleName = AssetDatabase.AssetPathToGUID(path) + ".ab", assetNames = new[] { path }, addressableNames = new[] { name }
+            };
+            var result = BuildPipeline.BuildAssetBundles(cache, new[] { bundle },
+                BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
+            if (!result) throw new InvalidOperationException("预制体导出失败 " + path);
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            File.Copy(Path.Combine(cache, bundle.assetBundleName), output, true);
+            Debug.Log("__Game__ 资源 " + id);
+        }
+    }
+}

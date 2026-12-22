@@ -1,0 +1,62 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using DeepEditor.Common.G2D;
+using DeepEditor.Main;
+using DeepEditor.Main.Scene;
+using DeepMetaGame.Data.ZoneEditor;
+
+namespace __Game__.Win32Editor;
+
+internal static class UnityPreviewCheck
+{
+    public static async Task Run(GameEditor window, Action<string> report)
+    {
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var preview = window.DockingPreview.Plugin;
+        preview.OnPluginReady += () => ready.TrySetResult(true);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(40));
+        report("PASS: Unity preview connected.");
+        var node = (G2DTreeNode<SceneData>)window.Scenes.GetNode("1001");
+        using var scene = window.GetOrOpenNodeEditor(node, n => new SceneEditor(window.Scenes, n, false));
+        for (int i = 0; i < 400 && scene.LastRspCamera == null; i++) await Task.Delay(100);
+        if (scene.LastRspCamera == null) throw new TimeoutException("No Unity camera response for scene 1001.");
+        report("PASS: scene 1001 returned Unity camera data.");
+
+        // Use the F5 launcher directly so the smoke check never saves a scene.
+        Process player = null;
+        void Started(Process p, ExecuteArgs _) => player = p;
+        GameEditorLauncher.OnTestStart += Started;
+        try
+        {
+            GameEditorLauncher.ExecutePluginTest(new ExecuteArgs
+            {
+                sceneData = node.Data, show_terrain = true, exeType = ExecuteType.Unity3D
+            });
+            if (player == null) throw new InvalidOperationException("Unity test launch failed.");
+            var log = Path.Combine(GameEditor.EditorRootDir, "bin_unity", "Battle.log");
+            for (int i = 0; i < 300 && !player.HasExited; i++)
+            {
+                await Task.Delay(100);
+                if (!File.Exists(log) || File.GetLastWriteTimeUtc(log) < player.StartTime.ToUniversalTime()) continue;
+                using var file = File.Open(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(file);
+                var text = reader.ReadToEnd();
+                if (text.Contains("Exception:") || text.Contains("MissingReference"))
+                    throw new InvalidOperationException("F5 runtime error. Check " + log);
+                if (!text.Contains("__Game__ F5: scene=1001, actor=1001") ||
+                    !text.Contains("__Game__ actor ready: 1001 ")) continue;
+                report("PASS: Unity F5 loaded scene 1001 and spawned the sample actor.");
+                return;
+            }
+            throw new InvalidOperationException("No sample actor confirmation. Check " + log);
+        }
+        finally
+        {
+            GameEditorLauncher.OnTestStart -= Started;
+            if (player is { HasExited: false }) player.Kill();
+            player?.Dispose();
+        }
+    }
+}

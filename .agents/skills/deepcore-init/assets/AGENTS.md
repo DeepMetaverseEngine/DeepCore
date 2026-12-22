@@ -27,7 +27,13 @@
 
 ## Unity 技能
 
-[技能模板](_Template_Unity/Skills/) 只保存清单选定的文件，使用 .tmpl 后缀避免在框架中注册第二套技能。展开到游戏 Unity 工程的 .agents/skills。保留 Unity 来源版本、许可、脚本和参考资料，更新通用文件时按 LF 规范化后核对 [SHA-256 清单](_Template_Unity/Skills/using-unity/references/unity-files.sha256.tmpl)。项目导航和三项工程技能跟随实际启动、接入与构建代码维护。不要引入特定游戏的预览插件和专属路径。
+[技能模板](_Template_Unity/Skills/) 只保存清单选定的文件，使用 .tmpl 后缀避免在框架中注册第二套技能。展开到游戏 Unity 工程的 .agents/skills。保留 Unity 来源版本、许可、脚本和参考资料，更新通用文件时按 LF 规范化后核对 [SHA-256 清单](_Template_Unity/Skills/using-unity/references/unity-files.sha256.tmpl)。项目导航和四项工程技能跟随实际启动、接入与构建代码维护。不要引入特定游戏的预览插件和专属路径。
+
+## Battlehub
+
+[框架输入清单](_Template_Unity/BattleEditor/FrameworkAssets.txt.tmpl)以 DeepMetaGame.UnityAssets/Assets 为根，逐文件复用 RTEditor、RTH、工具栏脚本及资源、BattleBootstrap 和 BaseBattleRoot。框架缺少的目录和脚本 .meta、RTH 的平台程序集定义及菜单由 files.unity 交付。保持 GUID，预制体仍引用 RTEditorDemo 下的手柄脚本和图标。默认使用内置渲染管线，排除管线示例、未配套的字体和专属玩法。安装时迁移 Unity 6 API，并将缺少实体的 msyhl.ttc 引用改为随组件交付的 Open Sans。
+
+以主工程 Assets 为预览构建输入。保持 [BuildPlayer.ps1](_Template_Unity/BattleEditor/BuildPlayer.ps1.tmpl)、[预制体检查](_Template_Unity/Assets/Editor/BattlehubCheck.cs.tmpl)、Win32Editor、Client.UnityAssets 和解决方案同步。按[战斗预览](_Template_Unity/Skills/unity-battle-preview/SKILL.md.tmpl)复验。不要入库 Library、bin_unity 或构建复制的 DLL。
 
 ## 参照数据
 

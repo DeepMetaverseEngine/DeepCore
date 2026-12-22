@@ -32,6 +32,25 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("deepcore-init", (self.root / "Check.ps1").read_text(encoding="utf-8"))
         self.assertNotIn("Checks/", (self.root / "TrialSLN/Trial/Trial.slnx").read_text(encoding="utf-8"))
         data = json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
+        assets = self.root / "TrialUnity/Assets"
+        player = self.root / data["outputs"]["unityPreview"]
+        prefab = self.root / data["outputs"]["battlehub"]
+        self.assertEqual(prefab, assets / "Battlehub/RTH/RTHTransformHandles.prefab")
+        self.assertTrue(prefab.read_bytes().startswith(b"%YAML"))
+        self.assertIn("TrialPreview.exe", player.read_text(encoding="utf-8"))
+        self.assertNotIn("DeepMetaGame.UnityAssets", player.read_text(encoding="utf-8"))
+        self.assertTrue((assets / "Editor/BattlehubCheck.cs").is_file())
+        self.assertIn("com.unity.ugui", json.loads((assets.parent / "Packages/manifest.json")
+                                                   .read_text(encoding="utf-8"))["dependencies"])
+        for name in ("RTH/Scripts/SimpleEditorRTH.cs", "RTH/Scripts/SimpleEdiorRoot.cs",
+                     "RTEditor/Content/Runtime/RTHandles/Fonts/FontOpenSansBold.ttf",
+                     "RTEditorDemo/Runtime/RTHandles/DemoEditor.cs",
+                     "RTEditorDemo/Content/Runtime/RTHandles/Resources/RTH_Move.png"):
+            path = assets / "Battlehub" / name
+            self.assertTrue(path.is_file(), path)
+            meta = Path(str(path) + ".meta")
+            guid = next(line for line in meta.read_text(encoding="utf-8").splitlines() if line.startswith("guid: "))
+            self.assertIn(guid, prefab.read_text(encoding="utf-8"))
         self.assertEqual(data["outputs"]["rootGuide"], "AGENTS.md")
         self.assertEqual(data["outputs"]["skillCheck"], ROOT_CHECK)
         guide = (self.root / data["outputs"]["rootGuide"]).read_text(encoding="utf-8")
@@ -116,6 +135,18 @@ class InitTests(unittest.TestCase):
         self.assertTrue(any(str(p).endswith("check_skills.py") for p in failure.exception.cmd))
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_missing_battlehub_stops_install(self):
+        render = init_project.render_game
+
+        def incomplete(core, stage, *args):
+            render(core, stage, *args)
+            (stage / "TrialUnity/Assets/Battlehub.meta").unlink()
+
+        with patch.object(init_project, "render_game", side_effect=incomplete):
+            with self.assertRaisesRegex(ValueError, "Battlehub.meta"):
+                self.generate()
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_missing_unity_skill_input_stops_install(self):
         render = init_project.render_game
 
@@ -186,6 +217,7 @@ class InitTests(unittest.TestCase):
         self.assertTrue(guide.startswith("# Demo_2 全仓工作规则\n"))
         self.assertIn("Demo_2SLN/Demo_2/Demo_2.slnx", guide)
         self.assertNotIn("Trial", guide)
+        self.assertTrue((other / "Demo_2Unity/Assets/Battlehub/RTH/RTHTransformHandles.prefab").is_file())
         self.assertTrue((other / ROOT_CHECK).is_file())
         self.assertTrue((other / STATUS).is_file())
         with self.assertRaisesRegex(ValueError, "--snapshot"):

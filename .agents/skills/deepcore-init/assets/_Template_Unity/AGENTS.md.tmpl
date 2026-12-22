@@ -10,6 +10,8 @@
 | `Client` | 选择服务器、登录、选角与重连编排。使用纯 C# 模块，无业务存储。 |
 | `UI` | 控件、输入、订阅和状态显示。LoginPanel 是开发入口，登录后列出当前账号角色，可选角或输入新名字创角。EnterAsync 等待 GateClient.OnGameEntered 完成模块重置，再查询角色和校时。断开连接后可重新登录。 |
 | `Battle`、`View` | 战斗视图接入和角色、相机、音效、特效表现。权威状态由 Host 更新，视图读取 Slave。 |
+| [Assets/Battlehub](Assets/Battlehub) | 战斗编辑器必需的 RTH 控件、代理和工具栏。与 [启动脚本](Assets/Plugins/DeepCore/Battle) 同步保留 .meta。按[战斗预览](.agents/skills/unity-battle-preview/SKILL.md)验证。 |
+| [BattleEditor](BattleEditor) | Windows 预览 Player 源码和构建入口。使用主工程 Assets，场景编辑、资源和 F5 模式由编辑器传参。 |
 | `Assets/Art` | Unity 导入的美术资源。可编辑源稿放在游戏根目录 Artist。 |
 | `Assets/Plugins/Library` | 由 __Game__.Client.UnityAssets 构建交付。禁止放入服务端 DLL 或直接修改产物。 |
 

@@ -41,7 +41,7 @@ python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora -
 | [battle-integration](assets/_Template_Root/Skills/battle-integration/SKILL.md.tmpl) | 玩法从源表与编辑器到宿主、客户端和实际玩家入口的验证 |
 | [check-git-lfs](assets/_Template_Root/Skills/check-git-lfs/SKILL.md.tmpl) | 只读审查、技能完整性、Git 与 LFS 交付 |
 
-在安装到目标目录之前，生成器先检查 Unity 技能，再准备对应版本的框架并运行[根入口检查](assets/_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)。新仓库、已有空仓库、离线快照和 `--generate-only` 均执行。失败时按报错核对 files.root、模板、技能名、脚本和相对链接，修复源文件再生成。不要靠本机全局技能补缺。
+在安装到目标目录之前，生成器先准备对应版本的框架，安装 Battlehub，检查 Unity 技能，再运行[根入口检查](assets/_Template_Root/Skills/check-git-lfs/scripts/check_skills.py.tmpl)。新仓库、已有空仓库、离线快照和 `--generate-only` 均执行。失败时按报错核对 files.root、模板、技能名、脚本和相对链接，修复源文件再生成。不要靠本机全局技能补缺。
 
 在游戏根复验。只读检查不启动服务。只验证窗口、只查状态和实际联机需分别报告。日常业务验证走 [Checks](assets/_Template_Root/Checks/AGENTS.md.tmpl)，不依赖初始化器。
 
@@ -60,6 +60,14 @@ python -B .agents/skills/check-git-lfs/scripts/check_skills.py --worktree
 ~~~powershell
 python -B .agents/skills/using-unity/scripts/check_index.py
 ~~~
+
+## Battlehub 与 Unity 预览
+
+Battlehub 随所有生成模式安装。框架完成检出或快照复制后，[安装函数](scripts/template_assets.py)按[文件清单](assets/_Template_Unity/BattleEditor/FrameworkAssets.txt.tmpl)从 DeepMetaGame.UnityAssets/Assets 逐项复制到游戏 Unity 的 Assets。生成记录 outputs.battlehub 指向 RTHTransformHandles.prefab，outputs.unityPreview 指向 BuildPlayer.ps1。缺源文件、配套 .meta 或只有 LFS 指针时先恢复源仓，禁止拿 Library 缓存补齐。
+
+1. 在主 Unity 工程检查 Assets/Battlehub、Plugins/DeepCore/Battle、工具栏脚本与图标。首次构建由 Client.UnityAssets 交付 DeepMetaGame.UnityPreview 及依赖。已安装对应 Unity 时 Build.ps1 会从内置包补入 TMP 基础资源。未安装时仍可完成 .NET 构建，安装后重新执行 Build.ps1。
+2. 按[战斗预览](assets/_Template_Unity/Skills/unity-battle-preview/SKILL.md.tmpl)在主工程检查预制体。执行 .\Build.ps1 -PublishSkills -UnityPreview -Verify -VerifyWindow，核对窗口、预览握手、1001 相机和 F5 主角。实际从场景窗口检查点选和 Gizmo。原生窗口自检无法覆盖这些项目。
+3. 升级现有项目时合并对应 .slnx、Client.UnityAssets、Win32Editor、Build.ps1、Packages 和 Unity 输入。按现有项目的 GUID 和脚本定制逐项核对，保留已有场景、材质和业务预览。升级 Unity 后按当前版本重新导出受影响的 Windows 包。
 
 ## 编辑器窗口验收
 
@@ -83,7 +91,7 @@ python -B .agents/skills/using-unity/scripts/check_index.py
 | Agent 接手 | 从根 AGENTS.md 找到四个根技能和模块指南。核对只读任务、构建、联调和交付分流，复验根入口和 Unity 技能，确认 `.output/` 被忽略。 |
 | Git 与 LFS | `git submodule status` 无减号、加号或冲突标记，`git -C AuroraSLN/DeepCore lfs fsck --objects HEAD` 通过。发布后 `Data/GameEditor/.agents/deepcore-revision` 为子模块提交号。显式快照应使用 `snapshot-` 前缀。 |
 | 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
-| 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 58 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
+| 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 64 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
 | 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
 | 真实联机 | 按[本地调试](assets/_Template_Root/Skills/local-debug/SKILL.md.tmpl)配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能执行 `.\Check.ps1 -Gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
 | Unity | 用指定版本打开生成的 Unity 工程，验证启动、登录、选角、查询与界面更新。可选签到另验领取、重复请求、角色隔离、跨日和重启读盘。 |
