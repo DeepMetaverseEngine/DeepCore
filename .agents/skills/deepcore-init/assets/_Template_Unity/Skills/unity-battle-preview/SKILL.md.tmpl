@@ -20,3 +20,5 @@ description: 在 __Game__ 中检查 Battlehub、构建 Windows 战斗编辑器�
 5. 缺脚本或工具栏图标先比对 [文件清单](../../../BattleEditor/FrameworkAssets.txt) 和 .meta，检查 LFS 实体与 Packages 依赖。不要直接覆盖已定制文件。检查 bin/GameEditor.log、bin_unity/Embedded-*.log、Battle.log 及 Library/__Game__Preview/Build.log。资源解压失败时，按当前 Unity 版本重新导出对应的 Windows 包。
 
 未发布 Unity Player 时 WinForms 仅提供原生数据编辑。不能将原生窗口自检记为 Battlehub 验收。
+
+从 MCP 验证新游戏时，按[编辑器指南](../../../../Data/GameEditor/AGENTS.md)连接本工程，打开场景 1001，运行 `scene.read` 检查 Player Spawn。调用 `preview.run` 指定场景与主角 1001，按 runId 等待 `preview.observe` 确认两者就绪。首帧可能晚于主角创建，遇到 `PREVIEW_EMPTY_FRAME` 等待渲染后再截图。核对未绑定资源的主角标记与地面在画面中可见，最后用 `preview.stop` 结束本次试跑。占位材质显示品红时检查构建场景的着色器引用，避免只在运行时查找而被构建裁剪。

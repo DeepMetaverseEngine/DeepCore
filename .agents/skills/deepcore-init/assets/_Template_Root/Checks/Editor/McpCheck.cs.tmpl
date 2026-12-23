@@ -1,0 +1,91 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Xml.Linq;
+
+internal static class McpCheck
+{
+    public static async Task RunAsync(string editor)
+    {
+        var folder = Path.Combine(editor, "tools", "mcp");
+        var catalog = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "desktop-tools.json"))).AsArray();
+        var info = new ProcessStartInfo(Path.Combine(folder, "DeepEditor.McpServer.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = Encoding.UTF8,
+            ArgumentList = { "--root", editor }
+        };
+        using var server = Process.Start(info) ?? throw new InvalidOperationException("Could not start MCP.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct = timeout.Token;
+        int id = 0;
+        async Task<JsonNode> Request(string method, object parameters)
+        {
+            var request = new { jsonrpc = "2.0", id = ++id, method, @params = parameters };
+            await server.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request).AsMemory(), ct);
+            while (true)
+            {
+                var line = await server.StandardOutput.ReadLineAsync(ct)
+                    ?? throw new EndOfStreamException($"MCP stopped during {method}.");
+                var response = JsonNode.Parse(line);
+                if (response["id"] == null && response["method"] != null) continue; // Notification
+                if (response["id"]?.GetValue<int>() != id || response["result"] == null)
+                    throw new InvalidDataException($"Invalid MCP response for {method}: {line}");
+                return response["result"];
+            }
+        }
+
+        async Task<JsonNode> Call(string name, object arguments)
+        {
+            var reply = await Request("tools/call", new { name, arguments });
+            var content = reply["structuredContent"];
+            if (reply["isError"]?.GetValue<bool>() == true || content?["status"]?.ToString() != "succeeded")
+                throw new InvalidDataException($"MCP call failed for {name}: {reply}");
+            return content["result"];
+        }
+
+        try
+        {
+            var hello = await Request("initialize", new
+            {
+                protocolVersion = "2025-11-25",
+                capabilities = new { },
+                clientInfo = new { name = "__Game__.Checks", version = "1.0" }
+            });
+            if (hello["serverInfo"]?["name"]?.ToString() != "DeepEditor" || hello["capabilities"]?["tools"] == null)
+                throw new InvalidDataException($"Missing MCP tool capability: {hello}");
+            await server.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+            var tools = (await Request("tools/list", new { }))["tools"].AsArray();
+            var names = tools.Select(tool => tool["name"].GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+            if (names.Count != tools.Count || catalog.Count == 0 || !names.Contains("editor.describe") ||
+                !names.Contains("template.read") || catalog.Any(tool => !names.Contains(tool["name"].GetValue<string>())))
+                throw new InvalidDataException("Incomplete MCP worker or desktop tool list.");
+
+            var project = await Call("editor.describe", new { });
+            if (project["projectId"]?.ToString() != "__Game__" ||
+                !string.Equals(project["editorRoot"]?.ToString(), editor, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(project["dataRoot"]?.ToString(), Path.Combine(editor, "data"), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"MCP connected to a different project: {project}");
+            // Compare only persisted data if a desktop session may contain unsaved edits.
+            var reader = project["desktopReady"]?.GetValue<bool>() == true ? "editor.reopen" : "template.read";
+            var scene = await Call(reader, new { kind = "scenes", id = 1001, depth = 1 });
+            var expected = XElement.Load(Path.Combine(editor, "data", "scenes", "1001.xml"));
+            if (scene["id"]?.GetValue<int>() != 1001 || scene["data"]?["ID"]?.GetValue<int>() != 1001 ||
+                scene["data"]?["Name"]?.ToString() != expected.Element("Name")?.Value)
+                throw new InvalidDataException("MCP returned a scene inconsistent with scenes/1001.xml.");
+            server.StandardInput.Close();
+            await server.WaitForExitAsync(ct);
+            if (server.ExitCode != 0) throw new InvalidOperationException($"MCP exit code {server.ExitCode}.");
+            Console.WriteLine($"PASS: __Game__ MCP stdio, {names.Count} tools, desktop catalog and scene 1001.");
+        }
+        finally
+        {
+            if (!server.HasExited) server.Kill(entireProcessTree: true);
+        }
+    }
+}

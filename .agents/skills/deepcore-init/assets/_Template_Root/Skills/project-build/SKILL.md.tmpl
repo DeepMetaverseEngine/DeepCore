@@ -20,6 +20,7 @@ description: 接手 __Game__ 仓库、还原框架、构建 C#、导表或交付
 | 首次使用、框架或公共技能升级 | `.\Build.ps1 -PublishSkills -Verify`，成功后 `.\Check.ps1` | [构建脚本](../../../Build.ps1)校验解决方案依赖、客户端和服务端 DLL 范围、编辑器插件与聚合包 |
 | 业务代码、协议或表结构 | `.\Build.ps1 -Verify`，成功后 `.\Check.ps1` | 重新生成编解码与映射，按[独立验收](../../../Checks/AGENTS.md)读取新数据 |
 | 只改工作簿值、单位或场景 | `.\Data\Templates\Export_XLS.bat`，成功后 `.\Check.ps1` | 使用现有 Release Tools，核对导出行与实际运行时读取值 |
+| 编辑器、Worker 或 MCP 工具 | `.\Build.ps1 -PublishSkills -Verify`，成功后 `.\Check.ps1` | 对照 `Data/GameEditor/tools` 下的 mcp、worker、tables 和 `mcp/desktop-tools.json`。用 [MCP 检查](../../../Checks/Editor/McpCheck.cs) 验证 stdio 发现、项目标识与场景回读 |
 | Battlehub、Windows 预览与 F5 | .\Build.ps1 -UnityPreview -Verify -VerifyWindow | 按[战斗预览](../../../__Game__Unity/.agents/skills/unity-battle-preview/SKILL.md)检查场景代理、相机和主角 |
 | 明确要求窗口自检 | 确认本项目编辑器已正常退出，再运行 `.\Build.ps1 -Verify -VerifyWindow` | 检查主窗口、停靠布局和本次 `Data/GameEditor/bin/GameEditor.log` |
 

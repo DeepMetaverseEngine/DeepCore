@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `_Template_Root` | 游戏根 | [全局指南](_Template_Root/AGENTS.md.tmpl)、[跨模块技能](_Template_Root/Skills/)、Build、[独立验收](_Template_Root/Check.ps1.tmpl) 与 Checks、Git 和 LFS、Artist、Docs |
 | `_Template_SLN` | AuroraSLN | [构建根](_Template_SLN/Directory.Build.props.tmpl)与 DeepCore 子模块。仅 `--snapshot` 复制离线框架 |
-| `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、16 个业务工程及模板。框架依赖按原仓库分组列入 `0.Library`，直接引用同级 DeepCore 中的 csproj |
+| `_Template_SLN/Rogue` | AuroraSLN/Aurora | [解决方案](_Template_SLN/Rogue/Rogue.slnx.tmpl)、[工程规范](_Template_SLN/Rogue/AGENTS.md.tmpl)、17 个业务工程及模板。框架依赖按原仓库分组列入 `0.Library`，直接引用同级 DeepCore 中的 csproj |
 | `_Template_Unity` | AuroraUnity | [Unity 指南](_Template_Unity/AGENTS.md.tmpl)、Assets、Packages、ProjectSettings。脚本和场景的 .meta 同时入清单。 |
 | `_Template_Data` | Data | [数据指南](_Template_Data/AGENTS.md.tmpl)、强类型表的 Excel、GameEditor、FGUIEditor 与导表入口 |
 
@@ -15,11 +15,13 @@
 - `version` 标记格式。`roots` 指定源和目标目录，`files` 在每个范围内按「目标路径 → 源文件」登记。`directories` 声明需要保留的空目录。解决方案和 `projects` 必须同步添加或删除工程。`outputs` 记录项目入口。
 - `projects` 的工程名、文件名沿用原稿前缀 Rogue。`.tmpl` 去掉后缀，模板正文使用 `__Game__`。直接复用的 C# 文件只替换项目名称前缀。项目引用用 `$(CoreRoot)` 或相邻工程路径显式声明。遇到专属依赖，在原稿旁提供精简模板。不要改写原始 csproj、业务实现、证书或本机配置。
 - `transforms` 中的二进制按原始字节复制。Excel 须为真实工作簿。`features` 指向 [references/features](../references/features/) 下的独立声明，文件与默认工程不得冲突。修改注册逻辑时参阅[模块说明](../references/architecture.md)。
-- 维护端的 .agents/.gitignore 保护原始目录。新增的入选文件按完整路径单独 `git add -f -- <文件>`，核对 LFS。禁止批量添加原稿。DeepCore.slnx 中的本机参考工程仅用于阅读，正式入口是展开后的游戏解决方案。初始化不会将维护端忽略规则或框架维护解决方案复制进新游戏。
+- 维护端的 .agents/.gitignore 保护原始目录，仅对新增的两个 EditorWorker 模板逐文件放行。新增的入选文件按完整路径单独添加，仍受忽略规则保护时用 `git add -f -- <文件>`，核对 LFS。禁止批量添加原稿。DeepCore.slnx 中的本机参考工程仅用于阅读，正式入口是展开后的游戏解决方案。初始化不会将维护端忽略规则或框架维护解决方案复制进新游戏。
 
 [Server](_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl) 是类库，[Server.Main](_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl) 是进程目录。启动项目文件名为 `Rogue.ServerMain.csproj.tmpl`，缺少第二个点是原工程的命名约定。Server.Common 单独维护通用组件。变更项目名时同步解决方案、清单、构建与独立验收路径。
 
 ## 游戏根与跨模块技能
+
+MCP 服务与契约来自同版本的 DeepCore。[EditorWorker](_Template_SLN/Rogue/Rogue.EditorWorker/Program.cs.tmpl) 负责每个游戏的编解码器、数据工厂和工具装配。变更工具交付时同步 [Build.ps1](_Template_Root/Build.ps1.tmpl)、[GameEditor 指南](_Template_Data/GameEditor/AGENTS.md.tmpl) 与 [stdio 检查](_Template_Root/Checks/Editor/McpCheck.cs.tmpl)。模板清单只登记源码及输出路径，发布件由生成工程构建，不进客户端或 Unity。
 
 [游戏根](_Template_Root/AGENTS.md.tmpl)维护任务入口、目录归属和验证边界。[Checks 指南](_Template_Root/Checks/AGENTS.md.tmpl)说明独立验收与业务代码的依赖方向。预览与排查材料放在 `.output/`，由[根忽略规则](_Template_Root/gitignore.tmpl)排除。
 

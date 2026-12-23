@@ -4,7 +4,7 @@
 
 解决方案的 `0.Library` 分组包含业务项目直接和间接引用的框架工程。新增项目引用时同步更新解决方案，运行 `Build.ps1 -Verify` 核对还原图。
 
-## 16 个业务工程的边界
+## 17 个业务工程的边界
 
 | 工程 | 职责与入口 |
 | --- | --- |
@@ -23,6 +23,7 @@
 | __Game__.Server.Main | [启动工程](__Game__.Server.Main/AGENTS.md)。读取配置，注册管理器、Launcher、Gate、Session 和 Logic，管理进程生命周期。 |
 | __Game__.Service.Logic | [Logic 服务](__Game__.Service.Logic/__Game__LogicService.cs) 按角色装配 Modules。处理权限、成本、状态、幂等与回包。 |
 | __Game__.Tools | [命令行入口](__Game__.Tools/Program.cs) 导表、写注册表二进制。项目烘焙和聚合包在这里增加独立命令。 |
+| __Game__.EditorWorker | [MCP 工具装配](__Game__.EditorWorker/Program.cs) 注册通用与项目工具，按需初始化与编辑器一致的客户端编解码器、数据、Host 和 Slave 工厂。修改后运行 [stdio 检查](../../Checks/Editor/McpCheck.cs)。 |
 | __Game__.Win32Editor | [编辑器入口](__Game__.Win32Editor/Program.cs) 注册编解码、数据工厂、Host、Slave 和插件。构建发布程序及依赖到 Data/GameEditor/bin。安装 Unity 预览 Player 后使用 U3dGamePlugin，按[预览验收](__Game__.Win32Editor/UnityPreviewCheck.cs)检查握手、相机与 F5。 |
 
 ## 服务端项目引用

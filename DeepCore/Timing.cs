@@ -95,7 +95,9 @@ namespace DeepCore
             var ret = false;
             if (mIntervalTimeMS > 0)
             {
-                if (mPassTimeMS == 0 && mFirstTimeEnable)
+                // mPassTimeMS 是周期余量，恰好跨完整周期后也会归零。
+                // 只有尚未触发过的计时器才应补首帧，Reset 会重置计数。
+                if (mFirstTimeEnable && mTickCount == 0 && mPassTimeMS == 0)
                 {
                     this.mTickCount++;
                     this.mHandler?.Invoke();

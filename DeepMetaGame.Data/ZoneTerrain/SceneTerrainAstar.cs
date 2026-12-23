@@ -62,6 +62,10 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         //-------------------------------------------------------------------------------
         public ITerrainWayPoint FindPathByPos(Vector3 src, Vector3 dst, FindPathParams args = null)
         {
+            // Truncating a negative fractional cell index would map it to cell zero.
+            bool Inside(Vector3 p) => p.X >= 0 && p.X < terrain3D.TotalSizeX &&
+                                      p.Y >= 0 && p.Y < terrain3D.TotalSizeY;
+            if (!Inside(src) || !Inside(dst)) return null;
             var srcL = terrain3D.GetVoxelLayerByPos(src);
             var dstL = terrain3D.GetVoxelLayerByPos(dst);
             if (srcL is SceneTerrainLayer srcLL && dstL is SceneTerrainLayer dstLL)
@@ -90,10 +94,13 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
         }
         protected override SceneTerrainWayPoint FindPathInternal(ITempMapNode src_node, ITempMapNode dst_node, FindPathParams args)
         {
-            var srcN = src_node.MapNode as SceneTerrainMapNode;
-            var dstN = dst_node.MapNode as SceneTerrainMapNode;
-            if (srcN.Layer.TryGetNextNode(dstN.Layer.X, dstN.Layer.Y, out var next))
+            var srcN = (SceneTerrainMapNode)src_node.MapNode;
+            var dstN = (SceneTerrainMapNode)dst_node.MapNode;
+            // A direct path must be an actual graph edge. TryGetNextNode takes
+            // relative offsets, so passing absolute coordinates can skip walls.
+            if (srcN.ForEachNext(dstN, static (next, target) => next == target))
             {
+                if (args?.TestCross != null && !args.TestCross(srcN, dstN)) return null;
                 var head = GenWayPoint(srcN);
                 var tail = GenWayPoint(dstN);
                 head.LinkNext(tail);
@@ -101,7 +108,11 @@ namespace DeepMetaGame.Data.ZoneGeometry.Terrain
             }
             lock (this)
             {
-                return base.FindPathInternal(src_node, dst_node, args);
+                var path = base.FindPathInternal(src_node, dst_node, args);
+                // Dynamic blockers can disconnect cells in the same static area.
+                // The shared search returns a partial path when it runs out of
+                // candidates. A terrain route is valid only if it reaches dstN.
+                return path?.Tail.Node == dstN ? path : null;
             }
         }
 

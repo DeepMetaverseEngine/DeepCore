@@ -86,6 +86,34 @@ namespace DeepMetaGame.Tools
                 }
             }
         }
+        // SaveAll used to construct a full UML tree for every template for every card.
+        // Build candidates from the same live nodes as GenAffectBinding (never from
+        // UsedTemplates, which may be stale). Keep template order and validate each
+        // candidate with the existing per-card algorithm.
+        internal static Dictionary<int, List<TemplateData>> IndexCardTargets(IEnumerable<TemplateData> templates)
+        {
+            var index = new Dictionary<int, List<TemplateData>>();
+            var seen = new HashSet<int>();
+            foreach (var template in templates)
+            {
+                seen.Clear();
+                Visit(new UmlDocument(template).DocumentElement);
+                foreach (var id in seen)
+                {
+                    if (!index.TryGetValue(id, out var targets)) index[id] = targets = new List<TemplateData>();
+                    targets.Add(template);
+                }
+            }
+            return index;
+
+            void Visit(UmlValueNode node)
+            {
+                if (node.IsLeaf) return;
+                if (node.Value is IFuncData data && data.HasFuncID(out var groups))
+                    foreach (var table in groups.Tables) seen.Add(table.TableName);
+                foreach (UmlValueNode child in node.ChildNodes) Visit(child);
+            }
+        }
         public AffectBindingTemplates RefreshAffectBindings(IReadOnlyCollection<TemplateData> alltemp, CardTemplate card, bool check, OnSaveTemplateData onDataChange = null)
         {
             var t = this;

@@ -167,7 +167,7 @@ namespace DeepTools.LanguageXLS.XLS
                 catch (Exception err)
                 {
                     log.Error($"Load XLS Sheet Error : {xls_file} : Sheet=>>>{sheet.SheetName}<<< : {err.Message}");
-                    if (loader.BreakOnError)
+                    if (loader.BreakOnError || Environment.GetEnvironmentVariable("DEEPEDITOR_AUTOMATION") == "1")
                     {
                         throw;
                     }

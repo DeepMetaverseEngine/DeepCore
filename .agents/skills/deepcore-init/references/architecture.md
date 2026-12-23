@@ -1,6 +1,6 @@
 # 模块、装配与发布
 
-[主解决方案](../assets/_Template_SLN/Rogue/Rogue.slnx.tmpl)包含 16 个业务项目，以及 `0.Library` 下的全部框架依赖。工程分层见[生成后的开发规范](../assets/_Template_SLN/Rogue/AGENTS.md.tmpl)。新业务只在项目声明自己的模块和协议。框架已有的连接、会话、角色服务、Area 与 ORM 运行时继续复用。
+[主解决方案](../assets/_Template_SLN/Rogue/Rogue.slnx.tmpl)包含 17 个业务项目，以及 `0.Library` 下的全部框架依赖。工程分层见[生成后的开发规范](../assets/_Template_SLN/Rogue/AGENTS.md.tmpl)。新业务只在项目声明自己的模块和协议。框架已有的连接、会话、角色服务、Area 与 ORM 运行时继续复用。
 
 ## 从 Rogue 提取的基础结构
 

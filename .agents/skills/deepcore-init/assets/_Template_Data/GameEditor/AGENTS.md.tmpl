@@ -8,6 +8,8 @@
 - [战斗制作](.agents/skills/deepcore-battle-authoring/SKILL.md)说明如何编辑模板和场景。
 - [编辑器内容流程](.agents/skills/deepeditor-content-workflow/SKILL.md)说明如何保存并验证数据。
 - [编辑器项目接入](.agents/skills/deepeditor-project-integration/SKILL.md)说明如何接入项目自己的 Unity 预览 Player。
+- [编辑器 MCP](.agents/skills/deepeditor-mcp/SKILL.md)说明如何在客户端配置 stdio 服务。以本目录下的 `tools/mcp/DeepEditor.McpServer.exe` 为命令，参数为 `--root` 和本目录的绝对路径。随包交付 `bin` 与 `tools` 下的完整依赖。导表还需相邻的 `../Templates/excel` 源工作簿。
+- 如需仅关闭当前桌面会话的 MCP 监听，用 `GameEditor.bat --no-deepeditor-mcp` 启动。该参数只影响当前窗口，独立后台服务另行管理。
 
 保存场景后检查 `data/scenes/dir.list` 的登记项、场景文件名和 XML 内部 ID。出生单位也要在 `data/units/dir.list` 登记。关闭后从场景列表重新打开，核对出生点、单位和资源绑定。按 ID 打开单个 XML 不能证明列表可用。
 

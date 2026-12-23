@@ -102,8 +102,13 @@ def main():
         else:
             framework_git.checkout(core, stage, dependency)
         # Validate the materialized framework and Unity assets before installing even --generate-only.
+        framework = template_path(stage, path)
+        for component in ("DeepEditor.Contracts", "DeepEditor.McpServer"):
+            project = framework / component / f"{component}.csproj"
+            if not project.is_file():
+                raise ValueError(f"Missing editor project in the selected framework revision: {project}")
         unity = stage / f"{name}Unity"
-        install_battlehub(template_path(stage, path), unity)
+        install_battlehub(framework, unity)
         for script in ("using-unity/scripts/check_index.py", "unity-build-verification/scripts/check_yooasset.py"):
             checker = unity / ".agents/skills" / script
             subprocess.run([sys.executable, "-B", str(checker)], cwd=stage, check=True)

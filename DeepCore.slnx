@@ -69,6 +69,9 @@
     <Project Path="DeepTools.XLS2Lang/DeepTools.XLS2Lang.csproj" />
   </Folder>
   <Folder Name="/6.Editor/">
+    <Project Path="DeepEditor.Contracts/DeepEditor.Contracts.csproj" />
+    <Project Path="DeepEditor.McpServer/DeepEditor.McpServer.csproj" />
+    <Project Path="DeepEditor.Automation.Tests/DeepEditor.Automation.Tests.csproj" />
     <Project Path="../DeepEditorMain/DeepEditor.Common/DeepEditor.Common.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.AI/DeepGameEditor3D.AI.csproj" />
     <Project Path="../DeepEditorMain/DeepGameEditor3D.Main/DeepGameEditor3D.Main.csproj" />

@@ -25,7 +25,7 @@ if ($LASTEXITCODE) { throw '创建或构建失败，请从最后一条日志定�
 Set-Location -LiteralPath $Dest
 ```
 
-默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 16 个业务工程，在解决方案的 `0.Library` 中列出 48 个框架依赖项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建和业务验收，默认仍注册子模块。所有模式都会在安装前检查根指南、跨模块技能和 Unity 技能。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
+默认使用或初始化游戏 Git 仓库，暂存 `.gitmodules` 与 `AuroraSLN/DeepCore` 子模块引用，不自动提交。生成 17 个业务工程，在解决方案的 `0.Library` 中列出 50 个框架项目，编译 Release，导出表格、交付 Unity DLL、发布编辑器技能和 MCP 工具并运行离线检查。数据库、Gate、Unity 与编辑器窗口单独启动。`--generate-only` 跳过构建和业务验收，默认仍注册子模块。所有模式都会在安装前检查根指南、跨模块技能和 Unity 技能。`--core` 选择另一份完整框架，同时切换到那份框架的脚本、模板与验收工具。
 
 首次生成可加 `--with-sign-in` 选择[签到范例](.agents/skills/deepcore-init/references/features/seven-day-sign-in/README.md)。也可重复传 `--feature chat --feature mail`。聊天、公会、邮件、玩家名称、排行和社交只提供可选的通用源码，由游戏定义协议、授权和存储绑定。见[功能组合约定](.agents/skills/deepcore-init/references/architecture.md)。
 
@@ -77,6 +77,7 @@ Aurora/
 │       ├── AGENTS.md                   编辑器使用说明
 │       ├── .agents/skills/             随包的开发和编辑器技能，不含初始化器
 │       ├── bin/                        编辑器程序、插件和依赖
+│       ├── tools/                      MCP 服务、游戏 Worker、导表工具及各自依赖
 │       ├── bin_unity/                  -UnityPreview 构建的 Windows Player
 │       ├── data/                       全局配置和可编辑数据
 │       │   ├── scenes/                 1001.xml 与场景索引 dir.list
@@ -151,6 +152,7 @@ Aurora/
 │       │   ├── AuroraSessionService.cs 角色归属与数据一致性校验
 │       │   └── Configuration/          开发环境配置读取
 │       ├── Aurora.Tools/               独立导表和烘焙入口
+│       ├── Aurora.EditorWorker/        MCP 游戏工厂与项目工具注册
 │       └── Aurora.Win32Editor/         编辑器装配与打包
 └── AuroraUnity/                        用 Unity Hub 打开的目录
     ├── AGENTS.md                       Unity 工程规范
@@ -248,6 +250,8 @@ dotnet run --project .\AuroraSLN\Aurora\Aurora.Server.Main\Aurora.ServerMain.csp
 ## 源码发布与本机配置
 
 DeepCore 自带两套 Windows 编辑器引用库。原工程的编辑器引用 `.outputs/net9.0-windows`，新项目模板引用 `.outputs/net10.0-windows`。保留对应的 DLL、DLL 配置、第三方原生依赖以及 DBLauncher 随附的 MySQL 和 Redis。编辑器按 XML 与目录索引维护数据，`*.xml.bin` 和 `*.json.bin` 是可再生成的缓存，发布成品时按项目流程重新烘焙。
+
+新游戏运行 `.\Build.ps1 -PublishSkills -Verify` 后，按 [MCP 使用说明](.agents/skills/deepeditor-mcp/SKILL.md) 配置 stdio。命令指向 `Data/GameEditor/tools/mcp/DeepEditor.McpServer.exe`，参数为 `--root` 和该游戏 `Data/GameEditor` 的绝对路径。项目扩展从 [EditorWorker 的工具注册入口](.agents/skills/deepcore-init/assets/_Template_SLN/Rogue/Rogue.EditorWorker/Program.cs.tmpl) 接入。`.\Check.ps1` 会启动发布的服务，验证工具发现、项目标识和场景 1001 的回读。
 
 独立游戏使用生成后的游戏解决方案。仓库的 `DeepCore.slnx` 供框架维护者使用，其中的编辑器源码项目需要同级的 DeepEditorMain。维护者本机用于阅读 Rogue 原稿的临时解决方案分组不参与分发。
 

@@ -368,6 +368,8 @@ namespace DeepTools.LanguageXLS
                 }
                 catch (Exception err)
                 {
+                    if (Environment.GetEnvironmentVariable("DEEPEDITOR_AUTOMATION") == "1")
+                        throw new InvalidDataException($"Table export failed: {xls_file} / {sheet?.SheetName}: {err.Message}", err);
                     err.PrintStackTrace(string.Format("@file={0} @sheet={1} : {2}",
                         xls_file,
                         sheet.SheetName,
@@ -491,8 +493,8 @@ namespace DeepTools.LanguageXLS
                     }
                 }
             });
-            CFiles.CreateFile(output_file);
-            File.WriteAllText(output_file.FullName, t_code.InnerText, this.encoding);
+            CFiles.PublishGeneratedFile(output_file.FullName,
+                staged => File.WriteAllText(staged, t_code.InnerText, this.encoding));
             log.Info("Process:  " + GetFilePrefix() + "  ->  " + output_file.Name);
 
         }

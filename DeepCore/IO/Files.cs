@@ -13,6 +13,38 @@ namespace DeepCore.IO
     {
         public static Encoding UTF8 => CUtils.UTF8;
         public static Encoding UTF8_BOM => CUtils.UTF8_BOM;
+
+        // Exporters can run while an editor or a source-control client has
+        // mapped the last successful table. Never truncate that file in place.
+        public static void PublishGeneratedFile(string path, Action<string> write)
+        {
+            var file = CreateFile(path);
+            string staging = Path.Combine(file.DirectoryName, $".{Guid.NewGuid():N}.tmp");
+            try
+            {
+                write(staging);
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        if (!File.Exists(file.FullName)) File.Move(staging, file.FullName);
+                        else if (!WindowsTablePublish.TryRename(staging, file.FullName))
+                            File.Replace(staging, file.FullName, null);
+                        return;
+                    }
+                    catch (IOException error) when (attempt < 6 &&
+                        (error.HResult & 0xffff) is 32 or 33 or 1224)
+                    {
+                        // Short-lived Windows readers may also deny rename.
+                        System.Threading.Thread.Sleep(25 << attempt);
+                    }
+                }
+            }
+            finally
+            {
+                if (File.Exists(staging)) File.Delete(staging);
+            }
+        }
         //---------------------------------------------------------------------------------------------------------------------
         //         #region Obsolete
         // 

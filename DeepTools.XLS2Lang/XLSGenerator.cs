@@ -59,7 +59,7 @@ namespace DeepTools.LanguageXLS
                         catch (Exception err)
                         {
                             log.Error("Load XLS Error : " + file + " : " + err.Message);
-                            if (xls.BreakOnError)
+                            if (xls.BreakOnError || Environment.GetEnvironmentVariable("DEEPEDITOR_AUTOMATION") == "1")
                             {
                                 throw;
                             }
@@ -70,6 +70,7 @@ namespace DeepTools.LanguageXLS
                 }
                 catch (Exception err)
                 {
+                    if (Environment.GetEnvironmentVariable("DEEPEDITOR_AUTOMATION") == "1") throw;
                     err.PrintStackTrace("Load XLS Error : " + file + " : ");
                     onerror?.Invoke(err);
                 }

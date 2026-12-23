@@ -413,13 +413,16 @@ namespace DeepEditor
                         if (check)
                         {
                             var cardAffects = new CardAffectBindingTemplates();
+                            var candidates = CardRuntimeAdapter.IndexCardTargets(all_nodes.AllTemplates());
                             foreach (var card in all_nodes.Cards.Values)
                             {
                                 if (card.Fields.Count > 0)
                                 {
                                     p?.SetText($"烘培词缀: {card}");
                                     // 获取Card影响列表
-                                    var runtimeCardAffect = runtime.RefreshAffectBindings(all_nodes.AllTemplates(), card, check);
+                                    var targets = candidates.TryGetValue(card.ID, out var matched)
+                                        ? (IReadOnlyCollection<TemplateData>)matched : Array.Empty<TemplateData>();
+                                    var runtimeCardAffect = runtime.RefreshAffectBindings(targets, card, check);
                                     if (runtimeCardAffect != null)
                                     {
                                         // 烘焙影响列表

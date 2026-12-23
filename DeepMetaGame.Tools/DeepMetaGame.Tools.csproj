@@ -52,4 +52,7 @@
 	</ItemGroup>
 
 
+  <ItemGroup>
+    <ProjectReference Include="../DeepEditor.Contracts/DeepEditor.Contracts.csproj" />
+  </ItemGroup>
 </Project>

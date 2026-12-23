@@ -233,7 +233,7 @@ namespace DeepCore
         {
             log.Info("SaveToBin : " + filepath);
             var codec = Codec.GetCodec(dataType);
-            Codec.WriteAllBytes(filepath, this, (dc, os) =>
+            CFiles.PublishGeneratedFile(filepath, output => Codec.WriteAllBytes(output, this, (dc, os) =>
             {
                 os.PutS32(datas.Count);
                 foreach (ISerializable data in datas)
@@ -253,7 +253,7 @@ namespace DeepCore
                         }
                     }
                 }
-            });
+            }));
         }
 
     }

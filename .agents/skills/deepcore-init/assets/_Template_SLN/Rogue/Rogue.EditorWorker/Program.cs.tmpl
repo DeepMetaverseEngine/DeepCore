@@ -1,0 +1,42 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using DeepCore.Reflection;
+using DeepEditor.Contracts;
+using DeepMetaGame.Tools.Automation;
+using DeepMetaGame.Tools.SaveAll;
+using __Game__.Battle;
+using __Game__.Battle.Slave;
+using __Game__.BattleHost.Host;
+using __Game__.Generated.Client;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+return await WorkerHost.RunAsync(args, "__Game__", CreateProviders);
+
+static IEnumerable<IEditorToolProvider> CreateProviders(string editorRoot)
+{
+    DataTools.Configure("tools/tables/__Game__.Tools.dll", (root, command) =>
+        command is "xls" or "bake" ? new[] { "--export-tables", root } : null);
+    var runtime = new Lazy<SaveMain>(() =>
+    {
+        var game = new SaveMain<ReflectionTypes, ClientCodec, __Game__DataFactory,
+            __Game__ZoneHostFactory, __Game__ZoneSlaveFactory, __Game__DataCenter>();
+        game.InitializeFactories();
+        ReflectionUtil.RegistAssembly(typeof(__Game__DataFactory).Assembly);
+        return game;
+    });
+    // Append project-specific providers here. Tool discovery must work before loading any game data.
+    foreach (var provider in AutomationProviders.Create())
+        yield return new GameProvider(provider, runtime);
+}
+
+internal sealed class GameProvider(IEditorToolProvider provider, Lazy<SaveMain> runtime) : IEditorToolProvider
+{
+    public IEnumerable<ToolSpec> Tools => provider.Tools;
+
+    public Task<JsonNode?> ExecuteAsync(EditorCall call, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        _ = runtime.Value;
+        return provider.ExecuteAsync(call, ct);
+    }
+}

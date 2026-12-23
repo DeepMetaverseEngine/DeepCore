@@ -23,6 +23,7 @@ var clientTables = (__Game__DataCenter)manager.Battle.DataRoot.DataCenter;
 if (clientTables.RequireScene(1001).Title != sceneTitle)
     throw new InvalidDataException("Client battle data is stale. Re-export the source tables.");
 Console.WriteLine($"PASS: client aggregate scene 1001, {sceneTitle}.");
+await McpCheck.RunAsync(editor);
 Console.WriteLine("PASS: offline project checks.");
 if (args.Length == 2)
     await GateCheck.RunAsync(manager);

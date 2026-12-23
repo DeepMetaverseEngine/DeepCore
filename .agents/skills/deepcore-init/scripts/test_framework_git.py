@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 import framework_git
@@ -32,6 +33,7 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("deepcore-init", (self.root / "Check.ps1").read_text(encoding="utf-8"))
         self.assertNotIn("Checks/", (self.root / "TrialSLN/Trial/Trial.slnx").read_text(encoding="utf-8"))
         data = json.loads((self.root / ".deepcore-init.json").read_text(encoding="utf-8"))
+        self.check_editor_tools(data)
         assets = self.root / "TrialUnity/Assets"
         for key in ("yooSettings", "yooBuild", "yooRuntime"):
             self.assertTrue((self.root / data["outputs"][key]).is_file(), key)
@@ -79,6 +81,28 @@ class InitTests(unittest.TestCase):
                 self.assertNotIn("Rogue", text)
         return data
 
+    def check_editor_tools(self, data):
+        solution = self.root / data["outputs"]["solution"]
+        projects = [node.attrib["Path"] for node in ET.parse(solution).findall(".//Project")]
+        self.assertEqual(len(set(projects)), 67)
+        self.assertEqual(sum(not path.startswith("../") for path in projects), 17)
+        for name in ("DeepEditor.Contracts", "DeepEditor.McpServer"):
+            path = f"../DeepCore/{name}/{name}.csproj"
+            self.assertIn(path, projects)
+            self.assertTrue((solution.parent / path).is_file())
+        self.assertIn("Trial.EditorWorker/Trial.EditorWorker.csproj", projects)
+        worker = (solution.parent / "Trial.EditorWorker/Program.cs").read_text(encoding="utf-8")
+        self.assertIn('WorkerHost.RunAsync(args, "Trial"', worker)
+        self.assertIn("tools/tables/Trial.Tools.dll", worker)
+        self.assertTrue((self.root / "Checks/Editor/McpCheck.cs").is_file())
+        self.assertTrue((self.root / MODULE / ".agents/skills/deepeditor-mcp/SKILL.md").is_file())
+        for key, path in {
+                "mcpServer": "mcp/DeepEditor.McpServer.exe", "mcpCatalog": "mcp/desktop-tools.json",
+                "editorWorker": "worker/Trial.EditorWorker.exe", "tableExporter": "tables/Trial.Tools.dll",
+        }.items():
+            self.assertEqual(data["outputs"][key], "Data/GameEditor/tools/" + path)
+            self.assertFalse((self.root / data["outputs"][key]).exists(), "Unexpected prebuilt editor output")
+
     def check_routes(self, *args, error=None):
         result = subprocess.run([sys.executable, "-B", str(self.root / ROOT_CHECK), *args],
                                 cwd=self.root, capture_output=True)
@@ -103,12 +127,16 @@ class InitTests(unittest.TestCase):
         framework_git.git(self.root, "submodule", "update", "--init", "--recursive")
 
     def test_new(self):
-        self.check_module(self.generate())
+        data = self.generate()
+        self.check_module(data)
         self.assertEqual(framework_git.git(self.root, "ls-files").splitlines(), [".gitmodules", MODULE])
 
         # This disposable repository has no files from the developer.
         git = framework_git.git
         self.assertEqual(git(self.root, "check-ignore", ".output/test.txt"), ".output/test.txt")
+        for key in ("mcpServer", "mcpCatalog", "editorWorker", "tableExporter"):
+            path = data["outputs"][key]
+            self.assertEqual(git(self.root, "check-ignore", path), path)
         git(self.root, "-c", "core.autocrlf=false", "add", "--", ".")
         tree = git(self.root, "write-tree")
         self.check_routes("--index")
@@ -225,11 +253,13 @@ class InitTests(unittest.TestCase):
         index = (child / ".agents/deepcore-snapshot").read_text(encoding="utf-8")
         self.assertNotIn("deepcore-init/", index)
         self.assertIn("deepcore-fullstack/SKILL.md", index)
+        self.assertIn("deepeditor-mcp/SKILL.md", index)
         editor = self.root / "Data/GameEditor"
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                         str(child / "Export-GameEditorSkills.ps1"), "-EditorRoot", str(editor)], check=True)
         self.assertFalse((editor / ".agents/skills/deepcore-init").exists())
         self.assertTrue((editor / ".agents/skills/deepcore-fullstack/SKILL.md").is_file())
+        self.assertTrue((editor / ".agents/skills/deepeditor-mcp/SKILL.md").is_file())
         self.assertEqual(data["features"], ["chat", "mail"])
         entry = child / ENTRY.relative_to(CORE)
         # The offline distribution must carry the template inputs for the next game too.
@@ -239,6 +269,9 @@ class InitTests(unittest.TestCase):
         guide = (other / "AGENTS.md").read_text(encoding="utf-8")
         self.assertTrue(guide.startswith("# Demo_2 全仓工作规则\n"))
         self.assertIn("Demo_2SLN/Demo_2/Demo_2.slnx", guide)
+        worker = (other / "Demo_2SLN/Demo_2/Demo_2.EditorWorker/Program.cs").read_text(encoding="utf-8")
+        self.assertIn('WorkerHost.RunAsync(args, "Demo_2"', worker)
+        self.assertNotIn("Trial", worker)
         self.assertNotIn("Trial", guide)
         self.assertTrue((other / "Demo_2Unity/Assets/Battlehub/RTH/RTHTransformHandles.prefab").is_file())
         self.assertTrue((other / ROOT_CHECK).is_file())

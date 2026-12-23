@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../__Game__.BattleHost/__Game__.BattleHost.csproj" />
+    <ProjectReference Include="../__Game__.Gen.Client/__Game__.Gen.Client.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepEditor.Contracts/DeepEditor.Contracts.csproj" />
+    <ProjectReference Include="$(CoreRoot)DeepMetaGame.Tools/DeepMetaGame.Tools.csproj" />
+  </ItemGroup>
+</Project>

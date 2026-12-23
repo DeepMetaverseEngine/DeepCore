@@ -450,7 +450,7 @@ namespace DeepCore.Voxel.Data.PathFinder
     {
         internal readonly VoxelLayer root;
         internal readonly short sw, sh;
-        internal readonly float weight = 1;
+        internal float weight = 1;
         internal ITempMapNode tempNode;
         private Vector3 position;
         private HashMap<SpaceMapNode, ValueTuple<VoxelLayer, VoxelLayer>> nextLinks;
@@ -477,6 +477,13 @@ namespace DeepCore.Voxel.Data.PathFinder
         public Vector3 Position { get => position; }
         public float Weight { get => weight; }
         public bool HasWeight { get => weight > 1; }
+        /// <summary>For editor-owned voxel copies only, before saving their existing weight field.</summary>
+        public void SetEditorWeight(float value)
+        {
+            if (!(value > 0) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            weight = value;
+        }
         public override int NextCount => nextLinks.Count;
 
         internal SpaceMapNode(SpaceAstar.SpaceSceneGraph map, SpaceAstarGenerator.SpaceInfo space)

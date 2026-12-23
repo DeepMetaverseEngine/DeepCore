@@ -11,6 +11,7 @@
 | 用模板、关键帧、法术和事件制作战斗 | [战斗制作](.agents/skills/deepcore-battle-authoring/SKILL.md) |
 | 编辑场景与资源，保存、导出并验证加载结果 | [编辑器内容流程](.agents/skills/deepeditor-content-workflow/SKILL.md) |
 | 接入游戏插件，运行并核对指定场景和主角 | [编辑器接入与预览](.agents/skills/deepeditor-project-integration/SKILL.md) |
+| 通过 MCP 连接项目、编辑内容、校验和恢复 | [编辑器 MCP](.agents/skills/deepeditor-mcp/SKILL.md) |
 
 公共技能源文件统一维护在 DeepCore 的 `.agents/skills/`。C/S 业务开发与战斗库的运行行为归 `deepcore-*`，各游戏共用的编辑器操作与插件契约归 `deepeditor-*`。游戏自己选择的工厂、模板、资源和预览命令由该游戏的技能说明。
 
@@ -19,6 +20,8 @@
 新游戏默认将 DeepCore 注册到游戏仓库的 `<游戏名>SLN/DeepCore` 子模块并固定版本。仅显式选择 `--snapshot` 时交付离线副本。新工程的 Git 与 LFS 验收见[初始化技能](.agents/skills/deepcore-init/SKILL.md)。
 
 发布编辑器时，在 DeepCore 检出目录运行 `.\Export-GameEditorSkills.ps1 -EditorRoot <成品根目录>`。Git 版本的成品记录提交号，离线框架通过快照索引发布并标识清单摘要。编辑器仅分发开发与制作技能。初始化技能只在框架源码中维护。
+
+在 Git 工作区联调尚未提交的公共技能时，给导出命令加 `-WorkingTree`。它包含受管目录内未被忽略的新文件，用 `worktree-<基准提交>-<文件清单摘要>` 标记实际副本。旧版 HEAD 没有 MCP 时，普通构建会保留已有开发副本并警告。正式发布在已包含技能、引用文件和索引的提交上重新导出，确认 `.agents/deepcore-revision` 与该提交一致。离线框架用 `snapshot-` 标记。保留项目自己的技能和入口，独立出包后运行[只读连接样例](.agents/skills/deepeditor-mcp/scripts/inspect_editor.py)核对实际项目。
 
 ## 源码与交付文件
 

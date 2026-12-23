@@ -11,6 +11,8 @@ using UnityEngine;
 
 public sealed class PreviewBattle : BaseBattleRoot
 {
+    private Material terrainMaterial, actorMaterial, unitMaterial;
+
     protected override void Awake()
     {
         MainCamera = new GameObject("Battle camera").AddComponent<Camera>();
@@ -42,7 +44,7 @@ public sealed class PreviewBattle : BaseBattleRoot
         floor.transform.localScale = new Vector3(battle.TerrainW, 0.1f, battle.TerrainH);
         floor.transform.position = new Vector3(battle.terrain.ResX + battle.TerrainW / 2,
             -0.05f, battle.terrain.ResY + battle.TerrainH / 2);
-        floor.GetComponent<Renderer>().material.color = new Color(0.26f, 0.37f, 0.33f);
+        floor.GetComponent<Renderer>().sharedMaterial = Placeholder(ref terrainMaterial, new Color(0.26f, 0.37f, 0.33f));
     }
 
     private void OnUnitAdded(UnityLayerObject obj)
@@ -58,7 +60,23 @@ public sealed class PreviewBattle : BaseBattleRoot
         Destroy(marker.GetComponent<Collider>());
         marker.transform.SetParent(obj.transform, false);
         marker.transform.localPosition = Vector3.up;
-        marker.GetComponent<Renderer>().material.color = unit is UnityZoneActor ? Color.cyan : Color.yellow;
+        marker.GetComponent<Renderer>().sharedMaterial = unit is UnityZoneActor
+            ? Placeholder(ref actorMaterial, Color.cyan) : Placeholder(ref unitMaterial, Color.yellow);
+        if (terrainMaterial && unit is UnityZoneActor hero) battle.MainCamera?.BindActor(hero);
+    }
+
+    private Material Placeholder(ref Material material, Color color)
+    {
+        if (!material) material = new Material(GetComponent<PreviewBootstrap>().placeholderShader) { color = color };
+        return material;
+    }
+
+    protected override void OnDestroy()
+    {
+        base.OnDestroy();
+        Destroy(terrainMaterial);
+        Destroy(actorMaterial);
+        Destroy(unitMaterial);
     }
 
     private static void RemoveMarker(UnityLayerObject obj)

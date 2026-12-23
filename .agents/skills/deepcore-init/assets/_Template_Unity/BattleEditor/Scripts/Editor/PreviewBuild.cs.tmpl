@@ -14,6 +14,9 @@ public static class PreviewBuild
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var entry = new GameObject("__Game__ Preview").AddComponent<PreviewBootstrap>();
         entry.handles = BattlehubCheck.LoadHandles();
+        // Runtime-created primitives have no serialized materials in the empty preview scene.
+        entry.placeholderShader = Shader.Find("Legacy Shaders/Diffuse");
+        if (!entry.placeholderShader) throw new InvalidOperationException("Missing built-in preview shader.");
 
         var light = new GameObject("Sun").AddComponent<Light>();
         light.type = LightType.Directional;

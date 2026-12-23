@@ -46,7 +46,7 @@ namespace DeepMetaGame.Unity.Preview.Preview
         }
     }
 
-    public class PreviewProxy : UnityIPC, IHostZone
+    public partial class PreviewProxy : UnityIPC, IHostZone
     {
         public static PreviewProxy Proxy { get; private set; }
         public static System.Random RandomN { get; } = new System.Random();
@@ -309,7 +309,9 @@ namespace DeepMetaGame.Unity.Preview.Preview
 
         protected virtual void OnMsgReceived(ISerializable data)
         {
-
+            if (ReadCaptureMarker(data)) return;
+            string capture = pendingCapture;
+            pendingCapture = null;
             try
             {
                 if (data != null)
@@ -328,6 +330,9 @@ namespace DeepMetaGame.Unity.Preview.Preview
                         }
                         Cleanup();
                         lastFocus = Show(data);
+                        if (capture != null && lastFocus is ResourceDisplay display &&
+                            data is PreviewResource { ResType: ResourceType.Object })
+                            StartCoroutine(VerifyResourceFrame(display, capture));
                     }
                     lastData = data;
                     //lastJson = newJson;

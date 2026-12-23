@@ -42,20 +42,26 @@ namespace DeepMetaGame.Tools.SaveAll
             return new SaveEditorRuntime(new DirectoryInfo($"{editor_root}/data"));
         }
         //------------------------------------------------------------------------------------------------
+        /// <summary>Install the project's codecs and factories without opening or saving editor data.</summary>
+        public void InitializeFactories()
+        {
+            if (this.CodeManager != null) return;
+            this.CreateReflections();
+            VoxelWorldManager.Instance.ToString();
+            this.Codec = ZoneDataFactory.Codec = this.CreateCodec();
+            TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
+            new NewtonJsonTemplateLoader(true);
+            this.DataFactory = this.CreateDataFactory();
+            this.SlaveFactory = this.CreateSlaveFactory();
+            this.HostFactory = this.CreateHostFactory();
+            this.CodeManager = new MessageCodeManager(ZoneDataFactory.Codec);
+        }
         public int Main(DirectoryInfo editor_root, params string[] args)
         {
-            log.Info("--------------------------------------------------------");       
-            this.CreateReflections();
+            log.Info("--------------------------------------------------------");
             try
             {
-                VoxelWorldManager.Instance.ToString();
-                this.Codec = ZoneDataFactory.Codec = this.CreateCodec();
-                TemplateDataCenter.ENABLE_LOAD_FROM_BIN = false;
-                new NewtonJsonTemplateLoader(true);
-                this.DataFactory = this.CreateDataFactory();
-                this.SlaveFactory = this.CreateSlaveFactory();
-                this.HostFactory = this.CreateHostFactory();
-                this.CodeManager = new MessageCodeManager(ZoneDataFactory.Codec);
+                this.InitializeFactories();
                 var root = editor_root;
                 {
                     var save = this.CreateSaveEditor(editor_root);

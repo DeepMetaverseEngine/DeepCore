@@ -52,6 +52,11 @@ internal static class Program
                 throw new InvalidOperationException("GameEditor package smoke test failed.");
             return 0;
         }
+        if (Array.IndexOf(args, "--deepeditor-mcp-catalog") >= 0)
+        {
+            GameEditorLauncher.Main(args, plugin);
+            return 0;
+        }
         PreserveInvalidLayout();
         bool checkWindow = Array.IndexOf(args, "--check-window") >= 0;
         bool checkUnity = Array.IndexOf(args, "--check-unity") >= 0;

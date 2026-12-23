@@ -1305,7 +1305,8 @@ namespace DeepCore.Game3D.Host.Instance
                         list.Add(obj);
                         foreach (var buff in Data.BindingBuffs)
                         {
-                            obj.RemoveBuff(buff.BuffID);
+                            // Match leaving the field: another aura may grant the same buff.
+                            obj.RemoveAuraBuff(buff.BuffID, this);
                         }
                         return false;
                     });

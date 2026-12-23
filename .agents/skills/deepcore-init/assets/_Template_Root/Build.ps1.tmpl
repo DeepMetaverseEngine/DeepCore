@@ -9,6 +9,18 @@ $ErrorActionPreference = 'Stop'
 $projects = Join-Path $PSScriptRoot '__Game__SLN/__Game__'
 $core = Join-Path $PSScriptRoot '__Game__SLN/DeepCore'
 $editor = Join-Path $PSScriptRoot 'Data/GameEditor'
+
+function Publish-EditorTool([string]$Source, [string]$Name, [string]$Folder) {
+    $dest = Join-Path $editor "tools/$Folder"
+    & dotnet publish (Join-Path $Source "$Name/$Name.csproj") -c $Configuration -f net10.0 --no-build --nologo -o $dest -p:CopyOutputSymbolsToPublishDirectory=false
+    if ($LASTEXITCODE) { throw "Failed to publish $Name." }
+    foreach ($suffix in 'exe', 'dll', 'deps.json', 'runtimeconfig.json') {
+        if (!(Test-Path -LiteralPath (Join-Path $dest "$Name.$suffix") -PathType Leaf)) {
+            throw "Missing $Name.$suffix in $dest."
+        }
+    }
+}
+
 & dotnet build (Join-Path $projects '__Game__.slnx') -c $Configuration --nologo
 if ($LASTEXITCODE) { throw 'Build failed.' }
 if ($Verify) {
@@ -22,7 +34,10 @@ if ($Verify) {
         $listed[$file] = $true
     }
     $required = @{}
-    foreach ($project in Get-ChildItem -Path "$projects/*/*.csproj" -File) {
+    # The stdio service is a separate executable, not a runtime reference of any game DLL.
+    $entryProjects = @(Get-ChildItem -Path "$projects/*/*.csproj" -File)
+    $entryProjects += Get-Item -LiteralPath (Join-Path $core 'DeepEditor.McpServer/DeepEditor.McpServer.csproj')
+    foreach ($project in $entryProjects) {
         $spec = Join-Path $project.DirectoryName "obj/$($project.Name).nuget.dgspec.json"
         $graph = Get-Content -LiteralPath $spec -Raw -Encoding UTF8 | ConvertFrom-Json
         $required[$project.FullName] = $true
@@ -34,12 +49,33 @@ if ($Verify) {
     if ($missing.Count) { throw "Projects absent from __Game__.slnx: $($missing -join ', ')" }
     Write-Output "PASS: __Game__.slnx includes all $($required.Count) required projects."
 }
-& dotnet (Join-Path $projects "__Game__.Tools/bin/$Configuration/net10.0/__Game__.Tools.dll") --export-tables $editor
+Publish-EditorTool $core 'DeepEditor.McpServer' 'mcp'
+Publish-EditorTool $projects '__Game__.EditorWorker' 'worker'
+Publish-EditorTool $projects '__Game__.Tools' 'tables'
+& dotnet (Join-Path $editor 'tools/tables/__Game__.Tools.dll') --export-tables $editor
 if ($LASTEXITCODE) { throw 'Table export failed.' }
 if ($PublishSkills) {
     & (Join-Path $core 'Export-GameEditorSkills.ps1') -EditorRoot $editor
 }
 & (Join-Path $PSScriptRoot '__Game__Unity/BattleEditor/BuildPlayer.ps1') -PrepareOnly:(!$UnityPreview)
+$bin = Join-Path $editor 'bin'
+$catalog = Join-Path $editor 'tools/mcp/desktop-tools.json'
+$started = [DateTime]::UtcNow
+$export = Start-Process -FilePath (Join-Path $bin '__Game__.Win32Editor.exe') -WorkingDirectory $bin -ArgumentList '--deepeditor-mcp-catalog' -WindowStyle Hidden -PassThru
+if (!$export.WaitForExit(60000)) { $export.Kill(); throw 'Desktop tool catalog export timed out. Check the framework DLLs.' }
+if ($export.ExitCode -or !(Test-Path -LiteralPath $catalog -PathType Leaf) -or (Get-Item -LiteralPath $catalog).LastWriteTimeUtc -lt $started) {
+    throw "Failed to export $catalog from __Game__.Win32Editor."
+}
+$tools = @(Get-Content -LiteralPath $catalog -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ })
+$names = @{}
+foreach ($tool in $tools) {
+    if (!$tool.name -or !$tool.description -or $tool.schema.type -ne 'object' -or $names.ContainsKey($tool.name)) {
+        throw "Invalid or duplicate desktop tool in $catalog."
+    }
+    $names[$tool.name] = $true
+}
+if (!$names.Count) { throw "Empty desktop tool catalog in $catalog." }
+Write-Output "PASS: __Game__ MCP desktop catalog, $($names.Count) tools."
 if ($Verify) {
     $aggregate = Join-Path $editor 'data/data.gz.bytes'
     if (!(Test-Path -LiteralPath $aggregate -PathType Leaf) -or !(Get-Item -LiteralPath $aggregate).Length) {
@@ -56,6 +92,9 @@ if ($Verify) {
         }
         if ($folder -ne $server -and (Test-Path -LiteralPath (Join-Path $folder '__Game__.Server.Common.dll'))) {
             throw "Server.Common in client delivery: $folder"
+        }
+        foreach ($dll in 'DeepEditor.Contracts.dll','DeepEditor.McpServer.dll','__Game__.EditorWorker.dll','DeepMetaGame.Tools.dll') {
+            if (Test-Path -LiteralPath (Join-Path $folder $dll)) { throw "Editor dependency in $folder/$dll." }
         }
         foreach ($dll in '__Game__.Gen.Server.dll','__Game__.Protocol.Server.dll','__Game__.Server.dll','__Game__.ServerMain.dll','__Game__.Service.Logic.dll','DeepCrystal.dll','Gate.Server.dll','MMO.Server.dll') {
             if ((Test-Path -LiteralPath (Join-Path $folder $dll)) -ne ($folder -eq $server)) { throw "Wrong side: $folder/$dll." }

@@ -23,7 +23,7 @@ python -B .\.agents\skills\deepcore-init\scripts\init_project.py --name Aurora -
 
 ## 维护入口
 
-1. [模板规范](assets/AGENTS.md)说明四个同级目录的归属。[清单](assets/init.json)列出默认 16 个业务工程和逐文件输入。保留原稿。禁止批量发布 assets 或将其他游戏源码加入默认输入。
+1. [模板规范](assets/AGENTS.md)说明四个同级目录的归属。[清单](assets/init.json)列出默认 17 个业务工程和逐文件输入。保留原稿。禁止批量发布 assets 或将其他游戏源码加入默认输入。
 2. [源码选择](scripts/template_assets.py)负责限定路径。[渲染脚本](scripts/render_project.py)展开游戏和可选的离线快照。[子模块安装](scripts/framework_git.py)负责检出、LFS、注册和校验。[初始化入口](scripts/init_project.py)处理目标目录、安装和编译。[Check.ps1](assets/_Template_Root/Check.ps1.tmpl) 运行游戏内独立的 [Checks](assets/_Template_Root/Checks/)，不需要 Python 或初始化技能。
 3. 定义工程职责先读[解决方案规范](assets/_Template_SLN/Rogue/AGENTS.md.tmpl)。[战斗库](assets/_Template_SLN/Rogue/Rogue.Battle/AGENTS.md.tmpl)维护通用实体和工厂，[BattleHost](assets/_Template_SLN/Rogue/Rogue.BattleHost/AGENTS.md.tmpl)选择运行时。[数据规范](assets/_Template_Data/AGENTS.md.tmpl)维护工作簿与编辑器数据，[Unity 规范](assets/_Template_Unity/AGENTS.md.tmpl)维护启动、会话适配、UI 和表现。
 4. 对照[服务端类库](assets/_Template_SLN/Rogue/Rogue.Server/AGENTS.md.tmpl)和[进程入口](assets/_Template_SLN/Rogue/Rogue.Server.Main/AGENTS.md.tmpl)维护服务端。Server.Main 和 Service.Logic 均引用 Server，Server 不反向引用。Server.Common 独立维护。启动项目位于 `Aurora.Server.Main/Aurora.ServerMain.csproj`。
@@ -75,6 +75,13 @@ Battlehub 随所有生成模式安装。框架完成检出或快照复制后，[
 2. 按[战斗预览](assets/_Template_Unity/Skills/unity-battle-preview/SKILL.md.tmpl)在主工程检查预制体。执行 .\Build.ps1 -PublishSkills -UnityPreview -Verify -VerifyWindow，核对窗口、预览握手、1001 相机和 F5 主角。实际从场景窗口检查点选和 Gizmo。原生窗口自检无法覆盖这些项目。
 3. 升级现有项目时合并对应 .slnx、Client.UnityAssets、Win32Editor、Build.ps1、Packages 和 Unity 输入。按现有项目的 GUID 和脚本定制逐项核对，保留已有场景、材质和业务预览。升级 Unity 后按当前版本重新导出受影响的 Windows 包。
 
+## MCP 接入与验证
+
+- [构建脚本](assets/_Template_Root/Build.ps1.tmpl)把 .NET 10 的服务、[游戏 Worker](assets/_Template_SLN/Rogue/Rogue.EditorWorker/Program.cs.tmpl) 和导表工具分别发布到 `Data/GameEditor/tools/{mcp,worker,tables}`，通过 Win32Editor 的 `--deepeditor-mcp-catalog` 导出桌面工具描述。升级旧工程时同时合并解决方案、项目引用、构建脚本和检查入口，更新同版本的框架源码及编辑器发行 DLL。
+- 用 `Build.ps1 -PublishSkills -Verify` 核对发布件与桌面目录，再用 `Check.ps1` 通过 stdio 初始化服务、列出工具、核对项目根并回读场景 1001。服务参数 `--root` 指向当前游戏的 Data/GameEditor。服务无法识别项目时检查同一目录下的 `bin/<游戏>.Win32Editor.exe` 与 `tools/worker/<游戏>.EditorWorker.exe`，不要复用其他游戏的工具目录。
+- 以新游戏名称分别验证默认子模块与 `--snapshot`。两种交付都要带上 [MCP 操作技能](../deepeditor-mcp/SKILL.md) 与项目检查入口。无窗口检查只验证工具目录和离线调用，桌面、Unity 预览及项目插件另行实测。
+- 复验原插件兼容性时，先正常退出本项目的编辑器。在 `Data/GameEditor/bin` 下用 `Start-Process .\Aurora.Win32Editor.exe -ArgumentList '--no-deepeditor-mcp','--check-window' -Wait -PassThru -WindowStyle Hidden` 运行窗口自检。替换为本项目名，检查退出码为 0、日志无启动异常且测试期间本项目的 UI 管道没有侦听。保留未实现 `IEditorToolProvider` 的原有游戏插件。
+
 ## 编辑器窗口验收
 
 - [启动程序](assets/_Template_SLN/Rogue/Rogue.Win32Editor/Program.cs.tmpl)在创建任何控件前设置与 DeepEditorMain 相同的 DPI 模式与视觉样式。旧布局若有可见标签却没有活动标签，先保留原文件再恢复默认布局。保留其他个人设置和有效布局。
@@ -97,7 +104,7 @@ Battlehub 随所有生成模式安装。框架完成检出或快照复制后，[
 | Agent 接手 | 从根 AGENTS.md 找到四个根技能和模块指南。核对只读任务、构建、联调和交付分流，复验根入口和 Unity 技能，确认 `.output/` 被忽略。 |
 | Git 与 LFS | `git submodule status` 无减号、加号或冲突标记，`git -C AuroraSLN/DeepCore lfs fsck --objects HEAD` 通过。发布后 `Data/GameEditor/.agents/deepcore-revision` 为子模块提交号。显式快照应使用 `snapshot-` 前缀。 |
 | 模板可移植性 | 分别创建默认工程、带签到的工程和多模块工程。再从新工程携带的 DeepCore 创建另一个项目名，确认无原工程路径、部署凭据或未选业务。 |
-| 编译与分发 | 检查 16 个业务工程与 `0.Library` 中的框架项目。默认共 64 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
+| 编译与分发 | 检查 17 个业务工程与 `0.Library` 中的框架项目。默认共 67 个项目。用 `Build.ps1 -Verify` 对照 NuGet 还原图，确保解决方案包含所有直接和传递引用。用 Visual Studio 验证解决方案加载和生成。另查双端协议和反射、ORM、工具、Unity DLL 范围、编辑器插件与技能副本。独立验收项目不得进入游戏解决方案。 |
 | 战斗和配置 | 离线验收经过 BattleHost 和双端编解码，并用 Unity 启动时的客户端管理器读取 `Data/GameEditor/data/data.gz.bytes`，核对场景 1001 的标题。缺包或标题不符时检查 Tools 的 `SaveToMeta()` 并重新导表。修改训练场景表标题后只导表，确认 Battle DLL 哈希不变且回读新标题，再恢复源表。编辑器列表定位 1001、修改、保存、重开，复查出生单位、GUI、行为树及资源。 |
 | 真实联机 | 按[本地调试](assets/_Template_Root/Skills/local-debug/SKILL.md.tmpl)配好本地 Redis、MySQL、开发账号和令牌。启动一个 Server.Main 后才能执行 `.\Check.ps1 -Gate`。该入口可能创建开发角色。另查拒绝登录、越权选角、切角、断线重连、进出 Area、持久化与服务停止。 |
 | YooAsset | 检查 BasePackage、MPQFiles 的报告和内置清单。实际运行 .output/Windows 下的客户端加 -yooCheck，核对两个离线包、登录字体和战斗聚合数据。 |
